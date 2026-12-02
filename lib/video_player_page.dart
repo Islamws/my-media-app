@@ -53,8 +53,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     double _prevRate = 1.0;
     Timer? _saveTimer;
   bool _ready = false;
-  bool _applied = false;
-  int? _pendingResume;
+  int _expectedStart = 0;
+  int _openGen = 0;
+  Timer? _fallbackTimer;
 
     @override
   void initState() {
@@ -65,12 +66,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     SystemChrome.setPreferredOrientations(
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _subs.add(_vp.stream.playlist.listen((p) {
-      if (!mounted || p.index == _index) return;
-      setState(() => _index = p.index);
-      _onItemChanged();
+    _subs.add(_vp.stream.position.listen(_checkResumed));
+    _subs.add(_vp.stream.completed.listen((done) {
+      if (done && mounted && _ready) _next();
     }));
-    _subs.add(_vp.stream.duration.listen((_) => _tryApplyResume()));
     _subs.add(_vp.stream.error.listen((e) {
       if (mounted) setState(() => _error = '$e');
     }));
@@ -80,23 +79,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       if (!mounted) return;
       await ResumeStore.load();
       if (!mounted) return;
-      _onItemChanged();
-      await _vp.open(
-        mk.Playlist(
-          [
-            for (final p in widget.paths)
-              mk.Media(
-                p,
-                // Always set a start (zero if none) so one file's resume
-                // position is not reused for the next file in the playlist.
-                start: Duration(milliseconds: ResumeStore.get(p) ?? 0),
-              ),
-          ],
-          index: widget.index,
-        ),
-        play: true,
-      );
-      _vp.play();
+      _openAt(widget.index);
     });
     _scheduleHide();
   } 
@@ -105,7 +88,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void dispose() {
     _hideTimer?.cancel();
     _toastTimer?.cancel();
-        _saveTimer?.cancel();
+    _saveTimer?.cancel();
+    _fallbackTimer?.cancel();
     _savePosition();
     for (final s in _subs) {
       s.cancel();
@@ -115,46 +99,53 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
-  void _onItemChanged() {
+  // Each video is opened on its own (not as an mpv playlist). With a
+  // playlist, mpv briefly loads the first file before jumping to the chosen
+  // one, which mixed up which video a saved position belonged to.
+  Future<void> _openAt(int i) async {
+    if (i < 0 || i >= widget.paths.length) return;
+    _savePosition();
+    final gen = ++_openGen;
+    final saved = ResumeStore.get(widget.paths[i]) ?? 0;
+    setState(() {
+      _index = i;
+      _error = null;
+    });
     _ready = false;
-    _applied = false;
-    _pendingResume = ResumeStore.get(widget.paths[_index]);
-    Future.delayed(const Duration(milliseconds: 800), _tryApplyResume);
-  }
-
-  // The player itself starts each file at its saved position (Media.start).
-  // Here we only wait until playback really is at that position before we
-  // start saving again, so an early 0:00 never overwrites the saved spot.
-  void _tryApplyResume() {
-    if (!mounted || _applied) return;
-    final dur = _vp.state.duration;
-    if (dur <= Duration.zero) return;
-    _applied = true;
-    final saved = _pendingResume;
-    _pendingResume = null;
-    if (saved != null && saved < dur.inMilliseconds - 10000) {
-      _confirmResume(saved);
-    } else {
-      _ready = true;
-    }
-  }
-
-  Future<void> _confirmResume(int savedMs) async {
-    final idx = _index;
-    for (var i = 0; i < 10; i++) {
-      if (!mounted || _index != idx) return;
-      final cur = _vp.state.position.inMilliseconds;
-      if ((cur - savedMs).abs() < 5000) {
-        _flash('Resumed at ${_fmt(Duration(milliseconds: savedMs))}');
-        _ready = true;
-        return;
+    _expectedStart = saved;
+    _fallbackTimer?.cancel();
+    await _vp.open(
+      mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
+      play: true,
+    );
+    if (!mounted || gen != _openGen) return;
+    // Fallback in case the start position was not applied by the player.
+    _fallbackTimer = Timer(const Duration(seconds: 3), () async {
+      if (!mounted || gen != _openGen || _ready) return;
+      if (saved > 0 && _vp.state.duration > Duration.zero) {
+        await _vp.seek(Duration(milliseconds: saved));
       }
-      // Fallback: if the start position was not applied, seek manually.
-      if (i >= 2) await _vp.seek(Duration(milliseconds: savedMs));
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-    if (mounted && _index == idx) _ready = true;
+      _fallbackTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted && gen == _openGen) _ready = true;
+      });
+    });
   }
+
+  // Saving starts only once playback has really reached the expected start,
+  // so the 0:00 shown while a file loads never overwrites the saved spot.
+  void _checkResumed(Duration pos) {
+    if (_ready || !mounted) return;
+    if (_vp.state.duration <= Duration.zero) return;
+    if ((pos.inMilliseconds - _expectedStart).abs() > 5000) return;
+    _ready = true;
+    _fallbackTimer?.cancel();
+    if (_expectedStart > 0) {
+      _flash('Resumed at ${_fmt(Duration(milliseconds: _expectedStart))}');
+    }
+  }
+
+  void _next() => _openAt(_index + 1);
+  void _prev() => _openAt(_index - 1);
 
   void _savePosition() {
     if (!_ready || _index >= widget.paths.length) return;
@@ -560,7 +551,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     IconButton(
                       iconSize: 32,
                       icon: const Icon(Icons.skip_previous, color: white),
-                      onPressed: _vp.previous,
+                      onPressed: _prev,
                     ),
                     IconButton(
                       iconSize: 32,
@@ -587,7 +578,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     IconButton(
                       iconSize: 32,
                       icon: const Icon(Icons.skip_next, color: white),
-                      onPressed: _vp.next,
+                      onPressed: _next,
                     ),
                   ],
                 ),
