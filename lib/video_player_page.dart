@@ -83,7 +83,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _onItemChanged();
       await _vp.open(
         mk.Playlist(
-          [for (final p in widget.paths) mk.Media(p)],
+          [
+            for (final p in widget.paths)
+              mk.Media(
+                p,
+                // Always set a start (zero if none) so one file's resume
+                // position is not reused for the next file in the playlist.
+                start: Duration(milliseconds: ResumeStore.get(p) ?? 0),
+              ),
+          ],
           index: widget.index,
         ),
         play: true,
@@ -114,7 +122,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     Future.delayed(const Duration(milliseconds: 800), _tryApplyResume);
   }
 
-    void _tryApplyResume() {
+  // The player itself starts each file at its saved position (Media.start).
+  // Here we only wait until playback really is at that position before we
+  // start saving again, so an early 0:00 never overwrites the saved spot.
+  void _tryApplyResume() {
     if (!mounted || _applied) return;
     final dur = _vp.state.duration;
     if (dur <= Duration.zero) return;
@@ -122,18 +133,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final saved = _pendingResume;
     _pendingResume = null;
     if (saved != null && saved < dur.inMilliseconds - 10000) {
-      _seekWithRetry(saved);
+      _confirmResume(saved);
     } else {
       _ready = true;
     }
   }
 
-  Future<void> _seekWithRetry(int savedMs) async {
+  Future<void> _confirmResume(int savedMs) async {
     final idx = _index;
-    for (var i = 0; i < 8; i++) {
-      if (!mounted || _index != idx) return;
-      await _vp.seek(Duration(milliseconds: savedMs));
-      await Future.delayed(const Duration(milliseconds: 700));
+    for (var i = 0; i < 10; i++) {
       if (!mounted || _index != idx) return;
       final cur = _vp.state.position.inMilliseconds;
       if ((cur - savedMs).abs() < 5000) {
@@ -141,21 +149,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         _ready = true;
         return;
       }
+      // Fallback: if the start position was not applied, seek manually.
+      if (i >= 2) await _vp.seek(Duration(milliseconds: savedMs));
+      await Future.delayed(const Duration(milliseconds: 500));
     }
-  }
-    if (!mounted || _applied) return;
-    final dur = _vp.state.duration;
-    if (dur <= Duration.zero) return;
-    _applied = true;
-    final saved = _pendingResume;
-    _pendingResume = null;
-    if (saved != null && saved < dur.inMilliseconds - 10000) {
-      _vp.seek(Duration(milliseconds: saved));
-      _flash('Resumed at ${_fmt(Duration(milliseconds: saved))}');
-      Future.delayed(const Duration(milliseconds: 1500), () => _ready = true);
-    } else {
-      _ready = true;
-    }
+    if (mounted && _index == idx) _ready = true;
   }
 
   void _savePosition() {
