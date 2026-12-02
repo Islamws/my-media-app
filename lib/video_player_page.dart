@@ -67,6 +67,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _subs.add(_vp.stream.position.listen(_checkResumed));
+    _subs.add(_vp.stream.duration
+        .listen((_) => _checkResumed(_vp.state.position)));
     _subs.add(_vp.stream.completed.listen((done) {
       if (done && mounted && _ready) _next();
     }));
@@ -110,13 +112,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     setState(() {
       _index = i;
       _error = null;
+      _ready = false;
     });
-    _ready = false;
     _expectedStart = saved;
     _fallbackTimer?.cancel();
     await _vp.open(
       mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
-      play: true,
+      // Stay paused (and hidden) until the saved position is reached, then
+      // _markReady() starts playback, so the beginning never flashes.
+      play: false,
     );
     if (!mounted || gen != _openGen) return;
     // Fallback in case the start position was not applied by the player.
@@ -126,7 +130,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         await _vp.seek(Duration(milliseconds: saved));
       }
       _fallbackTimer = Timer(const Duration(seconds: 3), () {
-        if (mounted && gen == _openGen) _ready = true;
+        if (mounted && gen == _openGen) _markReady();
       });
     });
   }
@@ -137,11 +141,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_ready || !mounted) return;
     if (_vp.state.duration <= Duration.zero) return;
     if ((pos.inMilliseconds - _expectedStart).abs() > 5000) return;
-    _ready = true;
-    _fallbackTimer?.cancel();
+    _markReady();
     if (_expectedStart > 0) {
       _flash('Resumed at ${_fmt(Duration(milliseconds: _expectedStart))}');
     }
+  }
+
+  void _markReady() {
+    if (_ready || !mounted) return;
+    _fallbackTimer?.cancel();
+    setState(() => _ready = true);
+    _vp.play();
   }
 
   void _next() => _openAt(_index + 1);
@@ -290,6 +300,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   fit: _fit,
                 ),
               ),
+              // Cover the video while it is being moved to the saved spot.
+              if (!_ready && _error == null)
+                const Positioned.fill(
+                  child: ColoredBox(
+                    color: Colors.black,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                ),
               Positioned.fill(
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
