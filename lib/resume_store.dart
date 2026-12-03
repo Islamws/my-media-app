@@ -26,10 +26,13 @@ class ResumeStore {
     final ms = pos.inMilliseconds;
     final total = dur.inMilliseconds;
     if (total <= 0) return;
-    if (ms < 5000 || ms > total - 10000) {
-      _data.remove(path);
-    } else {
+    if (ms > total - 10000) {
+      _data.remove(path); // finished: next time start from the beginning
+    } else if (ms >= 5000) {
       _data[path] = ms;
+    } else {
+      // Near the start (or still loading): keep any saved spot as it is.
+      return;
     }
     try {
       await _file?.writeAsString(jsonEncode(_data));

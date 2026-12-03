@@ -116,13 +116,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     });
     _expectedStart = saved;
     _fallbackTimer?.cancel();
+    await _vp.setVolume(0); // unmuted again in _markReady()
     await _vp.open(
       mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
-      // Stay paused (and hidden) until the saved position is reached, then
-      // _markReady() starts playback, so the beginning never flashes.
-      play: false,
+      play: true,
     );
     if (!mounted || gen != _openGen) return;
+    // Opening paused broke the start position on Android, so play right away
+    // but keep the video covered (and muted, above) until it reaches the
+    // saved spot.
+    _vp.play();
     // Fallback in case the start position was not applied by the player.
     _fallbackTimer = Timer(const Duration(seconds: 3), () async {
       if (!mounted || gen != _openGen || _ready) return;
@@ -151,6 +154,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_ready || !mounted) return;
     _fallbackTimer?.cancel();
     setState(() => _ready = true);
+    _vp.setVolume(_volume);
     _vp.play();
   }
 
