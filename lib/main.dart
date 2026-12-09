@@ -46,6 +46,22 @@ class HomeShell extends StatefulWidget {
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    musicNav.addListener(_refresh);
+  }
+
+  @override
+  void dispose() {
+    musicNav.removeListener(_refresh);
+    super.dispose();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
   static const _titles = ['Music', 'Video', 'Photos', 'YouTube Music'];
 
   Widget _soon(String name) => Center(
@@ -59,8 +75,17 @@ class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_index]),
+        // On the Music tab the bar shows where you are (main/Music/...) and
+        // the music controls, so the page below gets the whole screen.
+        leading: _index == 0 && !musicNav.atRoot
+            ? IconButton(
+                icon: const Icon(Icons.arrow_back),
+                onPressed: musicNav.back,
+              )
+            : null,
+        title: _index == 0 ? const MusicBarTitle() : Text(_titles[_index]),
         actions: [
+          if (_index == 0) ...musicBarActions(context),
           IconButton(
             icon: const Icon(Icons.folder_open),
             tooltip: 'File Manager',
