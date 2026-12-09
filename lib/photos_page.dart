@@ -285,8 +285,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             photoLibrary.scanning ? 'Looking for photos...' : 'No photos found'),
       );
     }
+    final bottom = MediaQuery.of(context).padding.bottom;
     return GridView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 200,
         mainAxisSpacing: 12,
@@ -324,8 +325,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   Widget _photoGrid(PhotoFolder folder) {
     final scheme = Theme.of(context).colorScheme;
+    final bottom = MediaQuery.of(context).padding.bottom;
     return GridView.builder(
-      padding: const EdgeInsets.all(2),
+      padding: EdgeInsets.fromLTRB(2, 2, 2, 2 + bottom),
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 130,
         mainAxisSpacing: 2,

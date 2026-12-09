@@ -4,6 +4,8 @@ import 'music_page.dart';
 import 'package:media_kit/media_kit.dart';
 import 'video_page.dart';
 import 'photos_page.dart';
+import 'nav_bar.dart';
+import 'search_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -79,21 +81,38 @@ class _HomeShellState extends State<HomeShell> {
           _soon('YouTube Music'),
         ],
       ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const MiniPlayer(),
-          NavigationBar(
-            selectedIndex: _index,
-            onDestinationSelected: (i) => setState(() => _index = i),
-            destinations: const [
-              NavigationDestination(icon: Icon(Icons.music_note), label: 'Music'),
-              NavigationDestination(icon: Icon(Icons.movie), label: 'Video'),
-              NavigationDestination(icon: Icon(Icons.photo), label: 'Photos'),
-              NavigationDestination(icon: Icon(Icons.play_circle), label: 'YT Music'),
-            ],
-          ),
-        ],
+      // Let pages scroll behind the floating bar so its frosted glass
+      // has something to blur.
+      extendBody: true,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: const MiniPlayer(),
+              ),
+            ),
+            FloatingNavBar(
+              selected: _index,
+              onSelect: (i) => setState(() => _index = i),
+              items: const [
+                NavItem(Icons.music_note_outlined, Icons.music_note, 'Music'),
+                NavItem(Icons.movie_outlined, Icons.movie, 'Video'),
+                NavItem(Icons.photo_outlined, Icons.photo, 'Photos'),
+                NavItem(Icons.play_circle_outline, Icons.play_circle, 'YT Music'),
+              ],
+              actionIcon: Icons.search,
+              actionTooltip: 'Search',
+              onAction: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const SearchPage()),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
