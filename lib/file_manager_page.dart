@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
+import 'apps_page.dart';
+import 'documents_page.dart';
 import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
@@ -28,21 +30,21 @@ const _kinds = <Kind, Set<String>>{
   Kind.apk: {'apk'},
 };
 
-String _ext(String path) {
+String fileExt(String path) {
   final name = baseName(path);
   final i = name.lastIndexOf('.');
   return i > 0 ? name.substring(i + 1).toLowerCase() : '';
 }
 
 Kind kindOf(String path) {
-  final e = _ext(path);
+  final e = fileExt(path);
   for (final k in _kinds.entries) {
     if (k.value.contains(e)) return k.key;
   }
   return Kind.other;
 }
 
-(IconData, Color) _look(Kind k) => switch (k) {
+(IconData, Color) kindLook(Kind k) => switch (k) {
       Kind.folder => (Icons.folder, const Color(0xFFFFC857)),
       Kind.image => (Icons.image, const Color(0xFF4FC3F7)),
       Kind.video => (Icons.movie, const Color(0xFFE57373)),
@@ -57,14 +59,14 @@ Kind kindOf(String path) {
       Kind.other => (Icons.insert_drive_file, const Color(0xFFB0BEC5)),
     };
 
-String _fmtSize(int b) {
+String fmSize(int b) {
   if (b >= 1 << 30) return '${(b / (1 << 30)).toStringAsFixed(1)} GB';
   if (b >= 1 << 20) return '${(b / (1 << 20)).toStringAsFixed(1)} MB';
   if (b >= 1 << 10) return '${(b / (1 << 10)).toStringAsFixed(0)} KB';
   return '$b B';
 }
 
-String _fmtDate(DateTime d) =>
+String fmDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
@@ -211,7 +213,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
             final c = b.size.compareTo(a.size);
             return a.isDir || c == 0 ? byName(a, b) : c;
           case FmSort.type:
-            final c = _ext(a.path).compareTo(_ext(b.path));
+            final c = fileExt(a.path).compareTo(fileExt(b.path));
             return c != 0 ? c : byName(a, b);
         }
       });
@@ -630,17 +632,37 @@ class _FileManagerPageState extends State<FileManagerPage> {
   }
 
   /// Storage and shortcut chips at the top of a storage's main folder.
+  Future<void> _openDocuments() async {
+    final folder = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => DocumentsPage(roots: _roots)),
+    );
+    if (folder != null && mounted) {
+      _go(folder);
+    } else {
+      _load(keepScroll: true); // something may have been deleted
+    }
+  }
+
+  /// Storage, Apps, Documents and folder shortcuts at the top of a storage.
   Widget _shortcuts() {
-    final chips = <(IconData, String, String)>[
-      for (final r in _roots) (r == _internal ? Icons.smartphone : Icons.sd_card, _rootName(r), r),
-      if (_dir == _internal) ...[
-        (Icons.download, 'Download', '$_internal/Download'),
-        (Icons.camera_alt, 'Camera', '$_internal/DCIM'),
-        (Icons.image, 'Pictures', '$_internal/Pictures'),
-        (Icons.music_note, 'Music', '$_internal/Music'),
-        (Icons.movie, 'Movies', '$_internal/Movies'),
-        (Icons.description, 'Documents', '$_internal/Documents'),
-      ],
+    final scheme = Theme.of(context).colorScheme;
+    Widget chip(IconData icon, String label, VoidCallback? onTap, {bool special = false}) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: ActionChip(
+            avatar: Icon(icon, size: 18, color: special ? scheme.onPrimaryContainer : null),
+            label: Text(label),
+            backgroundColor: special ? scheme.primaryContainer : null,
+            labelStyle: special ? TextStyle(color: scheme.onPrimaryContainer) : null,
+            side: special ? BorderSide.none : null,
+            onPressed: onTap,
+          ),
+        );
+    final folders = <(IconData, String, String)>[
+      (Icons.download, 'Download', '$_internal/Download'),
+      (Icons.camera_alt, 'Camera', '$_internal/DCIM'),
+      (Icons.image, 'Pictures', '$_internal/Pictures'),
+      (Icons.music_note, 'Music', '$_internal/Music'),
+      (Icons.movie, 'Movies', '$_internal/Movies'),
     ];
     return SizedBox(
       height: 52,
@@ -648,16 +670,16 @@ class _FileManagerPageState extends State<FileManagerPage> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         children: [
-          for (final (icon, label, path) in chips)
-            if (path == _dir || Directory(path).existsSync())
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: ActionChip(
-                  avatar: Icon(icon, size: 18),
-                  label: Text(label),
-                  onPressed: path == _dir ? null : () => _go(path),
-                ),
-              ),
+          chip(Icons.apps, 'Apps',
+              () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppsPage())),
+              special: true),
+          chip(Icons.description, 'Documents', _openDocuments, special: true),
+          for (final r in _roots)
+            chip(r == _internal ? Icons.smartphone : Icons.sd_card, _rootName(r),
+                r == _dir ? null : () => _go(r)),
+          if (_dir == _internal)
+            for (final (icon, label, path) in folders)
+              if (Directory(path).existsSync()) chip(icon, label, () => _go(path)),
         ],
       ),
     );
@@ -669,7 +691,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
     final cut = _clip != null && _clip!.cut && _clip!.paths.contains(e.path);
     void onTap() => _selecting ? _toggle(e.path) : _open(e);
     void onLong() => _toggle(e.path);
-    final subtitle = e.isDir ? _fmtDate(e.modified) : '${_fmtSize(e.size)}  ·  ${_fmtDate(e.modified)}';
+    final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
     if (_grid) {
       return InkWell(
@@ -857,7 +879,7 @@ class _EntryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, color) = _look(entry.kind);
+    final (icon, color) = kindLook(entry.kind);
     final fallback = Container(
       width: size,
       height: size,
@@ -926,7 +948,7 @@ class _DetailsState extends State<_Details> {
   @override
   Widget build(BuildContext context) {
     final e = widget.entry;
-    final ext = _ext(e.path);
+    final ext = fileExt(e.path);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
@@ -941,10 +963,10 @@ class _DetailsState extends State<_Details> {
             _row('Type', e.isDir ? 'Folder' : (ext.isEmpty ? 'File' : '${ext.toUpperCase()} file')),
             if (e.isDir)
               _row('Size',
-                  _folder == null ? 'Calculating...' : '${_fmtSize(_folder!.$1)}  (${_folder!.$2} files)')
+                  _folder == null ? 'Calculating...' : '${fmSize(_folder!.$1)}  (${_folder!.$2} files)')
             else
-              _row('Size', '${_fmtSize(e.size)}  (${e.size} bytes)'),
-            _row('Modified', _fmtDate(e.modified)),
+              _row('Size', '${fmSize(e.size)}  (${e.size} bytes)'),
+            _row('Modified', fmDate(e.modified)),
           ],
         ),
       ),
