@@ -999,15 +999,15 @@ class _TrashPageState extends State<TrashPage> {
     for (final e in list) {
       try {
         final dest = await Trash.restore(e);
-        await photoLibrary.add(dest);
+        if (_isPhoto(dest)) await photoLibrary.add(dest);
         ok++;
       } catch (_) {}
     }
     if (!mounted) return;
     setState(() => _selected.clear());
     _snack(ok == list.length
-        ? (ok == 1 ? 'Restored' : '$ok photos restored')
-        : "${list.length - ok} photo(s) couldn't be restored");
+        ? (ok == 1 ? 'Restored' : '$ok items restored')
+        : "${list.length - ok} item(s) couldn't be restored");
   }
 
   Future<bool> _confirm(String title, String body, String action) async {
@@ -1035,7 +1035,7 @@ class _TrashPageState extends State<TrashPage> {
   Future<void> _deleteForever(List<TrashEntry> list) async {
     final many = list.length > 1;
     if (!await _confirm(
-        many ? 'Delete ${list.length} photos forever?' : 'Delete forever?',
+        many ? 'Delete ${list.length} items forever?' : 'Delete forever?',
         "This can't be undone.",
         'Delete')) {
       return;
@@ -1045,7 +1045,7 @@ class _TrashPageState extends State<TrashPage> {
     }
     if (!mounted) return;
     setState(() => _selected.clear());
-    _snack(many ? '${list.length} photos deleted' : 'Deleted');
+    _snack(many ? '${list.length} items deleted' : 'Deleted');
   }
 
   Future<void> _empty() async {
@@ -1071,14 +1071,21 @@ class _TrashPageState extends State<TrashPage> {
               ConstrainedBox(
                 constraints: BoxConstraints(
                     maxHeight: MediaQuery.of(ctx).size.height * 0.5),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(File(e.trashPath),
-                      fit: BoxFit.contain,
-                      cacheWidth: 1200,
-                      errorBuilder: (_, __, ___) =>
-                          const Icon(Icons.broken_image_outlined, size: 64)),
-                ),
+                child: _isPhoto(e.originalPath)
+                    ? ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.file(File(e.trashPath),
+                            fit: BoxFit.contain,
+                            cacheWidth: 1200,
+                            errorBuilder: (_, __, ___) => const Icon(
+                                Icons.broken_image_outlined,
+                                size: 64)),
+                      )
+                    : Icon(
+                        FileSystemEntity.isDirectorySync(e.trashPath)
+                            ? Icons.folder
+                            : Icons.insert_drive_file,
+                        size: 72),
               ),
               const SizedBox(height: 12),
               Text(baseName(e.originalPath),
@@ -1170,8 +1177,8 @@ class _TrashPageState extends State<TrashPage> {
                     Padding(
                       padding: const EdgeInsets.all(12),
                       child: Text(
-                        'Deleted photos are kept here for ${Trash.keepDays} days. '
-                        'Tap a photo to restore it, or long-press to select several.',
+                        'Deleted files are kept here for ${Trash.keepDays} days. '
+                        'Tap an item to restore it, or long-press to select several.',
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
@@ -1197,7 +1204,10 @@ class _TrashPageState extends State<TrashPage> {
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                _Thumb(e.trashPath),
+                                if (_isPhoto(e.originalPath))
+                                  _Thumb(e.trashPath)
+                                else
+                                  _FileThumb(e),
                                 Positioned(
                                   left: 0,
                                   right: 0,
@@ -1235,6 +1245,34 @@ class _TrashPageState extends State<TrashPage> {
                     ),
                   ],
                 ),
+    );
+  }
+}
+
+/// Recycle Bin tile for anything that isn't a photo: icon plus name.
+class _FileThumb extends StatelessWidget {
+  final TrashEntry entry;
+  const _FileThumb(this.entry);
+
+  @override
+  Widget build(BuildContext context) {
+    final dir = FileSystemEntity.isDirectorySync(entry.trashPath);
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      padding: const EdgeInsets.fromLTRB(6, 6, 6, 20),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(dir ? Icons.folder : Icons.insert_drive_file,
+              size: 40, color: dir ? const Color(0xFFFFC857) : null),
+          const SizedBox(height: 4),
+          Text(baseName(entry.originalPath),
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11)),
+        ],
+      ),
     );
   }
 }

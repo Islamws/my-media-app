@@ -6,6 +6,7 @@ import 'video_page.dart';
 import 'photos_page.dart';
 import 'nav_bar.dart';
 import 'search_page.dart';
+import 'file_manager_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -89,11 +90,9 @@ class _HomeShellState extends State<HomeShell> {
           IconButton(
             icon: const Icon(Icons.folder_open),
             tooltip: 'File Manager',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('File Manager - coming soon')),
-              );
-            },
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const FileManagerPage()),
+            ),
           ),
         ],
       ),

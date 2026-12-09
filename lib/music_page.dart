@@ -151,20 +151,13 @@ MusicTree musicTree() {
 /// bar, which shows the path and the controls.
 class MusicNav extends ChangeNotifier {
   String path = musicRoot;
-  bool allSongs = false; // showing the flat "All songs" list
   bool searching = false;
   String query = '';
 
-  bool get atRoot => path == musicRoot && !allSongs && !searching;
+  bool get atRoot => path == musicRoot && !searching;
 
   void open(String p) {
     path = p;
-    allSongs = false;
-    notifyListeners();
-  }
-
-  void openAll() {
-    allSongs = true;
     notifyListeners();
   }
 
@@ -174,9 +167,7 @@ class MusicNav extends ChangeNotifier {
       closeSearch();
       return true;
     }
-    if (allSongs) {
-      allSongs = false;
-    } else if (path != musicRoot) {
+    if (path != musicRoot) {
       path = _dirOf(path);
     } else {
       return false;
@@ -240,9 +231,6 @@ class MusicBarTitle extends StatelessWidget {
         if (musicNav.atRoot) {
           top = '${musicLibrary.tracks.length} songs';
           main = 'Music';
-        } else if (musicNav.allSongs) {
-          top = 'main/';
-          main = 'All songs';
         } else {
           final rel = musicNav.path.substring(musicRoot.length); // "/Music/x"
           final parts = ['main', ...rel.split('/').where((s) => s.isNotEmpty)];
@@ -483,12 +471,12 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   // ------------------------------------------------------------- one level
 
   /// A folder level: its subfolders first, then the songs directly in it.
-  Widget _levelView(MusicNode node, {required bool root}) {
+  Widget _levelView(MusicNode node) {
     final v = musicView;
     final bottom = MediaQuery.of(context).padding.bottom;
     final folders = [...node.folders]..sort(compareFolders);
     final songs = [...node.songs]..sort(compareSongs);
-    final entries = <Object>[if (root) 'all', ...folders, ...songs];
+    final entries = <Object>[...folders, ...songs];
     if (entries.isEmpty) {
       return Center(
         child: Text(musicLibrary.scanning ? 'Looking for songs...' : 'No songs found'),
@@ -562,63 +550,8 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       );
     }
 
-    Widget allTile() {
-      final total = musicLibrary.tracks.length;
-      if (v.layout == ViewLayout.grid) {
-        return InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: musicNav.openAll,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (context, box) => _FolderArt(
-                    cover: null,
-                    all: true,
-                    size: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text('All songs', style: Theme.of(context).textTheme.titleSmall),
-              _CountLine(total, 0),
-            ],
-          ),
-        );
-      }
-      return Card(
-        margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: musicNav.openAll,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                _FolderArt(cover: null, size: v.listCover, all: true),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('All songs', style: Theme.of(context).textTheme.titleMedium),
-                      const SizedBox(height: 4),
-                      _CountLine(total, 0),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     Widget entry(int i) {
       final e = entries[i];
-      if (e == 'all') return allTile();
       if (e is MusicNode) return folderTile(e);
       final t = e as Track;
       return _songTile(t, () => playQueue(songs, songs.indexOf(t)));
@@ -714,7 +647,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final v = musicView;
     final bottom = MediaQuery.of(context).padding.bottom;
     if (list.isEmpty) {
-      return Center(child: Text(musicNav.searching ? 'No results' : 'No songs found'));
+      return const Center(child: Text('No results'));
     }
     if (v.layout == ViewLayout.grid) {
       return GridView.builder(
@@ -802,8 +735,6 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               .toList()
             ..sort(compareSongs);
           body = _flatSongs(list);
-        } else if (nav.allSongs) {
-          body = _flatSongs([...musicLibrary.tracks]..sort(compareSongs));
         } else {
           // The folder may be gone after a rescan: fall back to its nearest
           // parent that still has songs.
@@ -812,7 +743,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             path = _dirOf(path);
           }
           final node = tree.nodes[path] ?? tree.root;
-          body = _levelView(node, root: node.path == musicRoot);
+          body = _levelView(node);
         }
         return PopScope(
           canPop: nav.atRoot || !widget.isActive,
@@ -834,25 +765,12 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 class _FolderArt extends StatelessWidget {
   final String? cover;
   final double size;
-  final bool all;
-  const _FolderArt({required this.cover, required this.size, this.all = false});
+  const _FolderArt({required this.cover, required this.size});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final r = musicView.radiusFor(size);
-    if (all) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: scheme.primaryContainer,
-          borderRadius: BorderRadius.circular(r),
-        ),
-        child: Icon(Icons.library_music,
-            size: size * 0.5, color: scheme.onPrimaryContainer),
-      );
-    }
     return SizedBox(
       width: size,
       height: size,
