@@ -64,8 +64,11 @@ class DebugLog {
     _file = File('${dir.path}/video_debug_log.txt');
     try {
       if (await _file!.exists()) {
-        final old = (await _file!.readAsLines());
-        lines.insertAll(0, old.skip(old.length > 150 ? old.length - 150 : 0));
+        final old = await _file!.readAsLines();
+        final keep = old.skip(old.length > 150 ? old.length - 150 : 0).toList();
+        lines.insertAll(0, keep);
+        // Keep the file small: rewrite it with only the recent lines.
+        await _file!.writeAsString(keep.isEmpty ? '' : '${keep.join('\n')}\n');
       }
     } catch (_) {}
   }

@@ -305,29 +305,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     ).whenComplete(_scheduleHide);
   }
 
-  void _showDebugLog() {
-    _hideTimer?.cancel();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.85,
-          child: ListView(
-            reverse: true,
-            padding: const EdgeInsets.all(12),
-            children: [
-              SelectableText(
-                DebugLog.lines.join('\n'),
-                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ).whenComplete(_scheduleHide);
-  }
-
   void _pickAudio() {
     _openSheet(
       'Audio track',
@@ -546,11 +523,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: white, fontSize: 16),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.bug_report, color: white),
-                  tooltip: 'Debug log',
-                  onPressed: _showDebugLog,
                 ),
                 IconButton(
                   icon: const Icon(Icons.subtitles, color: white),

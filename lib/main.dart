@@ -3,6 +3,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'music_page.dart';
 import 'package:media_kit/media_kit.dart';
 import 'video_page.dart';
+import 'photos_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,7 +75,7 @@ class _HomeShellState extends State<HomeShell> {
         children: [
           MusicPage(isActive: _index == 0),
           VideoPage(isActive: _index == 1), 
-          _soon('Photos'),
+          PhotosPage(isActive: _index == 2),
           _soon('YouTube Music'),
         ],
       ),
