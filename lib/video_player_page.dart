@@ -56,6 +56,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   int _expectedStart = 0;
   int _openGen = 0;
   int _posLogs = 0;
+  int _lastPos = 0; // last good position (ms), used to undo surprise resets
+  DateTime _lastUserSeek = DateTime(2000);
+  DateTime _lastGuardSeek = DateTime(2000);
   Timer? _fallbackTimer;
 
     @override
@@ -75,6 +78,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             'playing ${_vp.state.playing})');
       }
       _checkResumed(p);
+      _guardAgainstReset(p);
     }));
     _subs.add(_vp.stream.duration.listen((d) {
       DebugLog.add('  duration ${d.inSeconds}s');
@@ -124,6 +128,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final gen = ++_openGen;
     final saved = ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
+    _lastPos = saved;
     DebugLog.add('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
     setState(() {
       _index = i;
@@ -180,6 +185,33 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _vp.play();
   }
 
+  // On Android, media_kit_video seeks the player to 0:00 every time it
+  // (re)creates the video surface: shortly after a video starts, and again on
+  // rotation. That threw resumed videos back to the beginning. When the
+  // position suddenly drops to ~0 without the user asking, jump back.
+  void _guardAgainstReset(Duration p) {
+    if (!_ready) return;
+    final ms = p.inMilliseconds;
+    final userSeeked =
+        DateTime.now().difference(_lastUserSeek).inMilliseconds < 1500;
+    if (ms < 1500 && _lastPos > 5000 && !userSeeked) {
+      final now = DateTime.now();
+      if (now.difference(_lastGuardSeek).inMilliseconds > 700) {
+        _lastGuardSeek = now;
+        DebugLog.add('  player jumped to 0 -> back to ${_lastPos ~/ 1000}s');
+        _vp.seek(Duration(milliseconds: _lastPos));
+      }
+      return;
+    }
+    _lastPos = ms;
+  }
+
+  void _userSeek(Duration t) {
+    _lastUserSeek = DateTime.now();
+    _lastPos = t.inMilliseconds;
+    _vp.seek(t);
+  }
+
   void _next() => _openAt(_index + 1);
   void _prev() => _openAt(_index - 1);
 
@@ -213,7 +245,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (t < Duration.zero) t = Duration.zero;
     final d = _vp.state.duration;
     if (d > Duration.zero && t > d) t = d;
-    _vp.seek(t);
+    _userSeek(t);
     _flash(seconds > 0 ? '+${seconds}s' : '${seconds}s');
   }
 
@@ -410,7 +442,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       ? null
                       : (_) {
                           final t = _dragTarget;
-                          if (t != null) _vp.seek(t);
+                          if (t != null) _userSeek(t);
                           setState(() => _dragTarget = null);
                         },
                   onVerticalDragStart: _locked
@@ -594,7 +626,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                 onChanged: dur.inMilliseconds > 0
                                     ? (v) {
                                         _scheduleHide();
-                                        _vp.seek(Duration(milliseconds: v.round()));
+                                        _userSeek(Duration(milliseconds: v.round()));
                                       }
                                     : null,
                               ),
