@@ -55,6 +55,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _ready = false;
   int _expectedStart = 0;
   int _openGen = 0;
+  int _posLogs = 0;
   Timer? _fallbackTimer;
 
     @override
@@ -66,13 +67,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     SystemChrome.setPreferredOrientations(
         [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-    _subs.add(_vp.stream.position.listen(_checkResumed));
-    _subs.add(_vp.stream.duration
-        .listen((_) => _checkResumed(_vp.state.position)));
+    _subs.add(_vp.stream.position.listen((p) {
+      if (!_ready && _posLogs < 6) {
+        _posLogs++;
+        DebugLog.add('  pos ${p.inMilliseconds}ms '
+            '(dur ${_vp.state.duration.inSeconds}s, '
+            'playing ${_vp.state.playing})');
+      }
+      _checkResumed(p);
+    }));
+    _subs.add(_vp.stream.duration.listen((d) {
+      DebugLog.add('  duration ${d.inSeconds}s');
+      _checkResumed(_vp.state.position);
+    }));
     _subs.add(_vp.stream.completed.listen((done) {
       if (done && mounted && _ready) _next();
     }));
     _subs.add(_vp.stream.error.listen((e) {
+      DebugLog.add('  player error: $e');
       if (mounted) setState(() => _error = '$e');
     }));
     _saveTimer =
@@ -88,6 +100,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   @override
   void dispose() {
+    DebugLog.add('close player at ${_vp.state.position.inSeconds}s '
+        '(ready $_ready)');
     _hideTimer?.cancel();
     _toastTimer?.cancel();
     _saveTimer?.cancel();
@@ -109,6 +123,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _savePosition();
     final gen = ++_openGen;
     final saved = ResumeStore.get(widget.paths[i]) ?? 0;
+    _posLogs = 0;
+    DebugLog.add('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
     setState(() {
       _index = i;
       _error = null;
@@ -129,11 +145,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     // Fallback in case the start position was not applied by the player.
     _fallbackTimer = Timer(const Duration(seconds: 3), () async {
       if (!mounted || gen != _openGen || _ready) return;
+      DebugLog.add('  fallback: pos ${_vp.state.position.inSeconds}s, '
+          'dur ${_vp.state.duration.inSeconds}s -> seek');
       if (saved > 0 && _vp.state.duration > Duration.zero) {
         await _vp.seek(Duration(milliseconds: saved));
       }
       _fallbackTimer = Timer(const Duration(seconds: 3), () {
-        if (mounted && gen == _openGen) _markReady();
+        if (mounted && gen == _openGen) {
+          DebugLog.add('  fallback gave up at ${_vp.state.position.inSeconds}s');
+          _markReady();
+        }
       });
     });
   }
@@ -153,6 +174,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void _markReady() {
     if (_ready || !mounted) return;
     _fallbackTimer?.cancel();
+    DebugLog.add('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
     _vp.setVolume(_volume);
     _vp.play();
@@ -246,6 +268,29 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 },
               ),
           ],
+        ),
+      ),
+    ).whenComplete(_scheduleHide);
+  }
+
+  void _showDebugLog() {
+    _hideTimer?.cancel();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.85,
+          child: ListView(
+            reverse: true,
+            padding: const EdgeInsets.all(12),
+            children: [
+              SelectableText(
+                DebugLog.lines.join('\n'),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+              ),
+            ],
+          ),
         ),
       ),
     ).whenComplete(_scheduleHide);
@@ -469,6 +514,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: white, fontSize: 16),
                   ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.bug_report, color: white),
+                  tooltip: 'Debug log',
+                  onPressed: _showDebugLog,
                 ),
                 IconButton(
                   icon: const Icon(Icons.subtitles, color: white),
