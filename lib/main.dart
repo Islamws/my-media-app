@@ -48,6 +48,20 @@ class AllInOneApp extends StatelessWidget {
             useMaterial3: true,
             brightness: Brightness.dark,
             colorSchemeSeed: Colors.deepPurple,
+            // Messages ("Moved to Recycle Bin"...) float as a rounded pill,
+            // like the bottom bar.
+            snackBarTheme: SnackBarThemeData(
+              behavior: SnackBarBehavior.floating,
+              backgroundColor: const Color(0xFF2B2930).withValues(alpha: 0.96),
+              contentTextStyle: const TextStyle(color: Colors.white, fontSize: 14),
+              actionTextColor: const Color(0xFFD0BCFF),
+              elevation: 4,
+              insetPadding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+                side: BorderSide(color: Colors.white.withValues(alpha: 0.10)),
+              ),
+            ),
             // With a chosen background the pages are see-through so the
             // picture or colour shows behind everything.
             scaffoldBackgroundColor: custom ? Colors.transparent : null,

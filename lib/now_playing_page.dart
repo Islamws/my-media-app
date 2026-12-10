@@ -123,9 +123,13 @@ class NowPlayingPage extends StatelessWidget {
         child: Column(
           children: [
             const _NotificationWarning(),
-            const Spacer(),
+            // More room above than below, so everything sits lower on the
+            // screen instead of leaving a big gap at the bottom.
+            const Spacer(flex: 3),
             const _Art(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            const VolumeBar(),
+            const SizedBox(height: 12),
             StreamBuilder<SequenceState?>(
               stream: player.sequenceStateStream,
               builder: (context, snap) {
@@ -241,9 +245,7 @@ class NowPlayingPage extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const VolumeBar(),
-            const Spacer(),
+            const Spacer(flex: 1),
           ],
         ),
       ),

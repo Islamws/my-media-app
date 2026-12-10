@@ -46,7 +46,13 @@ class FloatingNavBar extends StatelessWidget {
       key: const ValueKey('expanded'),
       mainAxisSize: MainAxisSize.min,
       children: [
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: player),
+        // The mini player is a pill of the same width as the tabs pill.
+        LayoutBuilder(
+          builder: (context, box) {
+            final tab = ((box.maxWidth - 10) / items.length).clamp(0.0, _tabWidth);
+            return Center(child: SizedBox(width: tab * items.length + 10, child: player));
+          },
+        ),
         const SizedBox(height: 8),
         LayoutBuilder(
           builder: (context, box) {
@@ -54,7 +60,7 @@ class FloatingNavBar extends StatelessWidget {
             return Center(
               child: GestureDetector(
                 onLongPress: onLongPress,
-                child: _Glass(
+                child: GlassPill(
                   radius: height / 2,
                   child: Padding(
                     padding: const EdgeInsets.all(5),
@@ -95,7 +101,7 @@ class FloatingNavBar extends StatelessWidget {
           child: GestureDetector(
             onTap: onExpand,
             onLongPress: onLongPress,
-            child: _Glass(
+            child: GlassPill(
               radius: height / 2,
               child: SizedBox.square(
                 dimension: height,
@@ -105,12 +111,7 @@ class FloatingNavBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(height / 2),
-            child: player,
-          ),
-        ),
+        Expanded(child: player),
       ],
     );
   }
@@ -146,10 +147,10 @@ class FloatingNavBar extends StatelessWidget {
   }
 }
 
-class _Glass extends StatelessWidget {
+class GlassPill extends StatelessWidget {
   final double radius;
   final Widget child;
-  const _Glass({required this.radius, required this.child});
+  const GlassPill({super.key, required this.radius, required this.child});
 
   @override
   Widget build(BuildContext context) {

@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart';
 import 'app_look.dart';
+import 'nav_bar.dart' show GlassPill, FloatingNavBar;
 import 'music_folder_actions.dart';
 import 'song_actions.dart';
 import 'now_playing_page.dart';
@@ -829,80 +830,108 @@ class MiniPlayer extends StatelessWidget {
       builder: (context, snap) {
         final tag = snap.data?.currentSource?.tag;
         if (tag is! MediaItem) return const SizedBox.shrink();
-        return Material(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              StreamBuilder<Duration>(
-                stream: player.positionStream,
-                builder: (context, ps) {
-                  final total = player.duration?.inMilliseconds ?? 0;
-                  final pos = ps.data?.inMilliseconds ?? 0;
-                  return LinearProgressIndicator(
-                    value: total > 0 ? (pos / total).clamp(0.0, 1.0) : 0.0,
-                    minHeight: 2,
-                  );
-                },
-              ),
-              ListTile(
-                dense: true,
-                onTap: () => openNowPlaying(context),
-                leading: ListenableBuilder(
-                  listenable: musicLibrary,
-                  builder: (_, __) => Cover(
-                      path: musicLibrary.trackFor(tag.id).cover ?? tag.artUri?.toFilePath(), size: 40),
-                ),
-                title: Text(
-                  tag.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: tag.artist == null
-                    ? null
-                    : Text(
-                        tag.artist!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.skip_previous),
-                      onPressed: player.seekToPrevious,
-                    ),
-                    StreamBuilder<PlayerState>(
-                      stream: player.playerStateStream,
-                      builder: (context, st) {
-                        final playing = st.data?.playing ?? false;
-                        return IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-                          onPressed: playing ? player.pause : player.play,
-                        );
-                      },
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      icon: const Icon(Icons.skip_next),
-                      onPressed: player.seekToNext,
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Close',
-                      icon: const Icon(Icons.close, size: 20),
-                      onPressed: closePlayer,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
+        return MiniPlayerPill(tag: tag);
       },
     ),
     );
+  }
+}
+
+
+/// The song bar above the tabs: a frosted pill like the tabs bar.
+class MiniPlayerPill extends StatelessWidget {
+  final MediaItem tag;
+  const MiniPlayerPill({super.key, required this.tag});
+
+  @override
+  Widget build(BuildContext context) {
+        final scheme = Theme.of(context).colorScheme;
+        Widget btn(IconData icon, VoidCallback onTap, {double size = 24, String? tip}) => IconButton(
+              tooltip: tip,
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints.tightFor(width: 38, height: 40),
+              icon: Icon(icon, size: size),
+              onPressed: onTap,
+            );
+        // Same frosted pill and height as the tabs bar below it.
+        return GlassPill(
+          radius: FloatingNavBar.height / 2,
+          child: SizedBox(
+            height: FloatingNavBar.height,
+            child: Stack(
+              children: [
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => openNowPlaying(context),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 0, 6, 0),
+                      child: Row(
+                        children: [
+                          ListenableBuilder(
+                            listenable: musicLibrary,
+                            builder: (_, __) => Cover(
+                                path: musicLibrary.trackFor(tag.id).cover ?? tag.artUri?.toFilePath(),
+                                size: 44,
+                                radius: 22),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(tag.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                                if (tag.artist != null)
+                                  Text(tag.artist!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                              ],
+                            ),
+                          ),
+                          btn(Icons.skip_previous, player.seekToPrevious),
+                          StreamBuilder<PlayerState>(
+                            stream: player.playerStateStream,
+                            builder: (context, st) {
+                              final playing = st.data?.playing ?? false;
+                              return btn(playing ? Icons.pause : Icons.play_arrow,
+                                  playing ? player.pause : player.play,
+                                  size: 28);
+                            },
+                          ),
+                          btn(Icons.skip_next, player.seekToNext),
+                          btn(Icons.close, closePlayer, size: 20, tip: 'Close'),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // Progress along the bottom edge of the pill.
+                Positioned(
+                  left: 22,
+                  right: 22,
+                  bottom: 3,
+                  child: StreamBuilder<Duration>(
+                    stream: player.positionStream,
+                    builder: (context, ps) {
+                      final total = player.duration?.inMilliseconds ?? 0;
+                      final pos = ps.data?.inMilliseconds ?? 0;
+                      return LinearProgressIndicator(
+                        value: total > 0 ? (pos / total).clamp(0.0, 1.0) : 0.0,
+                        minHeight: 2,
+                        borderRadius: BorderRadius.circular(1),
+                        backgroundColor: Colors.transparent,
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
   }
 }
