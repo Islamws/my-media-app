@@ -313,7 +313,8 @@ class _HomeShellState extends State<HomeShell> {
           items: [for (final id in _order) _spec(id).item],
           collapsed: _collapsed,
           onExpand: () => setState(() => _collapsed = false),
-          player: const MiniPlayer(),
+          // The song bar shows on the Music tab only.
+          player: cur == 'music' ? const MiniPlayer() : const SizedBox.shrink(),
           onLongPress: _customizeBar,
         ),
       ),
