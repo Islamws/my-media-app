@@ -146,3 +146,38 @@ Future<void> mediaScan(String path) async {
 }
 
 bool fileExists(String p) => p.isNotEmpty && File(p).existsSync();
+
+/// A video's picture (a frame ~10% in, so it isn't a black intro) and length.
+class Poster {
+  final String image; // '' if none
+  final int durationMs;
+  const Poster(this.image, this.durationMs);
+}
+
+final Map<String, Future<Poster>> _posters = {};
+
+Future<Poster> videoPoster(String path) => _posters.putIfAbsent(path, () => _makePoster(path));
+
+Future<Poster> _makePoster(String path) async {
+  try {
+    final st = File(path).statSync();
+    final dir = '${(await editorDir()).path}/posters/'
+        '${path.hashCode.toUnsigned(32)}_${st.size}_${st.modified.millisecondsSinceEpoch}';
+    final cached = File('$dir/f0.jpg');
+    final meta = File('$dir/len');
+    if (cached.existsSync() && meta.existsSync()) {
+      return Poster(cached.path, int.tryParse(meta.readAsStringSync()) ?? 0);
+    }
+    final m = await _ch.invokeMapMethod<String, dynamic>('info', {'path': path});
+    final dur = (m?['durationMs'] as num?)?.toInt() ?? 0;
+    final at = (dur * 0.1).clamp(0, 20000).round();
+    final r = await _ch.invokeListMethod<String>(
+        'frames', {'path': path, 'times': [at], 'outDir': dir, 'size': 400});
+    final img = (r == null || r.isEmpty) ? '' : r.first;
+    if (img.isNotEmpty) await meta.writeAsString('$dur');
+    return Poster(img, dur);
+  } catch (_) {
+    _posters.remove(path); // try again next time
+    return const Poster('', 0);
+  }
+}

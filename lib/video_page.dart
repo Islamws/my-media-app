@@ -6,6 +6,8 @@ import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
 import 'editor/editor_home.dart';
+import 'editor/editor_native.dart' show videoPoster, Poster;
+import 'editor/editor_model.dart' show fmtMs;
 import 'video_folder_actions.dart';
 
 const _videoExts = {
@@ -326,8 +328,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   child: Stack(children: [
                     Positioned.fill(
                       child: LayoutBuilder(
-                        builder: (_, box) => ShapedIcon(v,
-                            width: box.maxWidth, height: box.maxHeight, icon: Icons.play_arrow),
+                        builder: (_, box) => VideoCover(v, path: f.path,
+                            width: box.maxWidth, height: box.maxHeight),
                       ),
                     ),
                     if (selecting) Positioned(top: 6, right: 6, child: _tick(on)),
@@ -365,7 +367,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           selected: on,
           selectedTileColor: scheme.primary.withValues(alpha: 0.12),
           leading: Stack(clipBehavior: Clip.none, children: [
-            ShapedIcon(v, width: w, height: h, icon: Icons.play_arrow),
+            VideoCover(v, path: f.path, width: w, height: h),
             if (selecting) Positioned(right: -4, bottom: -4, child: _tick(on)),
           ]),
           title: Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -553,6 +555,57 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                     : _folders(groups),
               ),
             ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+
+/// A video's own picture (a frame from it) with its length in the corner.
+class VideoCover extends StatelessWidget {
+  final MediaView v;
+  final String path;
+  final double width;
+  final double height;
+  const VideoCover(this.v, {super.key, required this.path, required this.width, required this.height});
+
+  @override
+  Widget build(BuildContext context) {
+    final side = width < height ? width : height;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    return FutureBuilder<Poster>(
+      future: videoPoster(path),
+      builder: (context, s) {
+        final p = s.data;
+        if (p == null || p.image.isEmpty) {
+          return ShapedIcon(v, width: width, height: height, icon: Icons.play_arrow);
+        }
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(v.radiusFor(side)),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Stack(fit: StackFit.expand, children: [
+              Image.file(File(p.image), fit: BoxFit.cover, gaplessPlayback: true,
+                  cacheWidth: (width * dpr).round().clamp(64, 600),
+                  errorBuilder: (_, __, ___) =>
+                      ShapedIcon(v, width: width, height: height, icon: Icons.play_arrow)),
+              if (p.durationMs > 0 && v.shape != MediaShape.circle)
+                Positioned(
+                  right: 4,
+                  bottom: 4,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(4)),
+                    child: Text(fmtMs(p.durationMs),
+                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                ),
+            ]),
           ),
         );
       },

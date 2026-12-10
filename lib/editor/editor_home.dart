@@ -268,10 +268,10 @@ class VideoThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<String>(
-      future: _thumbs.putIfAbsent(path, () => videoThumb(path)),
+    return FutureBuilder<Poster>(
+      future: videoPoster(path),
       builder: (context, s) {
-        final f = s.data ?? '';
+        final f = s.data?.image ?? '';
         if (!fileExists(f)) {
           return ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,
@@ -284,7 +284,6 @@ class VideoThumb extends StatelessWidget {
   }
 }
 
-final Map<String, Future<String>> _thumbs = {};
 
 // ---------------------------------------------------------------- picker
 

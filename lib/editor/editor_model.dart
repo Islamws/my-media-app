@@ -275,7 +275,10 @@ String fmtMs(int ms, {bool tenths = false}) {
   if (ms < 0) ms = 0;
   final s = ms ~/ 1000;
   final m = s ~/ 60;
-  final base = '${m.toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+  final ss = (s % 60).toString().padLeft(2, '0');
+  final base = m >= 60
+      ? '${m ~/ 60}:${(m % 60).toString().padLeft(2, '0')}:$ss'
+      : '${m.toString().padLeft(2, '0')}:$ss';
   return tenths ? '$base.${(ms % 1000) ~/ 100}' : base;
 }
 
