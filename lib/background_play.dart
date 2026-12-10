@@ -36,6 +36,25 @@ Future<bool> notificationsOn() async {
   }
 }
 
+/// What Android says about notifications and the music service.
+Future<Map<String, dynamic>> musicDiag() async {
+  try {
+    final m = await _ch.invokeMethod<Map>('musicDiag');
+    return Map<String, dynamic>.from(m ?? {});
+  } catch (_) {
+    return {};
+  }
+}
+
+/// True when something stops the music notification from showing.
+Future<bool> notificationProblem() async {
+  final d = await musicDiag();
+  if (d.isEmpty) return false; // not Android
+  if (d['appNotifications'] == false || d['postPermission'] == false || d['channel'] == 0) return true;
+  if (player.playing && d['serviceForeground'] != true) return true;
+  return false;
+}
+
 Future<bool> ignoringBattery() async {
   try {
     return await _ch.invokeMethod<bool>('ignoringBattery') ?? false;
@@ -81,6 +100,8 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
   String _brand = '';
   bool _battery = false;
   bool _notif = true;
+  Map<String, dynamic> _diag = {};
+  String? _test;
 
   @override
   void initState() {
@@ -104,8 +125,10 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
     final b = await phoneBrand();
     final ok = await ignoringBattery();
     final n = await notificationsOn();
+    final d = await musicDiag();
     if (mounted) {
       setState(() {
+        _diag = d;
         _brand = b;
         _battery = ok;
         _notif = n;
@@ -130,6 +153,76 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text("Couldn't open the settings on this phone")));
     }
+  }
+
+  Widget _checkCard(TextTheme t, ColorScheme scheme) {
+    final d = _diag;
+    final playing = player.playing;
+    Widget line(bool ok, String text) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Icon(ok ? Icons.check_circle : Icons.error, size: 18, color: ok ? Colors.green : scheme.error),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text)),
+          ]),
+        );
+    final ch = d['channel'];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text('Check (play a song first)', style: t.titleMedium)),
+            IconButton(icon: const Icon(Icons.refresh), tooltip: 'Check again', onPressed: _refresh),
+          ]),
+          const SizedBox(height: 4),
+          line(d['appNotifications'] != false, 'Notifications for All in One are ${d['appNotifications'] == false ? 'OFF' : 'on'}'),
+          if (d.containsKey('postPermission'))
+            line(d['postPermission'] == true,
+                'Notification permission ${d['postPermission'] == true ? 'given' : 'NOT given'}'),
+          if (ch != null)
+            line(ch != 0, ch == -1
+                ? 'Music notification type not created yet (play a song)'
+                : 'Music notification type is ${ch == 0 ? 'turned OFF' : 'on'}'),
+          line(!playing || d['serviceRunning'] == true,
+              playing
+                  ? 'Background music service ${d['serviceRunning'] == true ? 'running' : 'NOT running'}'
+                  : 'Music is not playing now — play a song and tap ⟳'),
+          if (playing)
+            line(d['serviceForeground'] == true,
+                'Music kept active by the phone: ${d['serviceForeground'] == true ? 'yes' : 'NO'}'),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              String r;
+              try {
+                r = await _ch.invokeMethod<String>('testNotification') ?? '?';
+              } catch (e) {
+                r = '$e';
+              }
+              setState(() => _test = r);
+            },
+            icon: const Icon(Icons.notifications_outlined),
+            label: const Text('Send a test notification'),
+          ),
+          if (_test != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_test == 'ok'
+                  ? 'Sent. Pull down the notifications: do you see "Test: if you can see this…"?'
+                  : 'Test failed: $_test'),
+            ),
+          const SizedBox(height: 8),
+          SelectableText(
+            'Android ${d['sdk']} • ${d['model']} • ch=${d['channel']} • '
+            'svc=${d['serviceRunning']}/${d['serviceForeground']} • '
+            'active=[${d['activeNotifications']}] • [${d['channels']}]',
+            style: t.bodySmall?.copyWith(color: scheme.outline),
+          ),
+        ]),
+      ),
+    );
   }
 
   @override
@@ -233,6 +326,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
               label: Text(_honor ? 'Open App launch' : 'Open settings'),
             ),
           ),
+          if (_diag.isNotEmpty) _checkCard(t, scheme),
           step(
             4,
             'Lock the app in recent apps (optional)',

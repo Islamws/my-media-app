@@ -95,6 +95,7 @@ import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -148,6 +149,61 @@ class MainActivity : AudioServiceActivity() {
             if (ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE) return false
         }
         return true
+    }
+
+    /// What the phone says about notifications and the music service, shown
+    /// on the "Keep music playing" page to find why the notification is missing.
+    private fun musicDiag(): Map<String, Any?> {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val out = HashMap<String, Any?>()
+        out["sdk"] = Build.VERSION.SDK_INT
+        out["model"] = Build.MANUFACTURER + " " + Build.MODEL
+        out["appNotifications"] = nm.areNotificationsEnabled()
+        if (Build.VERSION.SDK_INT >= 33) {
+            out["postPermission"] = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = nm.getNotificationChannel("com.islamws.all_in_one.music")
+            out["channel"] = ch?.importance ?: -1
+            out["channels"] = nm.notificationChannels.joinToString { it.id + "=" + it.importance }
+        }
+        var running = false
+        var foreground = false
+        try {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            @Suppress("DEPRECATION")
+            for (s in am.getRunningServices(100)) {
+                if (s.service.className == "com.ryanheise.audioservice.AudioService") {
+                    running = true
+                    foreground = foreground || s.foreground
+                }
+            }
+        } catch (e: Exception) { }
+        out["serviceRunning"] = running
+        out["serviceForeground"] = foreground
+        out["activeNotifications"] = try {
+            nm.activeNotifications.joinToString { it.id.toString() + "@" + (it.notification.channelId ?: "") }
+        } catch (e: Exception) { "?" }
+        return out
+    }
+
+    /// Posts a plain test notification on the music channel.
+    private fun testNotification(): String {
+        return try {
+            @Suppress("DEPRECATION")
+            val b = if (Build.VERSION.SDK_INT >= 26)
+                android.app.Notification.Builder(this, "com.islamws.all_in_one.music")
+            else android.app.Notification.Builder(this)
+            val n = b.setSmallIcon(resources.getIdentifier("ic_stat_music", "drawable", packageName))
+                .setContentTitle("All in One")
+                .setContentText("Test: if you can see this, notifications work")
+                .setAutoCancel(true)
+                .build()
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.notify(7777, n)
+            "ok"
+        } catch (e: SecurityException) { "permission" } catch (e: Exception) { e.toString() }
     }
 
     private fun openNotificationSettings() {
@@ -385,6 +441,8 @@ class MainActivity : AudioServiceActivity() {
                     }
                     "openAppLaunch" -> result.success(openAppLaunch())
                     "notificationsOn" -> result.success(notificationsOn())
+                    "musicDiag" -> result.success(musicDiag())
+                    "testNotification" -> result.success(testNotification())
                     "openNotificationSettings" -> {
                         try { openNotificationSettings() } catch (e: Exception) { }
                         result.success(true)

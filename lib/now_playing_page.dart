@@ -122,6 +122,7 @@ class NowPlayingPage extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           children: [
+            const _NotificationWarning(),
             const Spacer(),
             const _Art(),
             const SizedBox(height: 24),
@@ -399,6 +400,62 @@ class _VolumeBarState extends State<VolumeBar> {
           onPressed: () => _set((_v + 0.1).clamp(0.0, 1.0)),
         ),
       ],
+    );
+  }
+}
+
+
+/// A red hint when the phone isn't showing the music notification (the song
+/// then can't be controlled from the lock screen and may stop in the
+/// background). Tapping it opens the steps to fix it.
+class _NotificationWarning extends StatefulWidget {
+  const _NotificationWarning();
+
+  @override
+  State<_NotificationWarning> createState() => _NotificationWarningState();
+}
+
+class _NotificationWarningState extends State<_NotificationWarning> {
+  bool _problem = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Give the music a moment to start before checking.
+    _timer = Timer(const Duration(seconds: 2), _check);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _check() async {
+    final p = await notificationProblem();
+    if (mounted && p != _problem) setState(() => _problem = p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_problem) return const SizedBox.shrink();
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      color: scheme.errorContainer,
+      margin: const EdgeInsets.only(top: 8),
+      child: ListTile(
+        leading: Icon(Icons.notifications_off_outlined, color: scheme.onErrorContainer),
+        title: Text("The music notification isn't showing",
+            style: TextStyle(color: scheme.onErrorContainer)),
+        subtitle: Text('Tap to fix it (and to keep the music playing in the background)',
+            style: TextStyle(color: scheme.onErrorContainer)),
+        onTap: () async {
+          await Navigator.of(context)
+              .push(MaterialPageRoute(builder: (_) => const BackgroundHelpPage()));
+          _check();
+        },
+      ),
     );
   }
 }
