@@ -50,6 +50,10 @@ import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.pdf.PdfRenderer
+import android.media.MediaScannerConnection
+import android.os.ParcelFileDescriptor
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -60,9 +64,43 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.util.concurrent.Executors
 
 class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
+    private val worker = Executors.newSingleThreadExecutor()
+    private var pdf: PdfRenderer? = null
+    private var pdfFd: ParcelFileDescriptor? = null
+
+    /// Runs [job] off the UI thread and answers Flutter with its result.
+    private fun background(result: MethodChannel.Result, job: () -> Any?) {
+        worker.execute {
+            try {
+                val value = job()
+                main.post { result.success(value) }
+            } catch (e: SecurityException) {
+                main.post { result.error("protected", "This PDF is password-protected.", null) }
+            } catch (e: Throwable) {
+                main.post { result.error("failed", e.message ?: e.toString(), null) }
+            }
+        }
+    }
+
+    private fun closePdf() {
+        try { pdf?.close() } catch (e: Exception) { }
+        try { pdfFd?.close() } catch (e: Exception) { }
+        pdf = null
+        pdfFd = null
+    }
+
+    private fun save(bmp: Bitmap, out: String, jpg: Boolean) {
+        File(out).parentFile?.mkdirs()
+        FileOutputStream(out).use {
+            bmp.compress(if (jpg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG, 95, it)
+        }
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -94,6 +132,59 @@ class MainActivity : AudioServiceActivity() {
                     }
                     "uninstall" -> {
                         startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)))
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        // Converter: PDF pages → images, JPEG encoding, media scan.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/convert")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "pdfOpen" -> background(result) {
+                        closePdf()
+                        val fd = ParcelFileDescriptor.open(
+                            File(call.argument<String>("path")!!), ParcelFileDescriptor.MODE_READ_ONLY)
+                        pdfFd = fd
+                        val r = PdfRenderer(fd)
+                        pdf = r
+                        r.pageCount
+                    }
+                    "pdfRender" -> background(result) {
+                        val r = pdf ?: throw IllegalStateException("No PDF open")
+                        val page = r.openPage(call.argument<Int>("index")!!)
+                        try {
+                            var scale = call.argument<Int>("dpi")!! / 72f
+                            // Keep one page under ~40 million pixels (memory).
+                            val area = page.width.toFloat() * page.height * scale * scale
+                            if (area > 40_000_000f) scale *= Math.sqrt(40_000_000.0 / area).toFloat()
+                            val w = Math.max(1, (page.width * scale).toInt())
+                            val h = Math.max(1, (page.height * scale).toInt())
+                            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                            bmp.eraseColor(Color.WHITE)
+                            page.render(bmp, null, null, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
+                            save(bmp, call.argument<String>("out")!!, call.argument<Boolean>("jpg") ?: true)
+                            bmp.recycle()
+                        } finally {
+                            page.close()
+                        }
+                        true
+                    }
+                    "pdfClose" -> background(result) { closePdf(); true }
+                    "encodeJpg" -> background(result) {
+                        val rgba = call.argument<ByteArray>("rgba")!!
+                        val bmp = Bitmap.createBitmap(
+                            call.argument<Int>("width")!!, call.argument<Int>("height")!!,
+                            Bitmap.Config.ARGB_8888)
+                        bmp.copyPixelsFromBuffer(ByteBuffer.wrap(rgba))
+                        save(bmp, call.argument<String>("out")!!, true)
+                        bmp.recycle()
+                        true
+                    }
+                    "mediaScan" -> {
+                        val paths = call.argument<List<String>>("paths") ?: emptyList()
+                        MediaScannerConnection.scanFile(this, paths.toTypedArray(), null, null)
                         result.success(true)
                     }
                     else -> result.notImplemented()

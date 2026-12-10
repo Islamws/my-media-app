@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
+import 'converter.dart' show sourceTypeOf;
+import 'converter_page.dart';
 import 'documents_page.dart';
 import 'file_ops.dart';
 import 'library.dart';
@@ -468,6 +470,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
               ),
               const Divider(height: 1),
               if (!e.isDir) item(Icons.open_in_new, 'Open with another app', () => _openWithApp(e.path)),
+              if (!e.isDir && sourceTypeOf(e.path) != null)
+                item(Icons.transform, 'Convert to images',
+                    () => startConvert(context, e.path, onShowFolder: _go)),
               item(Icons.copy, 'Copy', () {
                 _selected
                   ..clear()
@@ -643,6 +648,13 @@ class _FileManagerPageState extends State<FileManagerPage> {
     }
   }
 
+  Future<void> _openConverter() async {
+    final folder = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (_) => ConverterPage(roots: _roots)),
+    );
+    if (folder != null && mounted) _go(folder);
+  }
+
   /// Storage, Apps, Documents and folder shortcuts at the top of a storage.
   Widget _shortcuts() {
     final scheme = Theme.of(context).colorScheme;
@@ -674,6 +686,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
               () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AppsPage())),
               special: true),
           chip(Icons.description, 'Documents', _openDocuments, special: true),
+          chip(Icons.transform, 'Converter', _openConverter, special: true),
           for (final r in _roots)
             chip(r == _internal ? Icons.smartphone : Icons.sd_card, _rootName(r),
                 r == _dir ? null : () => _go(r)),

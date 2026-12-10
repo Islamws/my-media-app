@@ -3,6 +3,8 @@ import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
+import 'converter.dart' show sourceTypeOf;
+import 'converter_page.dart' show startConvert;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
 import 'library.dart' show baseName;
 import 'trash.dart';
@@ -199,6 +201,9 @@ class _DocumentsPageState extends State<DocumentsPage> {
               ),
               const Divider(height: 1),
               item(Icons.open_in_new, 'Open', () => _open(d)),
+              if (sourceTypeOf(d.path) != null)
+                item(Icons.transform, 'Convert to images',
+                    () => startConvert(context, d.path, onShowFolder: (f) => Navigator.of(context).pop(f))),
               item(Icons.share, 'Share',
                   () => SharePlus.instance.share(ShareParams(files: [XFile(d.path)]))),
               item(Icons.folder_open, 'Show in folder', () => Navigator.of(context).pop(d.folder)),
