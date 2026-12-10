@@ -6,6 +6,7 @@ import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
 import 'editor/editor_home.dart';
+import 'video_folder_actions.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -44,6 +45,33 @@ class VideoLibrary extends ChangeNotifier {
     await _walk(Directory('/storage/emulated/0'), out);
     files = out;
     scanning = false;
+    notifyListeners();
+  }
+
+  /// A folder was renamed or moved from [from] to [to].
+  void folderMoved(String from, String to) {
+    files = [
+      for (final f in files)
+        if (f.path.startsWith('$from/'))
+          VideoFile('$to${f.path.substring(from.length)}', f.size, f.modified)
+        else
+          f,
+    ];
+    notifyListeners();
+  }
+
+  /// Forgets every video in [dir] and below (after delete).
+  void removeFolder(String dir) {
+    files = [for (final f in files) if (!f.path.startsWith('$dir/')) f];
+    notifyListeners();
+  }
+
+  /// Reads the videos in [dir] and below (after a copy).
+  Future<void> addFolder(String dir) async {
+    final out = <VideoFile>[];
+    await _walk(Directory(dir), out);
+    removeFolder(dir);
+    files = [...files, ...out];
     notifyListeners();
   }
 
@@ -162,6 +190,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           return InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => _open(d),
+            onLongPress: () => showVideoFolderActions(context, d),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -197,6 +226,12 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             overflow: TextOverflow.ellipsis,
           ),
           onTap: () => _open(d),
+          onLongPress: () => showVideoFolderActions(context, d),
+          trailing: IconButton(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Folder options',
+            onPressed: () => showVideoFolderActions(context, d),
+          ),
         );
       },
     );
@@ -300,6 +335,13 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? PathTitle(top: 'Video/Folders/', main: baseName(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
+          if (inFolder)
+            IconButton(
+              icon: const Icon(Icons.more_vert),
+              tooltip: 'Folder options',
+              onPressed: () => showVideoFolderActions(context, openFolder!,
+                  onChanged: (to) => setState(() => openFolder = to)),
+            ),
           IconButton(
             icon: const Icon(Icons.movie_edit),
             tooltip: 'Video editor',
