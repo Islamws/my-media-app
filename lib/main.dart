@@ -11,6 +11,7 @@ import 'music_page.dart';
 import 'package:media_kit/media_kit.dart';
 import 'video_page.dart';
 import 'photos_page.dart';
+import 'selection_bar.dart';
 import 'nav_bar.dart';
 import 'file_manager_page.dart';
 import 'yt_music_page.dart';
@@ -307,15 +308,26 @@ class _HomeShellState extends State<HomeShell> {
       extendBody: true,
       bottomNavigationBar: SafeArea(
         top: false,
-        child: FloatingNavBar(
-          selected: _order.indexOf(cur),
-          onSelect: (i) => setState(() => _current = _order[i]),
-          items: [for (final id in _order) _spec(id).item],
-          collapsed: _collapsed,
-          onExpand: () => setState(() => _collapsed = false),
-          // The song bar shows on the Music tab only.
-          player: cur == 'music' ? const MiniPlayer() : const SizedBox.shrink(),
-          onLongPress: _customizeBar,
+        child: ListenableBuilder(
+          listenable: selectionBars,
+          builder: (context, _) {
+            // While something is selected, its buttons take the song bar's place.
+            final sel = selectionBars.of(cur);
+            return FloatingNavBar(
+              selected: _order.indexOf(cur),
+              onSelect: (i) => setState(() => _current = _order[i]),
+              items: [for (final id in _order) _spec(id).item],
+              collapsed: _collapsed && sel == null,
+              onExpand: () => setState(() => _collapsed = false),
+              // The song bar shows on the Music tab only.
+              player: sel != null
+                  ? SelectionPill(actions: sel)
+                  : cur == 'music'
+                      ? const MiniPlayer()
+                      : const SizedBox.shrink(),
+              onLongPress: _customizeBar,
+            );
+          },
         ),
       ),
     );

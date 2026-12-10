@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
+import 'selection_bar.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
@@ -709,55 +710,35 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
   // ---------------------------------------------------------------- UI
 
+  /// The buttons shown in the bar above the tabs while selecting.
+  List<SelAction>? _selActions() {
+    if (!_selecting) return null;
+    final one = _selected.length == 1 ? _entries.where((e) => e.path == _selected.first).firstOrNull : null;
+    final all = _selected.length == _visible.length;
+    return [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
+            all ? _selected.clear() : _selected.addAll(_visible.map((e) => e.path));
+          })),
+      SelAction(Icons.copy, 'Copy', () => _copyOrCut(false)),
+      SelAction(Icons.content_cut, 'Cut', () => _copyOrCut(true)),
+      SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
+      SelAction(Icons.delete_outline, 'Delete', () => _delete(_selected.toList()), danger: true),
+      SelAction(Icons.folder_zip_outlined, 'ZIP', () => _compress(_selected.toList())),
+      if (one != null) SelAction(Icons.drive_file_rename_outline, 'Rename', () => _rename(_selected.first)),
+      if (one != null) SelAction(Icons.info_outline, 'Details', () => _details(one)),
+    ];
+  }
+
   PreferredSizeWidget _appBar() {
     final t = Theme.of(context).textTheme;
+    selectionBars.set('files', _selActions());
     if (_selecting) {
-      final one = _selected.length == 1 ? _entries.where((e) => e.path == _selected.first).firstOrNull : null;
-      final all = _selected.length == _visible.length;
       return AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close),
           onPressed: () => setState(() => _selected.clear()),
         ),
         title: Text('${_selected.length} selected'),
-        actions: [
-          IconButton(
-            icon: Icon(all ? Icons.deselect : Icons.select_all),
-            tooltip: all ? 'Select none' : 'Select all',
-            onPressed: () => setState(() {
-              all ? _selected.clear() : _selected.addAll(_visible.map((e) => e.path));
-            }),
-          ),
-          IconButton(icon: const Icon(Icons.copy), tooltip: 'Copy', onPressed: () => _copyOrCut(false)),
-          IconButton(
-              icon: const Icon(Icons.drive_file_move_outline),
-              tooltip: 'Move',
-              onPressed: () => _copyOrCut(true)),
-          IconButton(
-              icon: const Icon(Icons.delete_outline),
-              tooltip: 'Delete',
-              onPressed: () => _delete(_selected.toList())),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              switch (v) {
-                case 'share':
-                  _share(_selected.toList());
-                case 'zip':
-                  _compress(_selected.toList());
-                case 'rename':
-                  _rename(_selected.first);
-                case 'details':
-                  if (one != null) _details(one);
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'share', child: Text('Share')),
-              const PopupMenuItem(value: 'zip', child: Text('Compress to ZIP')),
-              if (one != null) const PopupMenuItem(value: 'rename', child: Text('Rename')),
-              if (one != null) const PopupMenuItem(value: 'details', child: Text('Details')),
-            ],
-          ),
-        ],
       );
     }
     final root = _root;

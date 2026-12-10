@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:exif/exif.dart';
 import 'package:flutter/material.dart';
+import 'selection_bar.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -921,10 +922,30 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The buttons shown in the bar above the tabs while selecting.
+  List<SelAction> _selActions(PhotoFolder folder) {
+    final all = _selected.length == folder.photos.length;
+    return [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
+            if (all) {
+              _selected.clear();
+            } else {
+              _selected.addAll(folder.photos.map((p) => p.path));
+            }
+          })),
+      SelAction(Icons.copy, 'Copy', () => _copyMovePhotos(folder, move: false)),
+      SelAction(Icons.content_cut, 'Cut', () => _copyMovePhotos(folder, move: true)),
+      SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
+      SelAction(Icons.delete_outline, 'Delete', _deleteSelected, danger: true),
+      if (_selected.length == 1)
+        SelAction(Icons.drive_file_rename_outline, 'Rename', () => _renamePhoto(_selected.first)),
+    ];
+  }
+
   PreferredSizeWidget _bar(PhotoFolder? folder) {
     final inFolder = folder != null;
+    selectionBars.set('photos', _selecting && inFolder ? _selActions(folder) : null);
     if (_selecting && inFolder) {
-      final all = _selected.length == folder.photos.length;
       return AppBar(
         automaticallyImplyLeading: false,
         leading: IconButton(
@@ -932,44 +953,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           onPressed: () => setState(() => _selected.clear()),
         ),
         title: Text('${_selected.length} selected'),
-        actions: [
-          IconButton(
-            icon: Icon(all ? Icons.deselect : Icons.select_all),
-            tooltip: all ? 'Select none' : 'Select all',
-            onPressed: () => setState(() {
-              if (all) {
-                _selected.clear();
-              } else {
-                _selected.addAll(folder.photos.map((p) => p.path));
-              }
-            }),
-          ),
-          IconButton(
-            icon: const Icon(Icons.copy),
-            tooltip: 'Copy to…',
-            onPressed: () => _copyMovePhotos(folder, move: false),
-          ),
-          IconButton(
-            icon: const Icon(Icons.drive_file_move_outline),
-            tooltip: 'Move to… (cut)',
-            onPressed: () => _copyMovePhotos(folder, move: true),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline),
-            tooltip: 'Delete',
-            onPressed: _deleteSelected,
-          ),
-          PopupMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'share') _share(_selected.toList());
-              if (v == 'rename') _renamePhoto(_selected.first);
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(value: 'share', child: Text('Share')),
-              if (_selected.length == 1) const PopupMenuItem(value: 'rename', child: Text('Rename')),
-            ],
-          ),
-        ],
       );
     }
     final total = photoLibrary.folders.fold(0, (n, f) => n + f.photos.length);
@@ -1767,23 +1750,29 @@ class _TrashPageState extends State<TrashPage> {
             : null,
         title: Text(selecting ? '${_selected.length} selected' : 'Recycle Bin'),
         actions: selecting
-            ? [
-                IconButton(
-                  icon: const Icon(Icons.restore),
-                  tooltip: 'Restore',
-                  onPressed: () => _restore(_selected.toList()),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.delete_forever),
-                  tooltip: 'Delete forever',
-                  onPressed: () => _deleteForever(_selected.toList()),
-                ),
-              ]
+            ? null
             : [
                 if (items.isNotEmpty)
                   TextButton(onPressed: _empty, child: const Text('Empty')),
               ],
       ),
+      bottomNavigationBar: selecting
+          ? BottomSelectionPill(actions: [
+              SelAction(
+                  _selected.length == items.length ? Icons.deselect : Icons.select_all,
+                  _selected.length == items.length ? 'None' : 'Select all',
+                  () => setState(() {
+                        if (_selected.length == items.length) {
+                          _selected.clear();
+                        } else {
+                          _selected.addAll(items);
+                        }
+                      })),
+              SelAction(Icons.restore, 'Restore', () => _restore(_selected.toList())),
+              SelAction(Icons.delete_forever, 'Delete forever', () => _deleteForever(_selected.toList()),
+                  danger: true),
+            ])
+          : null,
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : items.isEmpty

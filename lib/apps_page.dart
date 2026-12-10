@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'selection_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -256,29 +257,26 @@ class _AppsPageState extends State<AppsPage> {
         if (!_selected.remove(p)) _selected.add(p);
       });
 
+  /// The buttons floating at the bottom while apps are selected.
+  Widget? _selPill(List<AppInfo> list) {
+    if (!_selecting) return null;
+    final chosen = list.where((a) => _selected.contains(a.package)).toList();
+    final all = _selected.length == list.length;
+    return BottomSelectionPill(actions: [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
+            all ? _selected.clear() : _selected.addAll(list.map((a) => a.package));
+          })),
+      SelAction(Icons.save_alt, 'Backup', () => _backup(chosen)),
+      SelAction(Icons.share_outlined, 'Share', () => _share(chosen)),
+    ]);
+  }
+
   PreferredSizeWidget _appBar(List<AppInfo> list) {
     if (_selecting) {
-      final chosen = list.where((a) => _selected.contains(a.package)).toList();
-      final all = _selected.length == list.length;
       return AppBar(
         leading: IconButton(
             icon: const Icon(Icons.close), onPressed: () => setState(() => _selected.clear())),
         title: Text('${_selected.length} selected'),
-        actions: [
-          IconButton(
-            icon: Icon(all ? Icons.deselect : Icons.select_all),
-            tooltip: all ? 'Select none' : 'Select all',
-            onPressed: () => setState(() {
-              all ? _selected.clear() : _selected.addAll(list.map((a) => a.package));
-            }),
-          ),
-          IconButton(
-              icon: const Icon(Icons.save_alt),
-              tooltip: 'Backup',
-              onPressed: () => _backup(chosen)),
-          IconButton(
-              icon: const Icon(Icons.share), tooltip: 'Share', onPressed: () => _share(chosen)),
-        ],
       );
     }
     return AppBar(
@@ -366,7 +364,7 @@ class _AppsPageState extends State<AppsPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) setState(() => _selected.clear());
       },
-      child: Scaffold(appBar: _appBar(list), body: body),
+      child: Scaffold(appBar: _appBar(list), body: body, bottomNavigationBar: _selPill(list)),
     );
   }
 }

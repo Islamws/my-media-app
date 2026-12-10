@@ -9,6 +9,7 @@ import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'video_folder_actions.dart';
+import 'selection_bar.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -398,55 +399,35 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       automaticallyImplyLeading: false,
       leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: done),
       title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
-      actions: [
-        IconButton(
-          icon: Icon(_sel.length == _shown.length ? Icons.deselect : Icons.select_all),
-          tooltip: 'Select all',
-          onPressed: () => setState(() {
-            if (_sel.length == _shown.length) {
-              _sel.clear();
-            } else {
-              _sel.addAll(_shown);
-            }
-          }),
-        ),
-        IconButton(
-          icon: const Icon(Icons.share_outlined),
-          tooltip: 'Send / share',
-          onPressed: () => shareVideos(picked),
-        ),
-        IconButton(
-          icon: const Icon(Icons.delete_outline),
-          tooltip: 'Delete',
-          onPressed: () async {
-            if (await deleteVideos(context, picked)) done();
-          },
-        ),
-        PopupMenuButton<String>(
-          onSelected: (a) async {
-            switch (a) {
-              case 'copy':
-              case 'move':
-                if (await copyOrMoveVideos(context, picked, move: a == 'move')) done();
-              case 'edit':
-                await makeVideoFrom(context, picked);
-              case 'rename':
-                if (await renameVideo(context, picked.first)) done();
-              case 'info':
-                await videoDetails(context, picked);
-            }
-          },
-          itemBuilder: (_) => [
-            const PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy), title: Text('Copy → Paste'))),
-            const PopupMenuItem(value: 'move', child: ListTile(leading: Icon(Icons.content_cut), title: Text('Cut → Paste'))),
-            const PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.movie_edit), title: Text('Make a video'))),
-            if (picked.length == 1)
-              const PopupMenuItem(value: 'rename', child: ListTile(leading: Icon(Icons.drive_file_rename_outline), title: Text('Rename'))),
-            const PopupMenuItem(value: 'info', child: ListTile(leading: Icon(Icons.info_outline), title: Text('Details (size)'))),
-          ],
-        ),
-      ],
     );
+  }
+
+  /// The buttons shown in the bar above the tabs while selecting.
+  List<SelAction> _selActions() {
+    final picked = [for (final p in _shown) if (_sel.contains(p)) p];
+    final all = _sel.length == _shown.length;
+    void done() => setState(_sel.clear);
+    return [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
+            all ? _sel.clear() : _sel.addAll(_shown);
+          })),
+      SelAction(Icons.copy, 'Copy', () async {
+        if (await copyOrMoveVideos(context, picked, move: false)) done();
+      }),
+      SelAction(Icons.content_cut, 'Cut', () async {
+        if (await copyOrMoveVideos(context, picked, move: true)) done();
+      }),
+      SelAction(Icons.share_outlined, 'Share', () => shareVideos(picked)),
+      SelAction(Icons.delete_outline, 'Delete', () async {
+        if (await deleteVideos(context, picked)) done();
+      }, danger: true),
+      SelAction(Icons.movie_edit, 'Make a video', () => makeVideoFrom(context, picked)),
+      if (picked.length == 1)
+        SelAction(Icons.drive_file_rename_outline, 'Rename', () async {
+          if (await renameVideo(context, picked.first)) done();
+        }),
+      SelAction(Icons.info_outline, 'Details (size)', () => videoDetails(context, picked)),
+    ];
   }
 
   void _open(String? dir) => setState(() {
@@ -539,6 +520,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           groups.putIfAbsent(_dirOf(f.path), () => []).add(f);
         }
         final inFolder = openFolder != null;
+        selectionBars.set('video', inFolder && _sel.isNotEmpty ? _selActions() : null);
         return PopScope(
           canPop: (!inFolder && _sel.isEmpty) || !widget.isActive,
           onPopInvokedWithResult: (didPop, _) {
