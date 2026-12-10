@@ -93,7 +93,9 @@ class _Clip {
 // ---------------------------------------------------------------- page
 
 class FileManagerPage extends StatefulWidget {
-  const FileManagerPage({super.key});
+  /// False while it sits in a hidden tab, so Back belongs to the visible tab.
+  final bool isActive;
+  const FileManagerPage({super.key, this.isActive = true});
 
   @override
   State<FileManagerPage> createState() => _FileManagerPageState();
@@ -548,12 +550,10 @@ class _FileManagerPageState extends State<FileManagerPage> {
     final parts = [root == _internal ? 'main' : baseName(root), ...rel.split('/').where((s) => s.isNotEmpty)];
     final name = parts.removeLast();
     return AppBar(
-      leading: IconButton(
-        icon: const Icon(Icons.arrow_back),
-        onPressed: () {
-          if (!_up()) Navigator.of(context).pop();
-        },
-      ),
+      leading: _atRoot
+          ? null
+          : IconButton(icon: const Icon(Icons.arrow_back), onPressed: _up),
+      automaticallyImplyLeading: false,
       title: _searching
           ? SizedBox(
               height: 40,
@@ -810,7 +810,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   Widget build(BuildContext context) {
     final clip = _clip;
     return PopScope(
-      canPop: !_selecting && !_searching && _atRoot,
+      canPop: !widget.isActive || (!_selecting && !_searching && _atRoot),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_selecting) {
@@ -838,10 +838,14 @@ class _FileManagerPageState extends State<FileManagerPage> {
               )
             : _selecting
                 ? null
-                : FloatingActionButton(
-                    onPressed: _newFolder,
-                    tooltip: 'New folder',
-                    child: const Icon(Icons.create_new_folder_outlined),
+                // Lift it above the app's floating bottom bar.
+                : Padding(
+                    padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
+                    child: FloatingActionButton(
+                      onPressed: _newFolder,
+                      tooltip: 'New folder',
+                      child: const Icon(Icons.create_new_folder_outlined),
+                    ),
                   ),
         bottomNavigationBar: clip == null
             ? null

@@ -1,11 +1,13 @@
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'music_page.dart';
 import 'package:media_kit/media_kit.dart';
 import 'video_page.dart';
 import 'photos_page.dart';
 import 'nav_bar.dart';
-import 'search_page.dart';
 import 'file_manager_page.dart';
 
 Future<void> main() async {
@@ -37,6 +39,50 @@ class AllInOneApp extends StatelessWidget {
   }
 }
 
+/// One tab of the bottom bar.
+class _TabSpec {
+  final String id;
+  final NavItem item;
+  final String title;
+  const _TabSpec(this.id, this.item, this.title);
+}
+
+const _allTabs = [
+  _TabSpec('music', NavItem(Icons.music_note_outlined, Icons.music_note, 'Music'), 'Music'),
+  _TabSpec('video', NavItem(Icons.movie_outlined, Icons.movie, 'Video'), 'Video'),
+  _TabSpec('photos', NavItem(Icons.photo_outlined, Icons.photo, 'Photos'), 'Photos'),
+  _TabSpec('files', NavItem(Icons.folder_outlined, Icons.folder, 'Files'), 'File Manager'),
+  _TabSpec('yt', NavItem(Icons.play_circle_outline, Icons.play_circle, 'YT Music'), 'YouTube Music'),
+];
+
+/// The user's tab order, saved in nav_order.json.
+class TabOrder {
+  static Future<File> _file() async =>
+      File('${(await getApplicationSupportDirectory()).path}/nav_order.json');
+
+  static Future<List<String>> load() async {
+    final defaults = [for (final t in _allTabs) t.id];
+    try {
+      final f = await _file();
+      if (!await f.exists()) return defaults;
+      final saved = [for (final x in jsonDecode(await f.readAsString()) as List) x as String];
+      // Keep known ids in the saved order, then add any new tabs at the end.
+      return [
+        ...saved.where(defaults.contains),
+        ...defaults.where((id) => !saved.contains(id)),
+      ];
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  static Future<void> save(List<String> order) async {
+    try {
+      await (await _file()).writeAsString(jsonEncode(order));
+    } catch (_) {}
+  }
+}
+
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -45,12 +91,22 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  int _index = 0;
+  List<String> _order = [for (final t in _allTabs) t.id];
+  String _current = _allTabs.first.id;
+  bool _restored = false;
 
   @override
   void initState() {
     super.initState();
     musicNav.addListener(_refresh);
+    TabOrder.load().then((order) {
+      if (!mounted) return;
+      setState(() {
+        _order = order;
+        if (!_restored) _current = order.first; // open on the first tab
+        _restored = true;
+      });
+    });
   }
 
   @override
@@ -63,7 +119,7 @@ class _HomeShellState extends State<HomeShell> {
     if (mounted) setState(() {});
   }
 
-  static const _titles = ['Music', 'Video', 'Photos', 'YouTube Music'];
+  _TabSpec _spec(String id) => _allTabs.firstWhere((t) => t.id == id);
 
   Widget _soon(String name) => Center(
         child: Text(
@@ -72,39 +128,97 @@ class _HomeShellState extends State<HomeShell> {
         ),
       );
 
+  /// Sheet where the user drags the tabs into the order they like.
+  void _customizeBar() {
+    showModalBottomSheet(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Arrange the bottom bar', style: Theme.of(ctx).textTheme.titleMedium),
+              const SizedBox(height: 4),
+              Text('Hold ☰ and drag. The first tab opens when the app starts.',
+                  style: Theme.of(ctx).textTheme.bodySmall),
+              const SizedBox(height: 8),
+              ReorderableListView(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                onReorder: (from, to) {
+                  if (to > from) to--;
+                  final order = [..._order];
+                  order.insert(to, order.removeAt(from));
+                  setState(() => _order = order);
+                  setSheet(() {});
+                  TabOrder.save(order);
+                },
+                children: [
+                  for (var i = 0; i < _order.length; i++)
+                    ListTile(
+                      key: ValueKey(_order[i]),
+                      leading: Icon(_spec(_order[i]).item.selectedIcon),
+                      title: Text(_spec(_order[i]).title),
+                      trailing: ReorderableDragStartListener(
+                        index: i,
+                        child: const Padding(
+                          padding: EdgeInsets.all(8),
+                          child: Icon(Icons.drag_handle),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              TextButton(
+                onPressed: () {
+                  final order = [for (final t in _allTabs) t.id];
+                  setState(() => _order = order);
+                  setSheet(() {});
+                  TabOrder.save(order);
+                },
+                child: const Text('Reset to default'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cur = _current;
+    final ids = [for (final t in _allTabs) t.id]; // fixed page order in the stack
+    final body = IndexedStack(
+      index: ids.indexOf(cur),
+      children: [
+        MusicPage(isActive: cur == 'music'),
+        VideoPage(isActive: cur == 'video'),
+        PhotosPage(isActive: cur == 'photos'),
+        FileManagerPage(isActive: cur == 'files'),
+        _soon('YouTube Music'),
+      ],
+    );
     return Scaffold(
-      appBar: AppBar(
-        // On the Music tab the bar shows where you are (main/Music/...) and
-        // the music controls, so the page below gets the whole screen.
-        leading: _index == 0 && !musicNav.atRoot
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: musicNav.back,
-              )
-            : null,
-        title: _index == 0 ? const MusicBarTitle() : Text(_titles[_index]),
-        actions: [
-          if (_index == 0) ...musicBarActions(context),
-          IconButton(
-            icon: const Icon(Icons.folder_open),
-            tooltip: 'File Manager',
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const FileManagerPage()),
+      // File Manager draws its own bar (path, search, menus).
+      appBar: cur == 'files'
+          ? null
+          : AppBar(
+              // On the Music tab the bar shows where you are (main/Music/...)
+              // and the music controls, so the page below gets the whole screen.
+              leading: cur == 'music' && !musicNav.atRoot
+                  ? IconButton(
+                      icon: const Icon(Icons.arrow_back),
+                      onPressed: musicNav.back,
+                    )
+                  : null,
+              title: cur == 'music' ? const MusicBarTitle() : Text(_spec(cur).title),
+              actions: [
+                if (cur == 'music') ...musicBarActions(context),
+              ],
             ),
-          ),
-        ],
-      ),
-      body: IndexedStack(
-        index: _index,
-        children: [
-          MusicPage(isActive: _index == 0),
-          VideoPage(isActive: _index == 1), 
-          PhotosPage(isActive: _index == 2),
-          _soon('YouTube Music'),
-        ],
-      ),
+      body: body,
       // Let pages scroll behind the floating bar so its frosted glass
       // has something to blur.
       extendBody: true,
@@ -121,23 +235,14 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
             FloatingNavBar(
-              selected: _index,
-              onSelect: (i) => setState(() => _index = i),
-              items: const [
-                NavItem(Icons.music_note_outlined, Icons.music_note, 'Music'),
-                NavItem(Icons.movie_outlined, Icons.movie, 'Video'),
-                NavItem(Icons.photo_outlined, Icons.photo, 'Photos'),
-                NavItem(Icons.play_circle_outline, Icons.play_circle, 'YT Music'),
-              ],
-              actionIcon: Icons.search,
-              actionTooltip: 'Search',
-              onAction: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const SearchPage()),
-              ),
+              selected: _order.indexOf(cur),
+              onSelect: (i) => setState(() => _current = _order[i]),
+              items: [for (final id in _order) _spec(id).item],
+              onLongPress: _customizeBar,
             ),
           ],
         ),
       ),
     );
   }
-} 
+}

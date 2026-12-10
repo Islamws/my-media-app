@@ -9,24 +9,20 @@ class NavItem {
 }
 
 /// Floating, rounded, frosted-glass bottom bar: a pill holding the tabs
-/// (the selected one sits in its own lighter pill) and a round action
-/// button beside it.
+/// (the selected one sits in its own lighter pill).
 class FloatingNavBar extends StatelessWidget {
   final List<NavItem> items;
   final int selected;
   final ValueChanged<int> onSelect;
-  final IconData actionIcon;
-  final String actionTooltip;
-  final VoidCallback onAction;
+  /// Long-press anywhere on the bar (e.g. to rearrange the tabs).
+  final VoidCallback? onLongPress;
 
   const FloatingNavBar({
     super.key,
     required this.items,
     required this.selected,
     required this.onSelect,
-    required this.actionIcon,
-    required this.actionTooltip,
-    required this.onAction,
+    this.onLongPress,
   });
 
   static const double height = 64;
@@ -35,10 +31,9 @@ class FloatingNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: _Glass(
+      child: GestureDetector(
+        onLongPress: onLongPress,
+        child: _Glass(
               radius: height / 2,
               child: SizedBox(
                 height: height,
@@ -58,21 +53,7 @@ class FloatingNavBar extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          _Glass(
-            radius: height / 2,
-            child: SizedBox.square(
-              dimension: height,
-              child: IconButton(
-                icon: Icon(actionIcon, size: 28),
-                tooltip: actionTooltip,
-                onPressed: onAction,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
