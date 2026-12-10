@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
+import 'archive_ops.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart';
 import 'documents_page.dart';
@@ -28,7 +29,7 @@ const _kinds = <Kind, Set<String>>{
   Kind.sheet: {'xls', 'xlsx', 'ods', 'csv'},
   Kind.slides: {'ppt', 'pptx', 'odp'},
   Kind.text: {'txt', 'md', 'json', 'xml', 'log', 'html', 'srt'},
-  Kind.archive: {'zip', 'rar', '7z', 'tar', 'gz'},
+  Kind.archive: {'zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'tbz', 'txz'},
   Kind.apk: {'apk'},
 };
 
@@ -279,6 +280,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
       case Kind.audio:
         playQueue([for (final x in same) musicLibrary.trackFor(x.path)], i);
         _snack('Playing ${e.name}');
+      case Kind.archive when canExtract(e.path):
+        _extract(e.path);
       default:
         _openWithApp(e.path);
     }
@@ -430,6 +433,182 @@ class _FileManagerPageState extends State<FileManagerPage> {
         : '${clip.paths.length - done} item(s) not $verb${problem != null ? ': $problem' : ''}');
   }
 
+  // ------------------------------------------------------ zip / unzip
+
+  Future<void> _extract(String path) async {
+    final name = baseName(path);
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.unarchive_outlined),
+        title: const Text('Extract'),
+        content: Text('Extract "$name" into the folder "${archiveStem(name)}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Extract')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
+    final parent = path.substring(0, path.lastIndexOf('/'));
+    final target = uniquePath(parent, archiveStem(name));
+    String? password;
+    while (mounted) {
+      final r = await _busy('Extracting...', () => extractArchive(path, target, password: password));
+      if (!mounted || r == null) return;
+      if (r.result == ExtractResult.needPassword || r.result == ExtractResult.wrongPassword) {
+        password = await _askPassword(
+          title: 'Password',
+          note: r.result == ExtractResult.wrongPassword
+              ? 'Wrong password, try again.'
+              : '"$name" is protected with a password.',
+        );
+        if (password != null) continue;
+        _removeIfEmpty(target);
+        return;
+      }
+      await _load(keepScroll: true);
+      if (r.result == ExtractResult.ok) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+            content: Text('Extracted to "${baseName(target)}"'),
+            action: SnackBarAction(label: 'Open', onPressed: () => _go(target)),
+          ));
+      } else {
+        _removeIfEmpty(target);
+        if (mounted) await _load(keepScroll: true);
+        _snack("Couldn't extract: ${r.message}");
+      }
+      return;
+    }
+  }
+
+  void _removeIfEmpty(String dir) {
+    try {
+      final d = Directory(dir);
+      if (d.existsSync() && d.listSync().isEmpty) d.deleteSync();
+    } catch (_) {}
+  }
+
+  Future<String?> _askPassword({required String title, required String note}) {
+    final c = TextEditingController();
+    var hide = true;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(title),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(note),
+              const SizedBox(height: 12),
+              TextField(
+                controller: c,
+                autofocus: true,
+                obscureText: hide,
+                decoration: InputDecoration(
+                  labelText: 'Password',
+                  suffixIcon: IconButton(
+                    icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
+                    onPressed: () => setD(() => hide = !hide),
+                  ),
+                ),
+                onSubmitted: (v) => Navigator.pop(ctx, v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('OK')),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _compress(List<String> paths) async {
+    if (paths.isEmpty) return;
+    final first = baseName(paths.first);
+    final dot = first.lastIndexOf('.');
+    final stem = paths.length == 1
+        ? (FileSystemEntity.isDirectorySync(paths.first) || dot <= 0 ? first : first.substring(0, dot))
+        : 'Archive';
+    final name = TextEditingController(text: stem);
+    final pw = TextEditingController();
+    var usePw = false;
+    String? error;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          icon: const Icon(Icons.folder_zip_outlined),
+          title: Text(paths.length == 1 ? 'Compress to ZIP' : 'Compress ${paths.length} items to ZIP'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  autofocus: true,
+                  decoration: InputDecoration(labelText: 'Name', suffixText: '.zip', errorText: error),
+                ),
+                const SizedBox(height: 8),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: usePw,
+                  onChanged: (v) => setD(() => usePw = v ?? false),
+                  title: const Text('Protect with a password'),
+                ),
+                if (usePw)
+                  TextField(
+                    controller: pw,
+                    decoration: const InputDecoration(labelText: 'Password'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                final err = checkName(name.text) ??
+                    (usePw && pw.text.isEmpty ? 'Enter a password or untick it' : null);
+                if (err != null) {
+                  setD(() => error = err);
+                } else {
+                  Navigator.pop(ctx, true);
+                }
+              },
+              child: const Text('Compress'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || !mounted) return;
+    var n = name.text.trim();
+    if (n.toLowerCase().endsWith('.zip')) n = n.substring(0, n.length - 4);
+    final out = uniquePath(_dir, '$n.zip');
+    Object? failure;
+    await _busy('Compressing...', () async {
+      try {
+        await compressToZip(paths, out, password: usePw ? pw.text : null);
+      } catch (e) {
+        failure = e;
+        try {
+          File(out).deleteSync();
+        } catch (_) {}
+      }
+    });
+    if (!mounted) return;
+    setState(() => _selected.clear());
+    await _load(keepScroll: true);
+    _snack(failure == null ? 'Saved "${baseName(out)}"' : "Couldn't compress: $failure");
+  }
+
   void _share(List<String> paths) {
     final files = paths.where((p) => FileSystemEntity.isFileSync(p)).toList();
     if (files.isEmpty) {
@@ -451,17 +630,19 @@ class _FileManagerPageState extends State<FileManagerPage> {
   void _itemMenu(Entry e) {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       builder: (ctx) {
         Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
               leading: Icon(icon),
               title: Text(label),
+              dense: true,
               onTap: () {
                 Navigator.pop(ctx);
                 onTap();
               },
             );
         return SafeArea(
-          child: Column(
+          child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
@@ -485,12 +666,15 @@ class _FileManagerPageState extends State<FileManagerPage> {
                   ..add(e.path);
                 _copyOrCut(true);
               }),
+              if (!e.isDir && canExtract(e.path))
+                item(Icons.unarchive_outlined, 'Extract', () => _extract(e.path)),
+              item(Icons.folder_zip_outlined, 'Compress to ZIP', () => _compress([e.path])),
               item(Icons.edit, 'Rename', () => _rename(e.path)),
               if (!e.isDir) item(Icons.share, 'Share', () => _share([e.path])),
               item(Icons.info_outline, 'Details', () => _details(e)),
               item(Icons.delete_outline, 'Delete', () => _delete([e.path])),
             ],
-          ),
+          )),
         );
       },
     );
@@ -535,6 +719,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
               switch (v) {
                 case 'share':
                   _share(_selected.toList());
+                case 'zip':
+                  _compress(_selected.toList());
                 case 'rename':
                   _rename(_selected.first);
                 case 'details':
@@ -543,6 +729,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'share', child: Text('Share')),
+              const PopupMenuItem(value: 'zip', child: Text('Compress to ZIP')),
               if (one != null) const PopupMenuItem(value: 'rename', child: Text('Rename')),
               if (one != null) const PopupMenuItem(value: 'details', child: Text('Details')),
             ],

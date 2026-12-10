@@ -63,6 +63,18 @@ import android.media.MediaScannerConnection
 import android.media.RingtoneManager
 import android.provider.MediaStore
 import java.util.concurrent.CountDownLatch
+import net.sf.sevenzipjbinding.ExtractAskMode
+import net.sf.sevenzipjbinding.ExtractOperationResult
+import net.sf.sevenzipjbinding.IArchiveExtractCallback
+import net.sf.sevenzipjbinding.ICryptoGetTextPassword
+import net.sf.sevenzipjbinding.IInArchive
+import net.sf.sevenzipjbinding.ISequentialOutStream
+import net.sf.sevenzipjbinding.PropID
+import net.sf.sevenzipjbinding.SevenZip
+import net.sf.sevenzipjbinding.impl.RandomAccessFileInStream
+import java.io.BufferedOutputStream
+import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.net.Uri
@@ -202,6 +214,18 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        // Files: rar / 7z extraction.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "extract" -> background(result) {
+                        extractArchive(call.argument<String>("path")!!, call.argument<String>("out")!!,
+                            call.argument<String>("password"))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
         // Music: trim AAC/M4A without re-encoding, and set ringtones.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/audio")
             .setMethodCallHandler { call, result ->
@@ -225,6 +249,90 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Extracts a rar / 7z archive with 7-Zip. Returns "ok", "password",
+    /// "wrongpassword" or an error message.
+    private fun extractArchive(path: String, outDir: String, password: String?): String {
+        val out = File(outDir)
+        out.mkdirs()
+        val root = out.canonicalPath + File.separator
+        val raf = RandomAccessFile(path, "r")
+        var archive: IInArchive? = null
+        try {
+            val input = RandomAccessFileInStream(raf)
+            archive = try {
+                if (password != null) SevenZip.openInArchive(null, input, password)
+                else SevenZip.openInArchive(null, input)
+            } catch (e: Throwable) {
+                // RAR5 / 7z with hidden file names can't even be listed without it.
+                return if (password == null) "password" else "wrongpassword"
+            }
+            val a = archive!!
+            val count = a.numberOfItems
+            if (password == null) {
+                for (i in 0 until count) {
+                    if (a.getProperty(i, PropID.ENCRYPTED) == true) return "password"
+                }
+            }
+            val cb = Extract(a, out, root, password)
+            a.extract(IntArray(count) { it }, false, cb)
+            cb.close()
+            if (cb.badPassword) return if (password == null) "password" else "wrongpassword"
+            if (cb.errors > 0) return "Some files are damaged (" + cb.errors + ")"
+            return "ok"
+        } finally {
+            try { archive?.close() } catch (e: Throwable) { }
+            try { raf.close() } catch (e: Throwable) { }
+        }
+    }
+
+    private class Extract(
+        val a: IInArchive, val out: File, val root: String, val password: String?
+    ) : IArchiveExtractCallback, ICryptoGetTextPassword {
+        var stream: OutputStream? = null
+        var current = -1
+        var errors = 0
+        var badPassword = false
+
+        fun close() {
+            try { stream?.close() } catch (e: Throwable) { }
+            stream = null
+        }
+
+        override fun getStream(index: Int, mode: ExtractAskMode): ISequentialOutStream? {
+            close()
+            current = index
+            if (mode != ExtractAskMode.EXTRACT) return null
+            val name = (a.getProperty(index, PropID.PATH) as? String ?: return null).replace('\\', '/')
+            val target = File(out, name)
+            if (!(target.canonicalPath + File.separator).startsWith(root)) return null
+            if (a.getProperty(index, PropID.IS_FOLDER) == true) {
+                target.mkdirs()
+                return null
+            }
+            target.parentFile?.mkdirs()
+            val os = BufferedOutputStream(FileOutputStream(target), 256 * 1024)
+            stream = os
+            return ISequentialOutStream { data ->
+                os.write(data)
+                data.size
+            }
+        }
+
+        override fun prepareOperation(mode: ExtractAskMode) {}
+
+        override fun setOperationResult(result: ExtractOperationResult) {
+            close()
+            if (result != ExtractOperationResult.OK) {
+                val enc = current >= 0 && a.getProperty(current, PropID.ENCRYPTED) == true
+                if (result.toString().contains("PASSWORD") || enc) badPassword = true else errors++
+            }
+        }
+
+        override fun setTotal(total: Long) {}
+        override fun setCompleted(complete: Long) {}
+        override fun cryptoGetTextPassword(): String = password ?: ""
     }
 
     /// Copies the samples between [startMs] and [endMs] into a new M4A file.
@@ -365,6 +473,22 @@ class MainActivity : AudioServiceActivity() {
 '''
 for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     open(f, 'w', encoding='utf-8').write(kt)
+    print('patched', f)
+
+# 2b) 7-Zip (rar / 7z extraction) from JitPack.
+for f, repo, dep in [
+    ('android/build.gradle.kts',
+     '\nallprojects {\n    repositories {\n        maven { url = uri("https://jitpack.io") }\n    }\n}\n', None),
+    ('android/app/build.gradle.kts', None,
+     '\ndependencies {\n    implementation("com.github.omicronapps:7-Zip-JBinding-4Android:Release-16.02-2.02")\n}\n'),
+]:
+    try:
+        s = open(f, encoding='utf-8').read()
+    except FileNotFoundError:
+        continue
+    if 'jitpack' in s or '7-Zip-JBinding' in s:
+        continue
+    open(f, 'a', encoding='utf-8').write(repo or dep)
     print('patched', f)
 
 # 3) Skip the release "lint vital" check: Android lint crashes on
