@@ -21,9 +21,12 @@ bool _isVideo(String path) {
 String _dirOf(String path) => path.substring(0, path.lastIndexOf('/'));
 
 String fmtSize(int bytes) {
-  const gb = 1024 * 1024 * 1024;
+  const mb = 1024 * 1024;
+  const gb = 1024 * mb;
   if (bytes >= gb) return '${(bytes / gb).toStringAsFixed(1)} GB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(0)} MB';
+  if (bytes >= 10 * mb) return '${(bytes / mb).toStringAsFixed(0)} MB';
+  if (bytes >= mb) return '${(bytes / mb).toStringAsFixed(1)} MB';
+  return '${(bytes / 1024).toStringAsFixed(0)} KB';
 }
 
 class VideoFile {
@@ -57,6 +60,33 @@ class VideoLibrary extends ChangeNotifier {
         else
           f,
     ];
+    notifyListeners();
+  }
+
+  /// A video was renamed or moved.
+  void fileMoved(String from, String to) {
+    files = [for (final f in files) f.path == from ? VideoFile(to, f.size, f.modified) : f];
+    notifyListeners();
+  }
+
+  /// Forgets these videos (after delete).
+  void removeFiles(Iterable<String> paths) {
+    final gone = paths.toSet();
+    files = [for (final f in files) if (!gone.contains(f.path)) f];
+    notifyListeners();
+  }
+
+  /// Adds these videos (after a copy).
+  Future<void> addFiles(Iterable<String> paths) async {
+    final add = <VideoFile>[];
+    for (final p in paths) {
+      try {
+        final st = await File(p).stat();
+        add.add(VideoFile(p, st.size, st.modified.millisecondsSinceEpoch));
+      } catch (_) {}
+    }
+    final have = {for (final f in files) f.path};
+    files = [...files, for (final f in add) if (!have.contains(f.path)) f];
     notifyListeners();
   }
 
@@ -237,41 +267,41 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Videos picked with a long-press (empty = not selecting).
+  final Set<String> _sel = {};
+  List<String> _shown = [];
+
+  void _toggle(String p) => setState(() => _sel.contains(p) ? _sel.remove(p) : _sel.add(p));
+
+  Widget _tick(bool on) => Container(
+        width: 26,
+        height: 26,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: on ? Theme.of(context).colorScheme.primary : Colors.black45,
+          border: Border.all(color: Colors.white, width: 2),
+        ),
+        child: on ? Icon(Icons.check, size: 16, color: Theme.of(context).colorScheme.onPrimary) : null,
+      );
+
   Widget _files(List<VideoFile> list) {
     final v = videoView;
     final sorted = [...list]..sort((a, b) =>
         baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
     final paths = [for (final f in sorted) f.path];
+    _shown = paths;
+    _sel.removeWhere((p) => !paths.contains(p));
+    final selecting = _sel.isNotEmpty;
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
     void play(int i) => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i)),
         );
-    void menu(int i) => showModalBottomSheet(
-          context: context,
-          showDragHandle: true,
-          builder: (sheet) => SafeArea(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                leading: const Icon(Icons.play_arrow),
-                title: const Text('Play'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  play(i);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.movie_edit),
-                title: const Text('Edit in video editor'),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  editVideoNow(context, paths[i]);
-                },
-              ),
-            ]),
-          ),
-        );
+    void tap(int i) => selecting ? _toggle(paths[i]) : play(i);
+    void longPress(int i) => _toggle(paths[i]);
+    void menu(int i) => showVideoFileActions(context, paths[i], onPlay: () => play(i));
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
+    final scheme = Theme.of(context).colorScheme;
     if (v.layout == MediaLayout.grid) {
       return GridView.builder(
         padding: EdgeInsets.fromLTRB(12, 8, 12, bottom),
@@ -284,21 +314,38 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         itemCount: sorted.length,
         itemBuilder: (context, i) {
           final f = sorted[i];
+          final on = _sel.contains(f.path);
           return InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => play(i),
-            onLongPress: () => menu(i),
+            onTap: () => tap(i),
+            onLongPress: () => longPress(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: LayoutBuilder(
-                    builder: (_, box) => ShapedIcon(v,
-                        width: box.maxWidth, height: box.maxHeight, icon: Icons.play_arrow),
-                  ),
+                  child: Stack(children: [
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (_, box) => ShapedIcon(v,
+                            width: box.maxWidth, height: box.maxHeight, icon: Icons.play_arrow),
+                      ),
+                    ),
+                    if (selecting) Positioned(top: 6, right: 6, child: _tick(on)),
+                    if (!selecting)
+                      Positioned(
+                        top: 0,
+                        right: 0,
+                        child: IconButton(
+                          icon: const Icon(Icons.more_vert, shadows: [Shadow(blurRadius: 4)]),
+                          tooltip: 'More',
+                          onPressed: () => menu(i),
+                        ),
+                      ),
+                  ]),
                 ),
                 const SizedBox(height: 6),
-                Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
+                Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: t.bodyMedium?.copyWith(color: on ? scheme.primary : null)),
                 Text('${fmtSize(f.size)} • ${ext(f)}', style: t.bodySmall),
               ],
             ),
@@ -313,18 +360,108 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       itemCount: sorted.length,
       itemBuilder: (context, i) {
         final f = sorted[i];
+        final on = _sel.contains(f.path);
         return ListTile(
-          leading: ShapedIcon(v, width: w, height: h, icon: Icons.play_arrow),
+          selected: on,
+          selectedTileColor: scheme.primary.withValues(alpha: 0.12),
+          leading: Stack(clipBehavior: Clip.none, children: [
+            ShapedIcon(v, width: w, height: h, icon: Icons.play_arrow),
+            if (selecting) Positioned(right: -4, bottom: -4, child: _tick(on)),
+          ]),
           title: Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text('${fmtSize(f.size)} • ${ext(f)}'),
-          onTap: () => play(i),
-          onLongPress: () => menu(i),
+          onTap: () => tap(i),
+          onLongPress: () => longPress(i),
+          trailing: selecting
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: 'More',
+                  onPressed: () => menu(i),
+                ),
         );
       },
     );
   }
 
-  void _open(String? dir) => setState(() => openFolder = dir);
+  /// Top bar while videos are selected.
+  PreferredSizeWidget _selectBar() {
+    final picked = [for (final p in _shown) if (_sel.contains(p)) p];
+    var bytes = 0;
+    for (final f in videoLibrary.files) {
+      if (_sel.contains(f.path)) bytes += f.size;
+    }
+    void done() => setState(_sel.clear);
+    return AppBar(
+      automaticallyImplyLeading: false,
+      leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: done),
+      title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
+      actions: [
+        IconButton(
+          icon: Icon(_sel.length == _shown.length ? Icons.deselect : Icons.select_all),
+          tooltip: 'Select all',
+          onPressed: () => setState(() {
+            if (_sel.length == _shown.length) {
+              _sel.clear();
+            } else {
+              _sel.addAll(_shown);
+            }
+          }),
+        ),
+        IconButton(
+          icon: const Icon(Icons.share_outlined),
+          tooltip: 'Send / share',
+          onPressed: () => shareVideos(picked),
+        ),
+        IconButton(
+          icon: const Icon(Icons.delete_outline),
+          tooltip: 'Delete',
+          onPressed: () async {
+            if (await deleteVideos(context, picked)) done();
+          },
+        ),
+        PopupMenuButton<String>(
+          onSelected: (a) async {
+            switch (a) {
+              case 'copy':
+              case 'move':
+                if (await copyOrMoveVideos(context, picked, move: a == 'move')) done();
+              case 'edit':
+                await makeVideoFrom(context, picked);
+              case 'rename':
+                if (await renameVideo(context, picked.first)) done();
+              case 'info':
+                await videoDetails(context, picked);
+            }
+          },
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'copy', child: ListTile(leading: Icon(Icons.copy), title: Text('Copy → Paste'))),
+            const PopupMenuItem(value: 'move', child: ListTile(leading: Icon(Icons.content_cut), title: Text('Cut → Paste'))),
+            const PopupMenuItem(value: 'edit', child: ListTile(leading: Icon(Icons.movie_edit), title: Text('Make a video'))),
+            if (picked.length == 1)
+              const PopupMenuItem(value: 'rename', child: ListTile(leading: Icon(Icons.drive_file_rename_outline), title: Text('Rename'))),
+            const PopupMenuItem(value: 'info', child: ListTile(leading: Icon(Icons.info_outline), title: Text('Details (size)'))),
+          ],
+        ),
+      ],
+    );
+  }
+
+  void _open(String? dir) => setState(() {
+        openFolder = dir;
+        _sel.clear();
+      });
+
+  String _folderSummary() {
+    var n = 0, bytes = 0;
+    for (final f in videoLibrary.files) {
+      if (_dirOf(f.path) == openFolder) {
+        n++;
+        bytes += f.size;
+      }
+    }
+    return '$n videos · ${niceSize(bytes)}';
+  }
 
   PreferredSizeWidget _bar(bool inFolder) => AppBar(
         automaticallyImplyLeading: false,
@@ -332,7 +469,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _open(null))
             : null,
         title: inFolder
-            ? PathTitle(top: 'Video/Folders/', main: baseName(openFolder!))
+            ? PathTitle(top: _folderSummary(), main: baseName(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
           if (inFolder)
@@ -401,13 +538,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         }
         final inFolder = openFolder != null;
         return PopScope(
-          canPop: !inFolder || !widget.isActive,
+          canPop: (!inFolder && _sel.isEmpty) || !widget.isActive,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) setState(() => openFolder = null);
+            // Back first ends selecting, then leaves the folder.
+            if (!didPop) _sel.isNotEmpty ? setState(_sel.clear) : _open(null);
           },
           child: Column(
             children: [
-              _bar(inFolder),
+              inFolder && _sel.isNotEmpty ? _selectBar() : _bar(inFolder),
               if (videoLibrary.scanning) const LinearProgressIndicator(),
               Expanded(
                 child: inFolder
