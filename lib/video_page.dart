@@ -5,6 +5,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
+import 'editor/editor_home.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -211,6 +212,30 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     void play(int i) => Navigator.of(context).push(
           MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i)),
         );
+    void menu(int i) => showModalBottomSheet(
+          context: context,
+          showDragHandle: true,
+          builder: (sheet) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                leading: const Icon(Icons.play_arrow),
+                title: const Text('Play'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  play(i);
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.movie_edit),
+                title: const Text('Edit in video editor'),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  editVideoNow(context, paths[i]);
+                },
+              ),
+            ]),
+          ),
+        );
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
     if (v.layout == MediaLayout.grid) {
       return GridView.builder(
@@ -227,6 +252,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           return InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => play(i),
+            onLongPress: () => menu(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -257,6 +283,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           title: Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis),
           subtitle: Text('${fmtSize(f.size)} • ${ext(f)}'),
           onTap: () => play(i),
+          onLongPress: () => menu(i),
         );
       },
     );
@@ -273,6 +300,11 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? PathTitle(top: 'Video/Folders/', main: baseName(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.movie_edit),
+            tooltip: 'Video editor',
+            onPressed: () => openVideoEditor(context),
+          ),
           IconButton(
             icon: const Icon(Icons.tune),
             tooltip: 'View & sort',

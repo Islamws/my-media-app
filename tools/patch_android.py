@@ -406,6 +406,11 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        // Video editor: clip info, thumbnails and export (Media3 Transformer).
+        val editor = VideoEditor(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/editor")
+            .setMethodCallHandler { call, result -> editor.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -744,6 +749,24 @@ class MainActivity : AudioServiceActivity() {
 for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     open(f, 'w', encoding='utf-8').write(kt)
     print('patched', f)
+    # The video editor's engine sits next to MainActivity.
+    here = os.path.dirname(os.path.abspath(__file__))
+    src = open(os.path.join(here, 'video_editor.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'VideoEditor.kt'), 'w', encoding='utf-8').write(src)
+    print('added VideoEditor.kt')
+
+# 2a) Media3 Transformer for the video editor (from Google's Maven).
+_app = 'android/app/build.gradle.kts'
+if os.path.exists(_app):
+    _g = open(_app, encoding='utf-8').read()
+    if 'media3-transformer' not in _g:
+        _g += ('\ndependencies {\n'
+               '    implementation("androidx.media3:media3-transformer:1.8.0")\n'
+               '    implementation("androidx.media3:media3-effect:1.8.0")\n'
+               '    implementation("androidx.media3:media3-common:1.8.0")\n'
+               '}\n')
+        open(_app, 'w', encoding='utf-8').write(_g)
+        print('patched', _app, '(media3)')
 
 # 2b) 7-Zip (rar / 7z extraction) from JitPack.
 for f, repo, dep in [
