@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
+import 'tag_text.dart';
 
 final AudioPlayer player = AudioPlayer();
 
@@ -103,7 +104,7 @@ class MusicLibrary extends ChangeNotifier {
     final base = await getApplicationSupportDirectory();
     _dir = Directory('${base.path}/library');
     Directory('${_dir.path}/covers').createSync(recursive: true);
-    final f = File('${_dir.path}/tracks.json');
+    final f = File('${_dir.path}/tracks_v2.json');
     if (await f.exists()) {
       try {
         final list = jsonDecode(await f.readAsString()) as List;
@@ -155,7 +156,7 @@ class MusicLibrary extends ChangeNotifier {
     tracks = result;
     _byPath = {for (final t in tracks) t.path: t};
     try {
-      await File('${_dir.path}/tracks.json').writeAsString(
+      await File('${_dir.path}/tracks_v2.json').writeAsString(
         jsonEncode(tracks.map((t) => t.toJson()).toList()),
       );
     } catch (_) {}
@@ -192,6 +193,14 @@ class MusicLibrary extends ChangeNotifier {
       artist = m.artist?.trim() ?? '';
       album = m.album?.trim() ?? '';
       dur = m.duration?.inMilliseconds ?? 0;
+      // The metadata package mis-decodes some text (e.g. big-endian UTF-16
+      // and Arabic Windows-1256), so read MP3 text tags ourselves.
+      final own = file.path.toLowerCase().endsWith('.mp3') ? readTagText(file) : null;
+      if (own != null) {
+        if (own.title != null) title = own.title!;
+        if (own.artist != null) artist = own.artist!;
+        if (own.album != null) album = own.album!;
+      }
       if (m.pictures.isNotEmpty) {
         final seed = album.isNotEmpty ? '$artist|$album' : file.path;
         final key = seed.hashCode.toUnsigned(32).toRadixString(16);
@@ -200,6 +209,11 @@ class MusicLibrary extends ChangeNotifier {
         cover = cf.path;
       }
     } catch (_) {}
+    // Never show garbage: fall back to the file name.
+    final name = baseName(file.path);
+    if (looksGarbled(title, name)) title = titleOf(file.path);
+    if (looksGarbled(artist, name)) artist = '';
+    if (looksGarbled(album, name)) album = '';
     return Track(
       path: file.path,
       title: title,
@@ -215,7 +229,18 @@ class MusicLibrary extends ChangeNotifier {
 
 final MusicLibrary musicLibrary = MusicLibrary();
 
+/// True after the user closes the mini player with its X; playing
+/// something again shows it.
+final ValueNotifier<bool> miniPlayerClosed = ValueNotifier(false);
+
+/// Stops the music and hides the mini player and the notification.
+Future<void> closePlayer() async {
+  miniPlayerClosed.value = true;
+  await player.stop();
+}
+
 Future<void> playQueue(List<Track> list, int index) async {
+  miniPlayerClosed.value = false;
   final source = ConcatenatingAudioSource(children: [
     for (final t in list) AudioSource.file(t.path, tag: t.toMediaItem()),
   ]);

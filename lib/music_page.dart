@@ -839,7 +839,11 @@ class MiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<SequenceState?>(
+    return ValueListenableBuilder<bool>(
+      valueListenable: miniPlayerClosed,
+      builder: (context, closed, _) => closed
+          ? const SizedBox.shrink()
+          : StreamBuilder<SequenceState?>(
       stream: player.sequenceStateStream,
       builder: (context, snap) {
         final tag = snap.data?.currentSource?.tag;
@@ -885,6 +889,7 @@ class MiniPlayer extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.skip_previous),
                       onPressed: player.seekToPrevious,
                     ),
@@ -893,14 +898,22 @@ class MiniPlayer extends StatelessWidget {
                       builder: (context, st) {
                         final playing = st.data?.playing ?? false;
                         return IconButton(
+                          visualDensity: VisualDensity.compact,
                           icon: Icon(playing ? Icons.pause : Icons.play_arrow),
                           onPressed: playing ? player.pause : player.play,
                         );
                       },
                     ),
                     IconButton(
+                      visualDensity: VisualDensity.compact,
                       icon: const Icon(Icons.skip_next),
                       onPressed: player.seekToNext,
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close, size: 20),
+                      onPressed: closePlayer,
                     ),
                   ],
                 ),
@@ -909,6 +922,7 @@ class MiniPlayer extends StatelessWidget {
           ),
         );
       },
+    ),
     );
   }
 }

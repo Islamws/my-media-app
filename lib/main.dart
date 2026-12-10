@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'library.dart' show player;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:path_provider/path_provider.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -102,6 +105,9 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     musicNav.addListener(_refresh);
+    _playing = player.playingStream.listen((on) {
+      if (on) _askBatteryOnce();
+    });
     TabOrder.load().then((order) {
       if (!mounted) return;
       setState(() {
@@ -112,8 +118,43 @@ class _HomeShellState extends State<HomeShell> {
     });
   }
 
+  StreamSubscription<bool>? _playing;
+  bool _batteryChecked = false;
+
+  /// Phones like Honor, Huawei and Xiaomi stop apps in the background to save
+  /// battery, which cuts the music off. The first time music plays, ask to
+  /// let this app run in the background (only asked once).
+  Future<void> _askBatteryOnce() async {
+    if (_batteryChecked) return;
+    _batteryChecked = true;
+    try {
+      if (await Permission.ignoreBatteryOptimizations.isGranted) return;
+      final flag = File('${(await getApplicationSupportDirectory()).path}/asked_battery');
+      if (await flag.exists()) return;
+      await flag.writeAsString('1');
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          icon: const Icon(Icons.battery_charging_full, size: 36),
+          title: const Text('Keep music playing'),
+          content: const Text(
+              'Your phone may stop the music when the app is in the background or '
+              'the screen is off, to save battery.\n\n'
+              'Tap Allow on the next screen so the music never stops.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+          ],
+        ),
+      );
+      if (ok == true) await Permission.ignoreBatteryOptimizations.request();
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
+    _playing?.cancel();
     musicNav.removeListener(_refresh);
     super.dispose();
   }
@@ -212,14 +253,16 @@ class _HomeShellState extends State<HomeShell> {
               title: const MusicBarTitle(),
               actions: musicBarActions(context),
             ),
-      // Scrolling down any list folds the bar into one button; it stays
-      // folded until that button is tapped.
+      // Scrolling down any list folds the bar into one button; scrolling up
+      // or tapping that button opens it again.
       body: NotificationListener<UserScrollNotification>(
         onNotification: (n) {
-          if (!_collapsed &&
-              n.metrics.axis == Axis.vertical &&
-              n.direction == ScrollDirection.reverse) {
+          // Scrolling down folds the bar; scrolling back up opens it.
+          if (n.metrics.axis != Axis.vertical) return false;
+          if (!_collapsed && n.direction == ScrollDirection.reverse) {
             setState(() => _collapsed = true);
+          } else if (_collapsed && n.direction == ScrollDirection.forward) {
+            setState(() => _collapsed = false);
           }
           return false;
         },
