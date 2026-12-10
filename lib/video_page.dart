@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
@@ -166,7 +167,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 Expanded(
                   child: LayoutBuilder(
                     builder: (_, box) => ShapedIcon(v,
-                        width: box.maxWidth, height: box.maxHeight, icon: Icons.folder),
+                        width: box.maxWidth, height: box.maxHeight, icon: Icons.folder,
+                        color: appLook.folderColorFor(baseName(d))),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -184,7 +186,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       itemBuilder: (context, i) {
         final d = dirs[i];
         return ListTile(
-          leading: ShapedIcon(v, width: v.listIcon, height: v.listIcon, icon: Icons.folder),
+          leading: ShapedIcon(v,
+              width: v.listIcon, height: v.listIcon, icon: Icons.folder,
+              color: appLook.folderColorFor(baseName(d))),
           title: Text(baseName(d)),
           subtitle: Text(
             '${groups[d]!.length} videos • $d',
@@ -273,6 +277,11 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.tune),
             tooltip: 'View & sort',
             onPressed: () => showMediaViewSettings(context, videoView),
+          ),
+          IconButton(
+            icon: const Icon(Icons.palette_outlined),
+            tooltip: 'Appearance',
+            onPressed: () => openAppearance(context),
           ),
           IconButton(
             icon: const Icon(Icons.refresh),

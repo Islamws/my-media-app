@@ -221,20 +221,24 @@ class ShapedIcon extends StatelessWidget {
   final double width;
   final double height;
   final IconData icon;
-  const ShapedIcon(this.v, {super.key, required this.width, required this.height, required this.icon});
+  /// When set (folders), the icon uses this colour on a soft tile of it.
+  final Color? color;
+  const ShapedIcon(this.v,
+      {super.key, required this.width, required this.height, required this.icon, this.color});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final side = width < height ? width : height;
+    final c = color;
     return Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.55),
+        color: c != null ? c.withValues(alpha: 0.18) : scheme.primaryContainer.withValues(alpha: 0.55),
         borderRadius: BorderRadius.circular(v.radiusFor(side)),
       ),
-      child: Icon(icon, size: side * 0.5, color: scheme.primary),
+      child: Icon(icon, size: side * (c != null ? 0.62 : 0.5), color: c ?? scheme.primary),
     );
   }
 }

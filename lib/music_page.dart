@@ -6,6 +6,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart';
+import 'app_look.dart';
 import 'song_actions.dart';
 import 'now_playing_page.dart';
 
@@ -287,6 +288,11 @@ List<Widget> musicBarActions(BuildContext context) => [
         onPressed: () => showMusicViewSettings(context),
       ),
       IconButton(
+        icon: const Icon(Icons.palette_outlined),
+        tooltip: 'Appearance',
+        onPressed: () => openAppearance(context),
+      ),
+      IconButton(
         icon: const Icon(Icons.refresh),
         tooltip: 'Rescan',
         onPressed: musicLibrary.scan,
@@ -456,6 +462,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                 child: LayoutBuilder(
                   builder: (context, box) => _FolderArt(
                     cover: f.cover,
+                    name: f.name,
                     size: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
                   ),
                 ),
@@ -473,7 +480,10 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       final s = v.listCover;
       return Card(
         margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        color: Theme.of(context).colorScheme.surfaceContainer,
+        color: Theme.of(context)
+            .colorScheme
+            .surfaceContainer
+            .withValues(alpha: appLook.hasBackground ? 0.6 : 1),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => musicNav.open(f.path),
@@ -481,7 +491,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             padding: const EdgeInsets.all(10),
             child: Row(
               children: [
-                _FolderArt(cover: f.cover, size: s),
+                _FolderArt(cover: f.cover, size: s, name: f.name),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -734,11 +744,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 class _FolderArt extends StatelessWidget {
   final String? cover;
   final double size;
-  const _FolderArt({required this.cover, required this.size});
+  final String name;
+  const _FolderArt({required this.cover, required this.size, required this.name});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final r = musicView.radiusFor(size);
     return SizedBox(
       width: size,
@@ -746,16 +756,7 @@ class _FolderArt extends StatelessWidget {
       child: Stack(
         children: [
           cover == null
-              ? Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(r),
-                  ),
-                  child: Icon(Icons.folder,
-                      size: size * 0.5, color: scheme.onSurfaceVariant),
-                )
+              ? FolderIcon(name: name, size: size, radius: r)
               : Cover(path: cover, size: size, radius: r),
           // Small folder badge so folders are easy to tell from songs.
           if (cover != null)
@@ -768,8 +769,11 @@ class _FolderArt extends StatelessWidget {
                   color: Colors.black54,
                   borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(Icons.folder,
-                    size: (size * 0.18).clamp(12.0, 22.0), color: Colors.white),
+                child: ListenableBuilder(
+                  listenable: appLook,
+                  builder: (_, __) => Icon(Icons.folder,
+                      size: (size * 0.18).clamp(12.0, 22.0), color: appLook.folderColorFor(name)),
+                ),
               ),
             ),
         ],

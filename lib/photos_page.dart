@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:exif/exif.dart';
 import 'package:flutter/material.dart';
+import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
@@ -937,9 +938,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onSelected: (v) {
               if (v == 'rescan') photoLibrary.scan();
               if (v == 'hidden') setState(() => _showHidden = !_showHidden);
+              if (v == 'look') openAppearance(context);
             },
             itemBuilder: (_) => [
               const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
+              const PopupMenuItem(value: 'look', child: Text('Appearance')),
               CheckedPopupMenuItem(
                   value: 'hidden', checked: _showHidden, child: const Text('Show hidden albums')),
             ],

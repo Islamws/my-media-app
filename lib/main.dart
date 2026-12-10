@@ -14,6 +14,7 @@ import 'photos_page.dart';
 import 'nav_bar.dart';
 import 'file_manager_page.dart';
 import 'yt_music_page.dart';
+import 'app_look.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +24,7 @@ Future<void> main() async {
     androidNotificationChannelName: 'Audio playback',
     androidNotificationOngoing: true,
   );
+  await appLook.load();
   runApp(const AllInOneApp());
 }
 
@@ -31,15 +33,32 @@ class AllInOneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'All in One',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        brightness: Brightness.dark,
-        colorSchemeSeed: Colors.deepPurple,
-      ),
-      home: const HomeShell(),
+    return ListenableBuilder(
+      listenable: appLook,
+      builder: (context, _) {
+        final custom = appLook.hasBackground;
+        return MaterialApp(
+          title: 'All in One',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(
+            useMaterial3: true,
+            brightness: Brightness.dark,
+            colorSchemeSeed: Colors.deepPurple,
+            // With a chosen background the pages are see-through so the
+            // picture or colour shows behind everything.
+            scaffoldBackgroundColor: custom ? Colors.transparent : null,
+            appBarTheme: custom
+                ? AppBarTheme(
+                    backgroundColor: Colors.black.withValues(alpha: 0.28),
+                    surfaceTintColor: Colors.transparent,
+                    scrolledUnderElevation: 0,
+                  )
+                : null,
+          ),
+          builder: (context, child) => AppBackground(child: child ?? const SizedBox()),
+          home: const HomeShell(),
+        );
+      },
     );
   }
 }
@@ -206,6 +225,15 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                     ),
                 ],
+              ),
+              ListTile(
+                leading: const Icon(Icons.palette_outlined),
+                title: const Text('Appearance'),
+                subtitle: const Text('Background and folder colours'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  openAppearance(context);
+                },
               ),
               TextButton(
                 onPressed: () {

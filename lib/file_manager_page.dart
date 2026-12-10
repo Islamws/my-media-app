@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
@@ -819,6 +820,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
               case 'hidden':
                 setState(() => _showHidden = !_showHidden);
                 _load(keepScroll: true);
+              case 'look':
+                openAppearance(context);
               case 'bin':
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
@@ -830,6 +833,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),
+            const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
             CheckedPopupMenuItem(value: 'hidden', checked: _showHidden, child: const Text('Show hidden files')),
             const PopupMenuDivider(),
             for (final (s, label) in [
@@ -1105,6 +1109,9 @@ class _EntryIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (entry.kind == Kind.folder) {
+      return FolderIcon(name: entry.name, size: size);
+    }
     final (icon, color) = kindLook(entry.kind);
     final fallback = Container(
       width: size,
