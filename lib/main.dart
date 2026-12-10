@@ -195,22 +195,20 @@ class _HomeShellState extends State<HomeShell> {
       ],
     );
     return Scaffold(
-      // File Manager and YouTube Music draw their own top bars.
-      appBar: cur == 'files' || cur == 'yt'
+      // Only Music uses this bar; the other tabs draw their own.
+      appBar: cur != 'music'
           ? null
           : AppBar(
               // On the Music tab the bar shows where you are (main/Music/...)
               // and the music controls, so the page below gets the whole screen.
-              leading: cur == 'music' && !musicNav.atRoot
+              leading: !musicNav.atRoot
                   ? IconButton(
                       icon: const Icon(Icons.arrow_back),
                       onPressed: musicNav.back,
                     )
                   : null,
-              title: cur == 'music' ? const MusicBarTitle() : Text(_spec(cur).title),
-              actions: [
-                if (cur == 'music') ...musicBarActions(context),
-              ],
+              title: const MusicBarTitle(),
+              actions: musicBarActions(context),
             ),
       body: body,
       // Let pages scroll behind the floating bar so its frosted glass

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 import 'library.dart' show baseName;
+import 'media_view.dart';
 import 'trash.dart';
 
 const _photoExts = {
@@ -120,6 +121,10 @@ class PhotoLibrary extends ChangeNotifier {
 }
 
 final PhotoLibrary photoLibrary = PhotoLibrary();
+
+/// Look of the Photos tab (list/grid, size, shape, order).
+final MediaView photoView =
+    MediaView('photo_view.json', 'photos', layout: MediaLayout.grid)..order = FolderOrder.newest;
 
 // --------------------------------------------------------------------------
 // Shared actions
@@ -278,18 +283,54 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _folderGrid(List<PhotoFolder> folders) {
-    if (folders.isEmpty) {
+  List<PhotoFolder> _sorted(List<PhotoFolder> folders) {
+    final list = [...folders];
+    switch (photoView.order) {
+      case FolderOrder.name:
+        list.sort((a, b) => baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
+      case FolderOrder.count:
+        list.sort((a, b) => b.photos.length.compareTo(a.photos.length));
+      case FolderOrder.newest:
+        list.sort((a, b) => b.latest.compareTo(a.latest));
+    }
+    return list;
+  }
+
+  Widget _folderGrid(List<PhotoFolder> all) {
+    final v = photoView;
+    if (all.isEmpty) {
       return Center(
         child: Text(
             photoLibrary.scanning ? 'Looking for photos...' : 'No photos found'),
       );
     }
+    final folders = _sorted(all);
     final bottom = MediaQuery.of(context).padding.bottom;
+    final t = Theme.of(context).textTheme;
+    if (v.layout == MediaLayout.list) {
+      final s = v.listIcon;
+      return ListView.builder(
+        padding: EdgeInsets.only(bottom: 12 + bottom),
+        itemCount: folders.length,
+        itemBuilder: (context, i) {
+          final f = folders[i];
+          return ListTile(
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(v.radiusFor(s)),
+              child: SizedBox.square(dimension: s, child: _Thumb(f.photos.first.path)),
+            ),
+            title: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${f.photos.length} photos • ${f.path}',
+                maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => _openFolder(f.path),
+          );
+        },
+      );
+    }
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 200,
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: v.gridTile,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         childAspectRatio: 0.82,
@@ -304,18 +345,27 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox.expand(child: _Thumb(f.photos.first.path)),
+                child: LayoutBuilder(
+                  builder: (_, box) {
+                    final side = box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight;
+                    final circle = v.shape == MediaShape.circle;
+                    return Center(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(v.radiusFor(side)),
+                        child: SizedBox(
+                          // A circle needs a square; other shapes fill the tile.
+                          width: circle ? side : box.maxWidth,
+                          height: circle ? side : box.maxHeight,
+                          child: _Thumb(f.photos.first.path),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 6),
-              Text(baseName(f.path),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleSmall),
-              Text('${f.photos.length} photos',
-                  style: Theme.of(context).textTheme.bodySmall),
+              Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
+              Text('${f.photos.length} photos', style: t.bodySmall),
             ],
           ),
         );
@@ -324,14 +374,55 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   Widget _photoGrid(PhotoFolder folder) {
+    final v = photoView;
     final scheme = Theme.of(context).colorScheme;
     final bottom = MediaQuery.of(context).padding.bottom;
+    final tile = 60 + v.size * 190; // 60..250
+    final gap = v.shape == MediaShape.square ? 2.0 : 4.0;
+    void open(int i) {
+      if (_selecting) {
+        _toggle(folder.photos[i].path);
+      } else {
+        Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => PhotoViewerPage(photos: [...folder.photos], index: i),
+        ));
+      }
+    }
+
+    if (v.layout == MediaLayout.list) {
+      final s = v.listIcon;
+      return ListView.builder(
+        padding: EdgeInsets.only(bottom: 12 + bottom),
+        itemCount: folder.photos.length,
+        itemBuilder: (context, i) {
+          final p = folder.photos[i];
+          final sel = _selected.contains(p.path);
+          return ListTile(
+            selected: sel,
+            selectedTileColor: scheme.primary.withValues(alpha: 0.15),
+            leading: ClipRRect(
+              borderRadius: BorderRadius.circular(v.radiusFor(s)),
+              child: SizedBox.square(
+                  dimension: s, child: Hero(tag: p.path, child: _Thumb(p.path))),
+            ),
+            title: Text(baseName(p.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: Text('${_fmtSize(p.size)} • ${_fmtDate(p.modified)}'),
+            trailing: _selecting
+                ? Icon(sel ? Icons.check_circle : Icons.radio_button_unchecked,
+                    color: sel ? scheme.primary : null)
+                : null,
+            onTap: () => open(i),
+            onLongPress: () => _toggle(p.path),
+          );
+        },
+      );
+    }
     return GridView.builder(
-      padding: EdgeInsets.fromLTRB(2, 2, 2, 2 + bottom),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 130,
-        mainAxisSpacing: 2,
-        crossAxisSpacing: 2,
+      padding: EdgeInsets.fromLTRB(gap, gap, gap, gap + bottom),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: tile,
+        mainAxisSpacing: gap,
+        crossAxisSpacing: gap,
       ),
       itemCount: folder.photos.length,
       itemBuilder: (context, i) {
@@ -339,51 +430,45 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final sel = _selected.contains(path);
         return GestureDetector(
           onLongPress: () => _toggle(path),
-          onTap: () {
-            if (_selecting) {
-              _toggle(path);
-            } else {
-              Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) =>
-                    PhotoViewerPage(photos: [...folder.photos], index: i),
-              ));
-            }
-          },
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Hero(tag: path, child: _Thumb(path)),
-              if (_selecting)
-                Container(
-                  color: sel ? scheme.primary.withValues(alpha: 0.35) : null,
-                  alignment: Alignment.topRight,
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    sel ? Icons.check_circle : Icons.radio_button_unchecked,
-                    color: sel ? scheme.primary : Colors.white,
-                  ),
-                ),
-            ],
+          onTap: () => open(i),
+          child: LayoutBuilder(
+            builder: (_, box) => ClipRRect(
+              borderRadius: BorderRadius.circular(v.radiusFor(box.maxWidth)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Hero(tag: path, child: _Thumb(path)),
+                  if (_selecting)
+                    Container(
+                      color: sel ? scheme.primary.withValues(alpha: 0.35) : null,
+                      alignment: Alignment.topRight,
+                      padding: const EdgeInsets.all(4),
+                      child: Icon(
+                        sel ? Icons.check_circle : Icons.radio_button_unchecked,
+                        color: sel ? scheme.primary : Colors.white,
+                      ),
+                    ),
+                ],
+              ),
+            ),
           ),
         );
       },
     );
   }
 
-  Widget _header(PhotoFolder? folder) {
+  PreferredSizeWidget _bar(PhotoFolder? folder) {
     final inFolder = folder != null;
     if (_selecting && inFolder) {
       final all = _selected.length == folder.photos.length;
-      return Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.close),
-            onPressed: () => setState(() => _selected.clear()),
-          ),
-          Expanded(
-            child: Text('${_selected.length} selected',
-                style: Theme.of(context).textTheme.titleMedium),
-          ),
+      return AppBar(
+        automaticallyImplyLeading: false,
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(() => _selected.clear()),
+        ),
+        title: Text('${_selected.length} selected'),
+        actions: [
           IconButton(
             icon: Icon(all ? Icons.deselect : Icons.select_all),
             tooltip: all ? 'Select none' : 'Select all',
@@ -408,20 +493,23 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         ],
       );
     }
-    return Row(
-      children: [
-        if (inFolder)
-          IconButton(
-            icon: const Icon(Icons.arrow_back),
-            onPressed: () => _openFolder(null),
-          ),
-        Expanded(
-          child: Text(
-            inFolder ? baseName(folder.path) : 'Albums',
-            style: Theme.of(context).textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+    final total = photoLibrary.folders.fold(0, (n, f) => n + f.photos.length);
+    return AppBar(
+      automaticallyImplyLeading: false,
+      leading: inFolder
+          ? IconButton(
+              icon: const Icon(Icons.arrow_back),
+              onPressed: () => _openFolder(null),
+            )
+          : null,
+      title: inFolder
+          ? PathTitle(top: 'Photos/Albums/', main: baseName(folder.path))
+          : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.tune),
+          tooltip: 'View & sort',
+          onPressed: () => showMediaViewSettings(context, photoView),
         ),
         IconButton(
           icon: const Icon(Icons.delete_sweep_outlined),
@@ -440,7 +528,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     if (!granted) {
-      return Center(
+      return Column(children: [
+        AppBar(automaticallyImplyLeading: false, title: const Text('Photos')),
+        Expanded(child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -457,11 +547,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             ],
           ),
         ),
-      );
+      )),
+      ]);
     }
 
     return ListenableBuilder(
-      listenable: photoLibrary,
+      listenable: Listenable.merge([photoLibrary, photoView]),
       builder: (context, _) {
         PhotoFolder? folder;
         for (final f in photoLibrary.folders) {
@@ -485,10 +576,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           },
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
-                child: _header(folder),
-              ),
+              _bar(folder),
               if (photoLibrary.scanning) const LinearProgressIndicator(),
               Expanded(
                 child: inFolder

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
+import 'media_view.dart';
 import 'video_player_page.dart';
 
 const _videoExts = {
@@ -65,6 +66,9 @@ class VideoLibrary extends ChangeNotifier {
 
 final VideoLibrary videoLibrary = VideoLibrary();
 
+/// Look of the Video tab (list/grid, size, shape, order).
+final MediaView videoView = MediaView('video_view.json', 'videos', layout: MediaLayout.list);
+
 class VideoPage extends StatefulWidget {
   final bool isActive;
   const VideoPage({super.key, required this.isActive});
@@ -122,65 +126,168 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     _check();
   }
 
+  List<String> _sortedDirs(Map<String, List<VideoFile>> groups) {
+    int newest(String d) => groups[d]!.fold(0, (m, f) => f.modified > m ? f.modified : m);
+    int byName(String a, String b) => baseName(a).toLowerCase().compareTo(baseName(b).toLowerCase());
+    return groups.keys.toList()
+      ..sort((a, b) => switch (videoView.order) {
+            FolderOrder.name => byName(a, b),
+            FolderOrder.count => groups[b]!.length.compareTo(groups[a]!.length),
+            FolderOrder.newest => newest(b).compareTo(newest(a)),
+          });
+  }
+
   Widget _folders(Map<String, List<VideoFile>> groups) {
-    final dirs = groups.keys.toList()
-      ..sort((a, b) =>
-          baseName(a).toLowerCase().compareTo(baseName(b).toLowerCase()));
-    if (dirs.isEmpty) return const Center(child: Text('No videos found'));
+    final v = videoView;
+    final dirs = _sortedDirs(groups);
+    if (dirs.isEmpty) {
+      return Center(child: Text(videoLibrary.scanning ? 'Looking for videos...' : 'No videos found'));
+    }
+    final bottom = 12 + MediaQuery.paddingOf(context).bottom;
+    final t = Theme.of(context).textTheme;
+    if (v.layout == MediaLayout.grid) {
+      return GridView.builder(
+        padding: EdgeInsets.fromLTRB(12, 8, 12, bottom),
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: v.gridTile,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 0.78,
+        ),
+        itemCount: dirs.length,
+        itemBuilder: (context, i) {
+          final d = dirs[i];
+          return InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _open(d),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, box) => ShapedIcon(v,
+                        width: box.maxWidth, height: box.maxHeight, icon: Icons.folder),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(baseName(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
+                Text('${groups[d]!.length} videos', style: t.bodySmall),
+              ],
+            ),
+          );
+        },
+      );
+    }
     return ListView.builder(
+      padding: EdgeInsets.only(bottom: bottom),
       itemCount: dirs.length,
       itemBuilder: (context, i) {
         final d = dirs[i];
         return ListTile(
-          leading: Icon(Icons.folder,
-              size: 36, color: Theme.of(context).colorScheme.primary),
+          leading: ShapedIcon(v, width: v.listIcon, height: v.listIcon, icon: Icons.folder),
           title: Text(baseName(d)),
           subtitle: Text(
             '${groups[d]!.length} videos • $d',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          onTap: () => setState(() => openFolder = d),
+          onTap: () => _open(d),
         );
       },
     );
   }
 
   Widget _files(List<VideoFile> list) {
+    final v = videoView;
     final sorted = [...list]..sort((a, b) =>
         baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
     final paths = [for (final f in sorted) f.path];
+    final bottom = 12 + MediaQuery.paddingOf(context).bottom;
+    final t = Theme.of(context).textTheme;
+    void play(int i) => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i)),
+        );
+    String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
+    if (v.layout == MediaLayout.grid) {
+      return GridView.builder(
+        padding: EdgeInsets.fromLTRB(12, 8, 12, bottom),
+        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: v.gridTile,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          childAspectRatio: 0.85,
+        ),
+        itemCount: sorted.length,
+        itemBuilder: (context, i) {
+          final f = sorted[i];
+          return InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => play(i),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (_, box) => ShapedIcon(v,
+                        width: box.maxWidth, height: box.maxHeight, icon: Icons.play_arrow),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
+                Text('${fmtSize(f.size)} • ${ext(f)}', style: t.bodySmall),
+              ],
+            ),
+          );
+        },
+      );
+    }
+    final h = v.listIcon;
+    final w = v.shape == MediaShape.circle ? h : h * 1.45;
     return ListView.builder(
+      padding: EdgeInsets.only(bottom: bottom),
       itemCount: sorted.length,
       itemBuilder: (context, i) {
         final f = sorted[i];
-        final ext = f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
         return ListTile(
-          leading: Container(
-            width: 64,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.play_arrow),
-          ),
+          leading: ShapedIcon(v, width: w, height: h, icon: Icons.play_arrow),
           title: Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text('${fmtSize(f.size)} • $ext'),
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => VideoPlayerPage(paths: paths, index: i),
-            ),
-          ),
+          subtitle: Text('${fmtSize(f.size)} • ${ext(f)}'),
+          onTap: () => play(i),
         );
       },
     );
   }
 
+  void _open(String? dir) => setState(() => openFolder = dir);
+
+  PreferredSizeWidget _bar(bool inFolder) => AppBar(
+        automaticallyImplyLeading: false,
+        leading: inFolder
+            ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _open(null))
+            : null,
+        title: inFolder
+            ? PathTitle(top: 'Video/Folders/', main: baseName(openFolder!))
+            : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.tune),
+            tooltip: 'View & sort',
+            onPressed: () => showMediaViewSettings(context, videoView),
+          ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Rescan',
+            onPressed: videoLibrary.scan,
+          ),
+        ],
+      );
+
   @override
   Widget build(BuildContext context) {
     if (!granted) {
-      return Center(
+      return Column(children: [
+        AppBar(automaticallyImplyLeading: false, title: const Text('Video')),
+        Expanded(child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -197,11 +304,12 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ],
           ),
         ),
-      );
+      )),
+      ]);
     }
 
     return ListenableBuilder(
-      listenable: videoLibrary,
+      listenable: Listenable.merge([videoLibrary, videoView]),
       builder: (context, _) {
         final groups = <String, List<VideoFile>>{};
         for (final f in videoLibrary.files) {
@@ -215,31 +323,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           },
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
-                child: Row(
-                  children: [
-                    if (inFolder)
-                      IconButton(
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () => setState(() => openFolder = null),
-                      ),
-                    Expanded(
-                      child: Text(
-                        inFolder ? baseName(openFolder!) : 'Folders',
-                        style: Theme.of(context).textTheme.titleMedium,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.refresh),
-                      tooltip: 'Rescan',
-                      onPressed: videoLibrary.scan,
-                    ),
-                  ],
-                ),
-              ),
+              _bar(inFolder),
               if (videoLibrary.scanning) const LinearProgressIndicator(),
               Expanded(
                 child: inFolder
