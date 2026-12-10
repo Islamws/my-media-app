@@ -6,8 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
+import 'dart:convert';
+import 'package:path_provider/path_provider.dart';
+import 'auth.dart';
+import 'file_ops.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
+import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
 
 const _photoExts = {
@@ -101,6 +106,32 @@ class PhotoLibrary extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Forgets the album [dir] and every album inside it.
+  void forgetTree(String dir) {
+    folders.removeWhere((f) => f.path == dir || f.path.startsWith('$dir/'));
+    notifyListeners();
+  }
+
+  /// Reads the photos under [dir] (after a copy, move or rename).
+  Future<void> addTree(String dir) async {
+    final out = <PhotoFile>[];
+    if (_isPhoto(dir)) {
+      await add(dir);
+      return;
+    }
+    await _walk(Directory(dir), out);
+    folders.removeWhere((f) => f.path == dir || f.path.startsWith('$dir/'));
+    final groups = <String, List<PhotoFile>>{};
+    for (final f in out) {
+      groups.putIfAbsent(_dirOf(f.path), () => []).add(f);
+    }
+    for (final e in groups.entries) {
+      folders.add(PhotoFolder(e.key, e.value));
+    }
+    _sortAll();
+    notifyListeners();
+  }
+
   Future<void> _walk(Directory dir, List<PhotoFile> out) async {
     try {
       await for (final e in dir.list(followLinks: false)) {
@@ -121,6 +152,66 @@ class PhotoLibrary extends ChangeNotifier {
 }
 
 final PhotoLibrary photoLibrary = PhotoLibrary();
+
+/// Albums the user locked (fingerprint) or hid. Saved on the phone.
+class AlbumPrefs extends ChangeNotifier {
+  Set<String> locked = {};
+  Set<String> hidden = {};
+  File? _file;
+
+  AlbumPrefs() {
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      _file = File('${(await getApplicationSupportDirectory()).path}/photo_albums.json');
+      if (await _file!.exists()) {
+        final j = jsonDecode(await _file!.readAsString()) as Map;
+        locked = {...(j['locked'] as List? ?? []).cast<String>()};
+        hidden = {...(j['hidden'] as List? ?? []).cast<String>()};
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  void _save() {
+    notifyListeners();
+    _file?.writeAsString(jsonEncode({'locked': [...locked], 'hidden': [...hidden]}));
+  }
+
+  bool isLocked(String dir) => locked.contains(dir);
+  bool isHidden(String dir) => hidden.contains(dir);
+
+  void setLocked(String dir, bool on) {
+    on ? locked.add(dir) : locked.remove(dir);
+    _save();
+  }
+
+  void setHidden(String dir, bool on) {
+    on ? hidden.add(dir) : hidden.remove(dir);
+    _save();
+  }
+
+  /// Keeps the lock / hidden mark when an album is renamed or moved.
+  void moved(String from, String to) {
+    Set<String> fix(Set<String> s) => {
+          for (final p in s)
+            p == from ? to : (p.startsWith('$from/') ? to + p.substring(from.length) : p)
+        };
+    locked = fix(locked);
+    hidden = fix(hidden);
+    _save();
+  }
+
+  void removed(String dir) {
+    locked.removeWhere((p) => p == dir || p.startsWith('$dir/'));
+    hidden.removeWhere((p) => p == dir || p.startsWith('$dir/'));
+    _save();
+  }
+}
+
+final AlbumPrefs albumPrefs = AlbumPrefs();
 
 /// Look of the Photos tab (list/grid, size, shape, order).
 final MediaView photoView =
@@ -214,6 +305,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   bool granted = false;
   String? openFolder;
   final Set<String> _selected = {};
+  bool _showHidden = false;
+  final Set<String> _unlocked = {}; // locked albums opened this time
 
   bool get _selecting => _selected.isNotEmpty;
 
@@ -239,6 +332,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && !granted) _check();
+    // Leaving the app locks locked albums again.
+    if (state == AppLifecycleState.paused) {
+      final f = openFolder;
+      if (f != null && albumPrefs.isLocked(f)) _openFolder(null);
+      _unlocked.clear();
+    }
   }
 
   Future<void> _check() async {
@@ -266,7 +365,295 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   void _openFolder(String? path) => setState(() {
         openFolder = path;
         _selected.clear();
+        if (path == null) _unlocked.clear();
       });
+
+  /// Opens an album, asking for the fingerprint first if it's locked.
+  Future<void> _tryOpen(String path) async {
+    if (!await _unlock(path)) return;
+    _openFolder(path);
+  }
+
+  Future<bool> _unlock(String path) async {
+    if (!albumPrefs.isLocked(path) || _unlocked.contains(path)) return true;
+    if (!await authenticate(context, 'Unlock "${baseName(path)}"')) return false;
+    _unlocked.add(path);
+    return true;
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Runs a slow job behind a small "working" dialog.
+  Future<void> _busy(String label, Future<void> Function() job) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 20),
+            Expanded(child: Text(label)),
+          ]),
+        ),
+      ),
+    );
+    try {
+      await job();
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
+  }
+
+  // ------------------------------------------------------ album actions
+
+  Future<void> _albumMenu(PhotoFolder f) async {
+    if (!await _unlock(f.path) || !mounted) return;
+    final locked = albumPrefs.isLocked(f.path);
+    final hidden = albumPrefs.isHidden(f.path);
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (ctx) {
+        Widget item(IconData icon, String label, String v, {Color? color}) => ListTile(
+              dense: true,
+              leading: Icon(icon, color: color),
+              title: Text(label, style: color == null ? null : TextStyle(color: color)),
+              onTap: () => Navigator.pop(ctx, v),
+            );
+        return SafeArea(
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: SizedBox.square(dimension: 44, child: _Thumb(f.photos.first.path)),
+                ),
+                title: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text('${f.photos.length} photos'),
+              ),
+              const Divider(height: 8),
+              item(Icons.drive_file_rename_outline, 'Rename album', 'rename'),
+              item(Icons.copy, 'Copy album to…', 'copy'),
+              item(Icons.drive_file_move_outline, 'Move album to… (cut)', 'move'),
+              item(locked ? Icons.lock_open : Icons.fingerprint,
+                  locked ? 'Remove fingerprint lock' : 'Lock with fingerprint', 'lock'),
+              item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
+                  hidden ? 'Unhide album' : 'Hide album', 'hide'),
+              item(Icons.share, 'Share all photos', 'share'),
+              item(Icons.delete_outline, 'Delete album', 'delete',
+                  color: Theme.of(ctx).colorScheme.error),
+            ]),
+          ),
+        );
+      },
+    );
+    if (pick == null || !mounted) return;
+    switch (pick) {
+      case 'rename':
+        await _renameAlbum(f);
+      case 'copy':
+      case 'move':
+        await _copyMoveAlbum(f, move: pick == 'move');
+      case 'lock':
+        if (locked) {
+          albumPrefs.setLocked(f.path, false);
+          _snack('Lock removed');
+        } else if (await authenticate(context, 'Lock "${baseName(f.path)}"')) {
+          albumPrefs.setLocked(f.path, true);
+          if (openFolder == f.path) _unlocked.add(f.path);
+          _snack('Album locked. It will ask for your fingerprint to open.');
+        }
+      case 'hide':
+        albumPrefs.setHidden(f.path, !hidden);
+        if (!hidden) {
+          if (openFolder == f.path) _openFolder(null);
+          _snack('Album hidden. Show it again from ⋮ ▸ Show hidden albums.');
+        } else {
+          _snack('Album visible again');
+        }
+      case 'share':
+        _share([for (final p in f.photos) p.path]);
+      case 'delete':
+        await _deleteAlbum(f);
+    }
+  }
+
+  Future<void> _renameAlbum(PhotoFolder f) async {
+    final name = await askName(context, 'Rename album', baseName(f.path), 'Rename');
+    if (name == null || name == baseName(f.path)) return;
+    try {
+      final to = await renameTo(f.path, name);
+      _afterAlbumMoved(f.path, to);
+      _snack('Renamed');
+    } on FileSystemException catch (e) {
+      _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
+    }
+  }
+
+  void _afterAlbumMoved(String from, String to) {
+    photoLibrary.forgetTree(from);
+    photoLibrary.addTree(to);
+    albumPrefs.moved(from, to);
+    if (_unlocked.remove(from)) _unlocked.add(to);
+    if (openFolder == from) setState(() => openFolder = to);
+  }
+
+  Future<void> _copyMoveAlbum(PhotoFolder f, {required bool move}) async {
+    final parent = _dirOf(f.path);
+    final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => FolderPickerPage(start: parent, action: move ? 'Move here' : 'Copy here'),
+    ));
+    if (dest == null || !mounted) return;
+    if (move && dest == parent) {
+      _snack("It's already in this folder");
+      return;
+    }
+    String? problem;
+    await _busy(move ? 'Moving...' : 'Copying...', () async {
+      try {
+        if (move) {
+          final to = await moveInto(f.path, dest);
+          _afterAlbumMoved(f.path, to);
+        } else {
+          final to = await copyInto(f.path, dest);
+          await photoLibrary.addTree(to);
+        }
+      } on FileSystemException catch (e) {
+        problem = e.message;
+      } catch (e) {
+        problem = '$e';
+      }
+    });
+    _snack(problem == null
+        ? (move ? 'Album moved to ${baseName(dest)}' : 'Album copied to ${baseName(dest)}')
+        : (move ? "Couldn't move: $problem" : "Couldn't copy: $problem"));
+  }
+
+  Future<void> _deleteAlbum(PhotoFolder f) async {
+    // Only photos inside? Then the whole folder goes; otherwise just the
+    // photos, so other files (documents, videos…) are kept.
+    var others = 0;
+    try {
+      for (final e in Directory(f.path).listSync(followLinks: false)) {
+        if (!(e is File && _isPhoto(e.path))) others++;
+      }
+    } catch (_) {}
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete album "${baseName(f.path)}"?'),
+        content: Text(others == 0
+            ? 'The album and its ${f.photos.length} photos will go to the Recycle Bin '
+                'for ${Trash.keepDays} days.'
+            : 'Its ${f.photos.length} photos will go to the Recycle Bin for ${Trash.keepDays} days. '
+                'The folder also has $others other item(s) (not photos); they are kept.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    var failed = 0;
+    await _busy('Deleting...', () async {
+      if (others == 0) {
+        try {
+          await Trash.moveToTrash(f.path);
+          photoLibrary.forgetTree(f.path);
+          albumPrefs.removed(f.path);
+        } catch (_) {
+          failed = f.photos.length;
+        }
+      } else {
+        for (final p in [...f.photos]) {
+          try {
+            await Trash.moveToTrash(p.path);
+            photoLibrary.remove(p.path);
+          } catch (_) {
+            failed++;
+          }
+        }
+      }
+    });
+    if (openFolder == f.path) _openFolder(null);
+    _snack(failed == 0 ? 'Album moved to the Recycle Bin' : "$failed photo(s) couldn't be deleted");
+  }
+
+  // ------------------------------------------------------ photo actions
+
+  Future<void> _copyMovePhotos(PhotoFolder folder, {required bool move}) async {
+    final paths = _selected.toList();
+    final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
+      builder: (_) => FolderPickerPage(start: folder.path, action: move ? 'Move here' : 'Copy here'),
+    ));
+    if (dest == null || !mounted) return;
+    if (move && dest == folder.path) {
+      _snack("They're already in this folder");
+      return;
+    }
+    var done = 0;
+    await _busy(move ? 'Moving...' : 'Copying...', () async {
+      for (final p in paths) {
+        try {
+          final to = move ? await moveInto(p, dest) : await copyInto(p, dest);
+          if (move) photoLibrary.remove(p);
+          await photoLibrary.add(to);
+          done++;
+        } catch (_) {}
+      }
+    });
+    if (!mounted) return;
+    setState(() => _selected.clear());
+    final verb = move ? 'moved' : 'copied';
+    _snack(done == paths.length
+        ? '$done photo(s) $verb to ${baseName(dest)}'
+        : '${paths.length - done} photo(s) not $verb');
+  }
+
+  Future<void> _renamePhoto(String path) async {
+    final name = await askName(context, 'Rename photo', baseName(path), 'Rename');
+    if (name == null || name == baseName(path)) return;
+    try {
+      final to = await renameTo(path, name);
+      photoLibrary.remove(path);
+      await photoLibrary.add(to);
+      if (mounted) setState(() => _selected.clear());
+    } on FileSystemException catch (e) {
+      _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
+    }
+  }
+
+  Widget _albumThumb(PhotoFolder f) {
+    if (albumPrefs.isLocked(f.path) && !_unlocked.contains(f.path)) {
+      final scheme = Theme.of(context).colorScheme;
+      return Container(
+        color: scheme.surfaceContainerHighest,
+        child: LayoutBuilder(
+          builder: (_, box) => Icon(Icons.lock, color: scheme.primary,
+              size: (box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight) * 0.4),
+        ),
+      );
+    }
+    return _Thumb(f.photos.first.path);
+  }
+
+  Widget _albumName(PhotoFolder f, TextStyle? style) => Row(
+        children: [
+          if (albumPrefs.isLocked(f.path)) const Padding(
+              padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock, size: 14)),
+          if (albumPrefs.isHidden(f.path)) const Padding(
+              padding: EdgeInsets.only(right: 4), child: Icon(Icons.visibility_off, size: 14)),
+          Flexible(child: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+        ],
+      );
 
   void _toggle(String path) => setState(() {
         if (!_selected.remove(path)) _selected.add(path);
@@ -304,7 +691,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             photoLibrary.scanning ? 'Looking for photos...' : 'No photos found'),
       );
     }
-    final folders = _sorted(all);
+    final folders = _sorted([
+      for (final f in all)
+        if (_showHidden || !albumPrefs.isHidden(f.path)) f
+    ]);
+    if (folders.isEmpty) {
+      return const Center(child: Text('All albums are hidden. ⋮ ▸ Show hidden albums'));
+    }
     final bottom = MediaQuery.of(context).padding.bottom;
     final t = Theme.of(context).textTheme;
     if (v.layout == MediaLayout.list) {
@@ -317,12 +710,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           return ListTile(
             leading: ClipRRect(
               borderRadius: BorderRadius.circular(v.radiusFor(s)),
-              child: SizedBox.square(dimension: s, child: _Thumb(f.photos.first.path)),
+              child: SizedBox.square(dimension: s, child: _albumThumb(f)),
             ),
-            title: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: _albumName(f, null),
             subtitle: Text('${f.photos.length} photos • ${f.path}',
                 maxLines: 1, overflow: TextOverflow.ellipsis),
-            onTap: () => _openFolder(f.path),
+            onTap: () => _tryOpen(f.path),
+            onLongPress: () => _albumMenu(f),
           );
         },
       );
@@ -340,7 +734,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final f = folders[i];
         return InkWell(
           borderRadius: BorderRadius.circular(12),
-          onTap: () => _openFolder(f.path),
+          onTap: () => _tryOpen(f.path),
+          onLongPress: () => _albumMenu(f),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -356,7 +751,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                           // A circle needs a square; other shapes fill the tile.
                           width: circle ? side : box.maxWidth,
                           height: circle ? side : box.maxHeight,
-                          child: _Thumb(f.photos.first.path),
+                          child: _albumThumb(f),
                         ),
                       ),
                     );
@@ -364,7 +759,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 ),
               ),
               const SizedBox(height: 6),
-              Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
+              _albumName(f, t.titleSmall),
               Text('${f.photos.length} photos', style: t.bodySmall),
             ],
           ),
@@ -481,14 +876,29 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             }),
           ),
           IconButton(
-            icon: const Icon(Icons.share),
-            tooltip: 'Share',
-            onPressed: () => _share(_selected.toList()),
+            icon: const Icon(Icons.copy),
+            tooltip: 'Copy to…',
+            onPressed: () => _copyMovePhotos(folder, move: false),
+          ),
+          IconButton(
+            icon: const Icon(Icons.drive_file_move_outline),
+            tooltip: 'Move to… (cut)',
+            onPressed: () => _copyMovePhotos(folder, move: true),
           ),
           IconButton(
             icon: const Icon(Icons.delete_outline),
             tooltip: 'Delete',
             onPressed: _deleteSelected,
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'share') _share(_selected.toList());
+              if (v == 'rename') _renamePhoto(_selected.first);
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'share', child: Text('Share')),
+              if (_selected.length == 1) const PopupMenuItem(value: 'rename', child: Text('Rename')),
+            ],
           ),
         ],
       );
@@ -516,11 +926,24 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           tooltip: 'Recycle Bin',
           onPressed: _openTrash,
         ),
-        IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Rescan',
-          onPressed: photoLibrary.scan,
-        ),
+        if (inFolder)
+          IconButton(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'Album options',
+            onPressed: () => _albumMenu(folder),
+          )
+        else
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'rescan') photoLibrary.scan();
+              if (v == 'hidden') setState(() => _showHidden = !_showHidden);
+            },
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
+              CheckedPopupMenuItem(
+                  value: 'hidden', checked: _showHidden, child: const Text('Show hidden albums')),
+            ],
+          ),
       ],
     );
   }
@@ -552,7 +975,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge([photoLibrary, photoView]),
+      listenable: Listenable.merge([photoLibrary, photoView, albumPrefs]),
       builder: (context, _) {
         photoView.folder = openFolder ?? '';
         PhotoFolder? folder;

@@ -17,6 +17,7 @@ perms = '''
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
+    <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
 '''
 
 services = '''
@@ -56,6 +57,9 @@ import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.content.ContentValues
 import android.media.AudioManager
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -216,6 +220,15 @@ class MainActivity : AudioServiceActivity() {
                 }
             }
 
+        // Photos: unlock locked albums with fingerprint / face / screen lock.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/auth")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "authenticate" -> authenticate(call.argument<String>("title") ?: "Unlock", result)
+                    else -> result.notImplemented()
+                }
+            }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -265,6 +278,54 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// Shows the system fingerprint / face / PIN prompt. Answers "ok",
+    /// "cancel", "none" (no lock set up on the phone) or "error:<message>".
+    private fun authenticate(title: String, result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 28) {
+            result.success("unsupported")
+            return
+        }
+        var answered = false
+        fun reply(v: String) {
+            if (answered) return
+            answered = true
+            result.success(v)
+        }
+        try {
+            val b = BiometricPrompt.Builder(this).setTitle(title)
+            if (Build.VERSION.SDK_INT >= 30) {
+                b.setAllowedAuthenticators(
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                        BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            } else if (Build.VERSION.SDK_INT >= 29) {
+                @Suppress("DEPRECATION")
+                b.setDeviceCredentialAllowed(true)
+            } else {
+                b.setNegativeButton("Cancel", mainExecutor) { _, _ -> reply("cancel") }
+            }
+            b.build().authenticate(CancellationSignal(), mainExecutor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(r: BiometricPrompt.AuthenticationResult?) {
+                        reply("ok")
+                    }
+                    override fun onAuthenticationError(code: Int, msg: CharSequence?) {
+                        when (code) {
+                            BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
+                            BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
+                            BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON -> reply("cancel")
+                            BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
+                            BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT,
+                            BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE,
+                            14 /* no device credential */ -> reply("none")
+                            else -> reply("error:" + (msg ?: code.toString()))
+                        }
+                    }
+                })
+        } catch (e: Throwable) {
+            reply("error:" + (e.message ?: e.toString()))
+        }
     }
 
     /// Extracts a rar / 7z archive with 7-Zip. Returns "ok", "password",
