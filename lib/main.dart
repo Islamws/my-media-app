@@ -9,6 +9,7 @@ import 'video_page.dart';
 import 'photos_page.dart';
 import 'nav_bar.dart';
 import 'file_manager_page.dart';
+import 'yt_music_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -121,13 +122,6 @@ class _HomeShellState extends State<HomeShell> {
 
   _TabSpec _spec(String id) => _allTabs.firstWhere((t) => t.id == id);
 
-  Widget _soon(String name) => Center(
-        child: Text(
-          '$name - coming soon',
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
-      );
-
   /// Sheet where the user drags the tabs into the order they like.
   void _customizeBar() {
     showModalBottomSheet(
@@ -197,12 +191,12 @@ class _HomeShellState extends State<HomeShell> {
         VideoPage(isActive: cur == 'video'),
         PhotosPage(isActive: cur == 'photos'),
         FileManagerPage(isActive: cur == 'files'),
-        _soon('YouTube Music'),
+        YtMusicPage(isActive: cur == 'yt'),
       ],
     );
     return Scaffold(
-      // File Manager draws its own bar (path, search, menus).
-      appBar: cur == 'files'
+      // File Manager and YouTube Music draw their own top bars.
+      appBar: cur == 'files' || cur == 'yt'
           ? null
           : AppBar(
               // On the Music tab the bar shows where you are (main/Music/...)

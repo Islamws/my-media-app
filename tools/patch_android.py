@@ -6,6 +6,7 @@ p = 'android/app/src/main/AndroidManifest.xml'
 s = open(p, encoding='utf-8').read()
 
 perms = '''
+    <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
