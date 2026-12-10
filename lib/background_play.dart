@@ -178,6 +178,8 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
           ]),
           const SizedBox(height: 4),
           line(d['appNotifications'] != false, 'Notifications for All in One are ${d['appNotifications'] == false ? 'OFF' : 'on'}'),
+          if (d.containsKey('icon'))
+            line(d['icon'] == true, 'Notification icon ${d['icon'] == true ? 'present' : 'MISSING'}'),
           if (d.containsKey('postPermission'))
             line(d['postPermission'] == true,
                 'Notification permission ${d['postPermission'] == true ? 'given' : 'NOT given'}'),

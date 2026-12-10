@@ -54,6 +54,23 @@ open('android/app/src/main/res/drawable/ic_stat_music.xml', 'w', encoding='utf-8
 </vector>
 ''')
 
+# 1c) Keep the notification icons: the release build strips resources that
+#     the code only finds by name (audio_service does), which made Android
+#     reject the music notification ("no valid small icon").
+os.makedirs('android/app/src/main/res/raw', exist_ok=True)
+open('android/app/src/main/res/raw/keep.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_stat_music,@mipmap/ic_launcher,@drawable/launch_background" />
+''')
+gp = 'android/app/build.gradle.kts'
+g = open(gp, encoding='utf-8').read()
+if 'isShrinkResources' not in g:
+    g = g.replace('signingConfig = signingConfigs.getByName("debug")',
+                  'signingConfig = signingConfigs.getByName("debug")\n'
+                  '            // Keep every resource (icons are looked up by name).\n'
+                  '            isShrinkResources = false', 1)
+    open(gp, 'w', encoding='utf-8').write(g)
+
 # 2) MainActivity: extends AudioServiceActivity (background music) and
 #    answers the "allinone/apps" channel used by the Apps screen.
 kt = r'''package com.islamws.all_in_one
@@ -159,6 +176,8 @@ class MainActivity : AudioServiceActivity() {
         out["sdk"] = Build.VERSION.SDK_INT
         out["model"] = Build.MANUFACTURER + " " + Build.MODEL
         out["appNotifications"] = nm.areNotificationsEnabled()
+        out["icon"] = resources.getIdentifier("ic_stat_music", "drawable", packageName) != 0 &&
+            R.drawable.ic_stat_music != 0
         if (Build.VERSION.SDK_INT >= 33) {
             out["postPermission"] = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                 PackageManager.PERMISSION_GRANTED
@@ -195,7 +214,7 @@ class MainActivity : AudioServiceActivity() {
             val b = if (Build.VERSION.SDK_INT >= 26)
                 android.app.Notification.Builder(this, "com.islamws.all_in_one.music")
             else android.app.Notification.Builder(this)
-            val n = b.setSmallIcon(resources.getIdentifier("ic_stat_music", "drawable", packageName))
+            val n = b.setSmallIcon(R.drawable.ic_stat_music)
                 .setContentTitle("All in One")
                 .setContentText("Test: if you can see this, notifications work")
                 .setAutoCancel(true)
