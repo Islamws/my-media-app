@@ -8,13 +8,23 @@ class NavItem {
   const NavItem(this.icon, this.selectedIcon, this.label);
 }
 
-/// Floating, rounded, frosted-glass bottom bar: a pill holding the tabs
-/// (the selected one sits in its own lighter pill).
+/// Bottom area of the app: a compact frosted pill with the tabs, centred,
+/// with the music mini player above it.
+///
+/// When [collapsed] (the user scrolled), the pill shrinks into one round
+/// button on the left showing the current tab, and the mini player moves
+/// down beside it. Tapping the button calls [onExpand].
 class FloatingNavBar extends StatelessWidget {
   final List<NavItem> items;
   final int selected;
   final ValueChanged<int> onSelect;
-  /// Long-press anywhere on the bar (e.g. to rearrange the tabs).
+  final bool collapsed;
+  final VoidCallback onExpand;
+
+  /// The music mini player (shrinks to nothing when no song is loaded).
+  final Widget player;
+
+  /// Long-press on the pill (to rearrange the tabs).
   final VoidCallback? onLongPress;
 
   const FloatingNavBar({
@@ -22,37 +32,114 @@ class FloatingNavBar extends StatelessWidget {
     required this.items,
     required this.selected,
     required this.onSelect,
+    required this.collapsed,
+    required this.onExpand,
+    required this.player,
     this.onLongPress,
   });
 
-  static const double height = 64;
+  static const double height = 60;
+  static const double _tabWidth = 74;
+
+  Widget _expanded(BuildContext context) {
+    return Column(
+      key: const ValueKey('expanded'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: player),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, box) {
+            final tab = ((box.maxWidth - 10) / items.length).clamp(0.0, _tabWidth);
+            return Center(
+              child: GestureDetector(
+                onLongPress: onLongPress,
+                child: _Glass(
+                  radius: height / 2,
+                  child: Padding(
+                    padding: const EdgeInsets.all(5),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < items.length; i++)
+                          SizedBox(
+                            width: tab,
+                            height: height - 10,
+                            child: _Tab(
+                              item: items[i],
+                              selected: i == selected,
+                              onTap: () => onSelect(i),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _collapsed(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final item = items[selected.clamp(0, items.length - 1)];
+    return Row(
+      key: const ValueKey('collapsed'),
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        Tooltip(
+          message: 'Show tabs',
+          child: GestureDetector(
+            onTap: onExpand,
+            onLongPress: onLongPress,
+            child: _Glass(
+              radius: height / 2,
+              child: SizedBox.square(
+                dimension: height,
+                child: Icon(item.selectedIcon, color: scheme.primary, size: 28),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(height / 2),
+            child: player,
+          ),
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
-      child: GestureDetector(
-        onLongPress: onLongPress,
-        child: _Glass(
-              radius: height / 2,
-              child: SizedBox(
-                height: height,
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < items.length; i++)
-                        Expanded(
-                          child: _Tab(
-                            item: items[i],
-                            selected: i == selected,
-                            onTap: () => onSelect(i),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.bottomLeft,
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, anim) => FadeTransition(
+            opacity: anim,
+            child: ScaleTransition(
+              scale: Tween(begin: 0.9, end: 1.0).animate(anim),
+              alignment: Alignment.bottomLeft,
+              child: child,
+            ),
+          ),
+          layoutBuilder: (current, previous) => Stack(
+            alignment: Alignment.bottomLeft,
+            children: [...previous, if (current != null) current],
+          ),
+          child: collapsed ? _collapsed(context) : _expanded(context),
         ),
       ),
     );
@@ -80,10 +167,10 @@ class _Glass extends StatelessWidget {
           filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.72),
+              color: scheme.surfaceContainerHigh.withValues(alpha: 0.75),
               borderRadius: BorderRadius.circular(radius),
               border: Border.all(
-                color: scheme.onSurface.withValues(alpha: 0.08),
+                color: scheme.onSurface.withValues(alpha: 0.10),
               ),
             ),
             child: child,
@@ -103,7 +190,7 @@ class _Tab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = selected ? scheme.primary : scheme.onSurface;
+    final color = selected ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.85);
     return Semantics(
       button: true,
       selected: selected,
@@ -116,22 +203,23 @@ class _Tab extends StatelessWidget {
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: selected
-                ? scheme.onSurface.withValues(alpha: 0.12)
+                ? scheme.onSurface.withValues(alpha: 0.14)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(FloatingNavBar.height / 2),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(selected ? item.selectedIcon : item.icon, color: color, size: 24),
+              Icon(selected ? item.selectedIcon : item.icon, color: color, size: 22),
               const SizedBox(height: 2),
               Text(
                 item.label,
                 maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                overflow: TextOverflow.fade,
+                softWrap: false,
                 style: TextStyle(
                   color: color,
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 ),
               ),

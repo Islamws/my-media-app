@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:path_provider/path_provider.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'music_page.dart';
@@ -95,6 +96,7 @@ class _HomeShellState extends State<HomeShell> {
   List<String> _order = [for (final t in _allTabs) t.id];
   String _current = _allTabs.first.id;
   bool _restored = false;
+  bool _collapsed = false;
 
   @override
   void initState() {
@@ -210,29 +212,32 @@ class _HomeShellState extends State<HomeShell> {
               title: const MusicBarTitle(),
               actions: musicBarActions(context),
             ),
-      body: body,
+      // Scrolling down any list folds the bar into one button; it stays
+      // folded until that button is tapped.
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: (n) {
+          if (!_collapsed &&
+              n.metrics.axis == Axis.vertical &&
+              n.direction == ScrollDirection.reverse) {
+            setState(() => _collapsed = true);
+          }
+          return false;
+        },
+        child: body,
+      ),
       // Let pages scroll behind the floating bar so its frosted glass
       // has something to blur.
       extendBody: true,
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: const MiniPlayer(),
-              ),
-            ),
-            FloatingNavBar(
-              selected: _order.indexOf(cur),
-              onSelect: (i) => setState(() => _current = _order[i]),
-              items: [for (final id in _order) _spec(id).item],
-              onLongPress: _customizeBar,
-            ),
-          ],
+        child: FloatingNavBar(
+          selected: _order.indexOf(cur),
+          onSelect: (i) => setState(() => _current = _order[i]),
+          items: [for (final id in _order) _spec(id).item],
+          collapsed: _collapsed,
+          onExpand: () => setState(() => _collapsed = false),
+          player: const MiniPlayer(),
+          onLongPress: _customizeBar,
         ),
       ),
     );
