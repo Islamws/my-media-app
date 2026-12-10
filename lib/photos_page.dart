@@ -158,6 +158,7 @@ final PhotoLibrary photoLibrary = PhotoLibrary();
 class AlbumPrefs extends ChangeNotifier {
   Set<String> locked = {};
   Set<String> hidden = {};
+  List<String> pinned = []; // first = number 1
   File? _file;
 
   AlbumPrefs() {
@@ -171,6 +172,7 @@ class AlbumPrefs extends ChangeNotifier {
         final j = jsonDecode(await _file!.readAsString()) as Map;
         locked = {...(j['locked'] as List? ?? []).cast<String>()};
         hidden = {...(j['hidden'] as List? ?? []).cast<String>()};
+        pinned = [...(j['pinned'] as List? ?? []).cast<String>()];
         notifyListeners();
       }
     } catch (_) {}
@@ -178,11 +180,20 @@ class AlbumPrefs extends ChangeNotifier {
 
   void _save() {
     notifyListeners();
-    _file?.writeAsString(jsonEncode({'locked': [...locked], 'hidden': [...hidden]}));
+    _file?.writeAsString(
+        jsonEncode({'locked': [...locked], 'hidden': [...hidden], 'pinned': pinned}));
   }
 
   bool isLocked(String dir) => locked.contains(dir);
   bool isHidden(String dir) => hidden.contains(dir);
+  bool isPinned(String dir) => pinned.contains(dir);
+
+  /// Pinning puts the album at number 1; unpinning drops it back.
+  void setPinned(String dir, bool on) {
+    pinned.remove(dir);
+    if (on) pinned.insert(0, dir);
+    _save();
+  }
 
   void setLocked(String dir, bool on) {
     on ? locked.add(dir) : locked.remove(dir);
@@ -202,17 +213,35 @@ class AlbumPrefs extends ChangeNotifier {
         };
     locked = fix(locked);
     hidden = fix(hidden);
+    pinned = [for (final p in pinned) p == from ? to : (p.startsWith('$from/') ? to + p.substring(from.length) : p)];
     _save();
   }
 
   void removed(String dir) {
     locked.removeWhere((p) => p == dir || p.startsWith('$dir/'));
     hidden.removeWhere((p) => p == dir || p.startsWith('$dir/'));
+    pinned.removeWhere((p) => p == dir || p.startsWith('$dir/'));
     _save();
   }
 }
 
 final AlbumPrefs albumPrefs = AlbumPrefs();
+
+/// The "All photos" album (not a real folder).
+const allPhotosKey = '__all_photos__';
+
+/// The phone's main folders always come first: Camera, Screenshots,
+/// Download, Pictures. Others get null.
+int? systemRank(String dir) {
+  final name = baseName(dir).toLowerCase();
+  final parent = dir.substring(0, dir.lastIndexOf('/'));
+  final top = parent == '/storage/emulated/0';
+  if (name == 'camera' || (top && name == 'dcim')) return 0;
+  if (name == 'screenshots' || name == 'screenshot') return 1;
+  if (top && (name == 'download' || name == 'downloads')) return 2;
+  if (top && name == 'pictures') return 3;
+  return null;
+}
 
 /// Look of the Photos tab (list/grid, size, shape, order).
 final MediaView photoView =
@@ -363,9 +392,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     _check();
   }
 
+  String _query = '';
+  bool _searching = false;
+
   void _openFolder(String? path) => setState(() {
         openFolder = path;
         _selected.clear();
+        _query = '';
+        _searching = false;
         if (path == null) _unlocked.clear();
       });
 
@@ -418,6 +452,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     if (!await _unlock(f.path) || !mounted) return;
     final locked = albumPrefs.isLocked(f.path);
     final hidden = albumPrefs.isHidden(f.path);
+    final pinned = albumPrefs.isPinned(f.path);
     final pick = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -441,6 +476,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 subtitle: Text('${f.photos.length} photos'),
               ),
               const Divider(height: 8),
+              item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                  pinned ? 'Unpin' : 'Pin to top (number 1)', 'pin'),
               item(Icons.drive_file_rename_outline, 'Rename album', 'rename'),
               item(Icons.copy, 'Copy album to…', 'copy'),
               item(Icons.drive_file_move_outline, 'Move album to… (cut)', 'move'),
@@ -458,6 +495,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
     if (pick == null || !mounted) return;
     switch (pick) {
+      case 'pin':
+        albumPrefs.setPinned(f.path, !pinned);
+        _snack(pinned ? 'Unpinned' : 'Pinned to the top');
       case 'rename':
         await _renameAlbum(f);
       case 'copy':
@@ -648,11 +688,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   Widget _albumName(PhotoFolder f, TextStyle? style) => Row(
         children: [
+          if (albumPrefs.isPinned(f.path)) const Padding(
+              padding: EdgeInsets.only(right: 4), child: Icon(Icons.push_pin, size: 14)),
           if (albumPrefs.isLocked(f.path)) const Padding(
               padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock, size: 14)),
           if (albumPrefs.isHidden(f.path)) const Padding(
               padding: EdgeInsets.only(right: 4), child: Icon(Icons.visibility_off, size: 14)),
-          Flexible(child: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+          Flexible(child: Text(f.path == allPhotosKey ? 'All photos' : baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
         ],
       );
 
@@ -672,7 +714,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   List<PhotoFolder> _sorted(List<PhotoFolder> folders) {
-    final list = [...folders];
+    final pins = albumPrefs.pinned;
+    final pinned = [
+      for (final p in pins)
+        ...folders.where((f) => f.path == p),
+    ];
+    final system = [
+      for (final f in folders)
+        if (!pins.contains(f.path) && systemRank(f.path) != null) f
+    ]..sort((a, b) => systemRank(a.path)!.compareTo(systemRank(b.path)!));
+    final list = [
+      for (final f in folders)
+        if (!pins.contains(f.path) && systemRank(f.path) == null) f
+    ];
     switch (photoView.order) {
       case FolderOrder.name:
         list.sort((a, b) => baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
@@ -681,7 +735,17 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       case FolderOrder.newest:
         list.sort((a, b) => b.latest.compareTo(a.latest));
     }
-    return list;
+    return [...pinned, ...system, ...list];
+  }
+
+  /// Every photo from the visible, unlocked albums, newest first.
+  PhotoFolder? _allPhotos() {
+    final photos = [
+      for (final f in photoLibrary.folders)
+        if (!albumPrefs.isLocked(f.path) && (_showHidden || !albumPrefs.isHidden(f.path)))
+          ...f.photos
+    ]..sort((a, b) => b.modified.compareTo(a.modified));
+    return photos.isEmpty ? null : PhotoFolder(allPhotosKey, photos);
   }
 
   Widget _folderGrid(List<PhotoFolder> all) {
@@ -692,10 +756,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             photoLibrary.scanning ? 'Looking for photos...' : 'No photos found'),
       );
     }
-    final folders = _sorted([
-      for (final f in all)
-        if (_showHidden || !albumPrefs.isHidden(f.path)) f
-    ]);
+    final everything = _allPhotos();
+    final folders = [
+      if (everything != null) everything,
+      ..._sorted([
+        for (final f in all)
+          if (_showHidden || !albumPrefs.isHidden(f.path)) f
+      ]),
+    ];
     if (folders.isEmpty) {
       return const Center(child: Text('All albums are hidden. ⋮ ▸ Show hidden albums'));
     }
@@ -714,10 +782,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               child: SizedBox.square(dimension: s, child: _albumThumb(f)),
             ),
             title: _albumName(f, null),
-            subtitle: Text('${f.photos.length} photos • ${f.path}',
+            subtitle: Text('${f.photos.length} photos • ${f.path == allPhotosKey ? 'every album' : f.path}',
                 maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => _tryOpen(f.path),
-            onLongPress: () => _albumMenu(f),
+            onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f),
           );
         },
       );
@@ -736,7 +804,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => _tryOpen(f.path),
-          onLongPress: () => _albumMenu(f),
+          onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -913,7 +981,27 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               onPressed: () => _openFolder(null),
             )
           : null,
-      title: inFolder
+      title: inFolder && folder.path == allPhotosKey && _searching
+          ? SizedBox(
+              height: 40,
+              child: TextField(
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v),
+                decoration: InputDecoration(
+                  hintText: 'Search by name (e.g. IMG_2024, Screenshot)',
+                  prefixIcon: const Icon(Icons.search, size: 20),
+                  contentPadding: EdgeInsets.zero,
+                  filled: true,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+              ),
+            )
+          : inFolder && folder.path == allPhotosKey
+          ? PathTitle(top: 'Photos/  ·  ${folder.photos.length} photos', main: 'All photos')
+          : inFolder
           ? PathTitle(top: 'Photos/Albums/', main: baseName(folder.path))
           : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
       actions: [
@@ -927,7 +1015,16 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           tooltip: 'Recycle Bin',
           onPressed: _openTrash,
         ),
-        if (inFolder)
+        if (inFolder && folder.path == allPhotosKey)
+          IconButton(
+            icon: Icon(_searching ? Icons.close : Icons.search),
+            tooltip: _searching ? 'Close search' : 'Search',
+            onPressed: () => setState(() {
+              _searching = !_searching;
+              _query = '';
+            }),
+          )
+        else if (inFolder)
           IconButton(
             icon: const Icon(Icons.more_vert),
             tooltip: 'Album options',
@@ -982,8 +1079,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       builder: (context, _) {
         photoView.folder = openFolder ?? '';
         PhotoFolder? folder;
-        for (final f in photoLibrary.folders) {
-          if (f.path == openFolder) folder = f;
+        if (openFolder == allPhotosKey) {
+          final all = _allPhotos();
+          if (all != null) {
+            final q = _query.trim().toLowerCase();
+            folder = q.isEmpty
+                ? all
+                : PhotoFolder(allPhotosKey,
+                    [for (final p in all.photos) if (baseName(p.path).toLowerCase().contains(q)) p]);
+          }
+        } else {
+          for (final f in photoLibrary.folders) {
+            if (f.path == openFolder) folder = f;
+          }
         }
         // Forget selected photos that are no longer there.
         if (folder != null) {
@@ -1007,7 +1115,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               if (photoLibrary.scanning) const LinearProgressIndicator(),
               Expanded(
                 child: inFolder
-                    ? _photoGrid(folder)
+                    ? (folder.photos.isEmpty
+                        ? const Center(child: Text('No photos match'))
+                        : _photoGrid(folder))
                     : _folderGrid(photoLibrary.folders),
               ),
             ],
