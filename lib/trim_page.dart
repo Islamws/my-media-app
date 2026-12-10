@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart' as mk;
+import 'package:just_audio/just_audio.dart';
 import 'audio_tools.dart';
 import 'file_ops.dart';
 import 'library.dart';
@@ -22,7 +22,6 @@ class TrimPage extends StatefulWidget {
 }
 
 class _TrimPageState extends State<TrimPage> {
-  final _preview = mk.Player();
   final _subs = <StreamSubscription>[];
   late final _name = TextEditingController(text: '${widget.track.title} - ringtone');
   int _dur = 0;
@@ -32,39 +31,45 @@ class _TrimPageState extends State<TrimPage> {
   bool _playing = false;
   bool _toRingtones = true;
   bool _saving = false;
-  Future<void>? _opened;
+
+  // The preview uses the app's music player (the one that plays songs), so
+  // it sounds exactly like normal playback. What was loaded before is put
+  // back when this page closes.
+  AudioSource? _before;
+  int? _beforeIndex;
+  Duration _beforePos = Duration.zero;
+  bool _hadPlayer = false;
+  bool _usedPlayer = false;
+  bool _keepPlayer = false; // the user chose to play the saved clip
+  (int, int)? _loaded; // the start/end that is loaded now
 
   @override
   void initState() {
     super.initState();
     player.pause(); // don't play two things at once
+    _before = player.audioSource;
+    _beforeIndex = player.currentIndex;
+    _beforePos = player.position;
+    _hadPlayer = _before != null && !miniPlayerClosed.value;
     _setDuration(widget.track.durationMs);
-    _subs.add(_preview.stream.duration.listen((d) {
-      if (d.inMilliseconds > 0 && (_dur == 0 || (d.inMilliseconds - _dur).abs() > 1500)) {
-        _setDuration(d.inMilliseconds);
-      }
-    }));
-    _subs.add(_preview.stream.position.listen((p) {
-      final ms = p.inMilliseconds;
-      if (_playing && ms >= _end) _stop();
-      if (mounted) setState(() => _pos = ms);
-    }));
-    _subs.add(_preview.stream.playing.listen((v) {
-      if (mounted) setState(() => _playing = v);
-    }));
-    _subs.add(_preview.stream.error.listen((e) {
-      if (!mounted || e.isEmpty) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text("Can't play the preview: $e")));
-    }));
-    // A plain path, like the video player uses (a file:// URI with Arabic
-    // or spaces in the name doesn't play on Android).
-    _opened = _preview.open(mk.Media(widget.track.path), play: false);
+    if (_dur == 0) _probeDuration();
+  }
+
+  /// The song has no length in the library: load it once to find out.
+  Future<void> _probeDuration() async {
+    try {
+      _usedPlayer = true;
+      final d = await player.setAudioSource(
+          AudioSource.file(widget.track.path, tag: widget.track.toMediaItem()));
+      _loaded = null;
+      if (d != null) _setDuration(d.inMilliseconds);
+    } catch (e) {
+      _error(e);
+    }
   }
 
   void _setDuration(int ms) {
-    if (ms <= 0) return;
+    if (ms <= 0 || !mounted) return;
     setState(() {
       _dur = ms;
       _start = _start.clamp(0, ms);
@@ -73,25 +78,77 @@ class _TrimPageState extends State<TrimPage> {
     });
   }
 
+  void _error(Object e) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text("Can't play this song: $e")));
+  }
+
+  void _listen() {
+    if (_subs.isNotEmpty) return;
+    _subs.add(player.positionStream.listen((p) {
+      if (_loaded == null || !mounted) return;
+      setState(() => _pos = _loaded!.$1 + p.inMilliseconds);
+    }));
+    _subs.add(player.playerStateStream.listen((st) {
+      if (!mounted) return;
+      final on = st.playing && st.processingState != ProcessingState.completed;
+      if (st.processingState == ProcessingState.completed) player.pause();
+      if (on != _playing) setState(() => _playing = on);
+    }));
+  }
+
   @override
   void dispose() {
     for (final s in _subs) {
       s.cancel();
     }
-    _preview.dispose();
     _name.dispose();
+    if (_usedPlayer && !_keepPlayer) _restore();
     super.dispose();
   }
 
+  Future<void> _restore() async {
+    try {
+      await player.pause();
+      final b = _before;
+      if (b != null) {
+        await player.setAudioSource(b, initialIndex: _beforeIndex, initialPosition: _beforePos);
+        if (!_hadPlayer) miniPlayerClosed.value = true;
+      } else {
+        await closePlayer();
+      }
+    } catch (_) {}
+  }
+
   Future<void> _play() async {
-    await _opened;
-    await _preview.setVolume(100);
-    await _preview.seek(Duration(milliseconds: _start));
-    await _preview.play();
+    _listen();
+    _usedPlayer = true;
+    try {
+      final range = (_start, _end);
+      if (_loaded != range) {
+        final item = widget.track.toMediaItem();
+        await player.setAudioSource(ClippingAudioSource(
+          child: AudioSource.file(widget.track.path, tag: item),
+          start: Duration(milliseconds: _start),
+          end: Duration(milliseconds: _end),
+          tag: item,
+        ));
+        _loaded = range;
+      } else {
+        await player.seek(Duration.zero);
+      }
+      await player.setVolume(1);
+      player.play();
+    } catch (e) {
+      _loaded = null;
+      _error(e);
+    }
   }
 
   Future<void> _stop() async {
-    await _preview.pause();
+    await player.pause();
   }
 
   void _nudge({required bool start, required int by}) {
@@ -144,10 +201,21 @@ class _TrimPageState extends State<TrimPage> {
         content: Text('${baseName(saved)}\n\nin ${dir.replaceFirst(storageRoot, 'main')}'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'play'), child: const Text('Play it')),
           FilledButton(onPressed: () => Navigator.pop(ctx, 'set'), child: const Text('Set as ringtone…')),
         ],
       ),
     );
+    if (use == 'play' && mounted) {
+      _keepPlayer = true;
+      _loaded = null;
+      try {
+        await playQueue([musicLibrary.trackFor(saved)], 0);
+      } catch (e) {
+        _error(e);
+      }
+      return;
+    }
     if (use == 'set' && mounted) await pickRingtoneType(context, saved);
   }
 

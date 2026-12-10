@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart';
 import 'app_look.dart';
+import 'music_folder_actions.dart';
 import 'song_actions.dart';
 import 'now_playing_page.dart';
 
@@ -455,6 +456,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => musicNav.open(f.path),
+          onLongPress: () => showMusicFolderActions(context, f),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -487,8 +489,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => musicNav.open(f.path),
+          onLongPress: () => showMusicFolderActions(context, f),
           child: Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.fromLTRB(10, 10, 0, 10),
             child: Row(
               children: [
                 _FolderArt(cover: f.cover, size: s, name: f.name),
@@ -513,6 +516,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                     final list = f.allSongs()..sort(compareSongs);
                     playQueue(list, 0);
                   },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.more_vert),
+                  tooltip: 'Folder options',
+                  onPressed: () => showMusicFolderActions(context, f),
                 ),
               ],
             ),
@@ -839,12 +847,7 @@ class MiniPlayer extends StatelessWidget {
               ),
               ListTile(
                 dense: true,
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => const NowPlayingPage(),
-                    fullscreenDialog: true,
-                  ),
-                ),
+                onTap: () => openNowPlaying(context),
                 leading: ListenableBuilder(
                   listenable: musicLibrary,
                   builder: (_, __) => Cover(

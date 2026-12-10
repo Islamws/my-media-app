@@ -192,7 +192,9 @@ class MusicLibrary extends ChangeNotifier {
       try {
         final file = File(p);
         final stat = await file.stat();
-        if (stat.size < 200 * 1024) continue;
+        // Skip tiny system sounds, but keep short files the user already
+        // has in the library (e.g. ringtones cut with Trim).
+        if (stat.size < 200 * 1024 && !_byPath.containsKey(p)) continue;
         final mod = stat.modified.millisecondsSinceEpoch;
         final old = _byPath[p];
         if (old != null && old.size == stat.size && old.modified == mod) {
@@ -242,33 +244,86 @@ class MusicLibrary extends ChangeNotifier {
 
   /// Reads [path] again (after a rename, tag edit, copy or trim) and puts it
   /// in the library, replacing [oldPath] when given.
-  Future<void> refreshFile(String path, {String? oldPath}) async {
+  Future<void> refreshFile(String path, {String? oldPath}) =>
+      refreshFiles([(path, oldPath)]);
+
+  /// Same as [refreshFile] for many files at once (new path, old path).
+  Future<void> refreshFiles(List<(String, String?)> changes) async {
     if (!_loaded) await load();
-    if (oldPath != null && oldPath != path && _custom.containsKey(oldPath)) {
-      _custom[path] = _custom.remove(oldPath)!;
-      _saveCustom();
-    }
-    Track? fresh;
-    try {
-      final f = File(path);
-      final st = await f.stat();
-      if (st.type == FileSystemEntityType.file && isAudio(path)) {
-        fresh = _readTrack(f, st.size, st.modified.millisecondsSinceEpoch);
+    final fresh = <String, Track?>{}; // by new path
+    final replaced = <String, String>{}; // old or same path -> new path
+    var customChanged = false;
+    for (final (path, oldPath) in changes) {
+      if (oldPath != null && oldPath != path && _custom.containsKey(oldPath)) {
+        _custom[path] = _custom.remove(oldPath)!;
+        customChanged = true;
       }
-    } catch (_) {}
+      Track? t;
+      try {
+        final f = File(path);
+        final st = await f.stat();
+        if (st.type == FileSystemEntityType.file && isAudio(path)) {
+          t = _readTrack(f, st.size, st.modified.millisecondsSinceEpoch);
+        }
+      } catch (_) {}
+      fresh[path] = t;
+      replaced[path] = path;
+      if (oldPath != null) replaced[oldPath] = path;
+    }
+    if (customChanged) _saveCustom();
     final list = <Track>[];
-    var placed = false;
+    final placed = <String>{};
     for (final t in tracks) {
-      if (t.path == path || (oldPath != null && t.path == oldPath)) {
-        if (!placed && fresh != null) list.add(fresh);
-        placed = true;
-      } else {
+      final to = replaced[t.path];
+      if (to == null) {
         list.add(t);
+      } else if (placed.add(to) && fresh[to] != null) {
+        list.add(fresh[to]!);
       }
     }
-    if (!placed && fresh != null) list.add(fresh);
+    for (final e in fresh.entries) {
+      if (!placed.contains(e.key) && e.value != null) list.add(e.value!);
+    }
     _commit(list);
   }
+
+  /// A folder was renamed or moved: point its songs at the new place.
+  void folderMoved(String from, String to) {
+    var customChanged = false;
+    for (final k in [..._custom.keys]) {
+      if (k.startsWith('$from/')) {
+        _custom['$to${k.substring(from.length)}'] = _custom.remove(k)!;
+        customChanged = true;
+      }
+    }
+    if (customChanged) _saveCustom();
+    _commit([
+      for (final t in tracks)
+        t.path.startsWith('$from/')
+            ? Track(
+                path: '$to${t.path.substring(from.length)}',
+                title: t.title,
+                artist: t.artist,
+                album: t.album,
+                durationMs: t.durationMs,
+                size: t.size,
+                modified: t.modified,
+                cover: t.cover,
+              )
+            : t,
+    ]);
+  }
+
+  /// Adds every song inside [dir] (e.g. a folder that was just copied).
+  Future<void> addFolder(String dir) async {
+    final paths = <String>[];
+    await _walk(Directory(dir), paths);
+    await refreshFiles([for (final p in paths) (p, null)]);
+  }
+
+  /// Forgets every song inside [dir] (the folder was deleted).
+  void removeFolder(String dir) =>
+      removePaths([for (final t in tracks) if (t.path.startsWith('$dir/')) t.path]);
 
   Future<void> _walk(Directory dir, List<String> out) async {
     try {

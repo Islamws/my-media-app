@@ -4,8 +4,94 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'app_look.dart';
 import 'cover_picker.dart';
 import 'library.dart';
+
+/// Opens Now Playing sliding up from the bottom. Swipe it down to close.
+Future<void> openNowPlaying(BuildContext context) =>
+    Navigator.of(context).push(swipeDownRoute(const NowPlayingPage()));
+
+/// A page that slides up from the bottom and closes by swiping it down.
+PageRouteBuilder<void> swipeDownRoute(Widget page) {
+  return PageRouteBuilder<void>(
+    opaque: false,
+    barrierColor: Colors.black54,
+    transitionDuration: const Duration(milliseconds: 320),
+    reverseTransitionDuration: const Duration(milliseconds: 260),
+    pageBuilder: (context, _, __) => _SwipeToClose(child: page),
+    transitionsBuilder: (context, anim, _, child) => SlideTransition(
+      position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+          .chain(CurveTween(curve: Curves.easeOutCubic))
+          .animate(anim),
+      child: child,
+    ),
+  );
+}
+
+/// Follows the finger when the page is dragged down; let go far enough (or
+/// flick) and it closes, otherwise it springs back.
+class _SwipeToClose extends StatefulWidget {
+  final Widget child;
+  const _SwipeToClose({required this.child});
+
+  @override
+  State<_SwipeToClose> createState() => _SwipeToCloseState();
+}
+
+class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderStateMixin {
+  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))
+    ..addListener(() => setState(() => _dy = _from * (1 - Curves.easeOut.transform(_back.value))));
+  double _dy = 0;
+  double _from = 0;
+  bool _closing = false;
+
+  @override
+  void dispose() {
+    _back.dispose();
+    super.dispose();
+  }
+
+  void _update(DragUpdateDetails d) {
+    if (_closing) return;
+    _back.stop();
+    setState(() => _dy = (_dy + d.delta.dy).clamp(0.0, double.infinity));
+  }
+
+  void _end(DragEndDetails d) {
+    if (_closing) return;
+    final h = MediaQuery.sizeOf(context).height;
+    final v = d.primaryVelocity ?? 0;
+    if (_dy > h * 0.22 || v > 800) {
+      _closing = true;
+      Navigator.of(context).pop();
+    } else {
+      _from = _dy;
+      _back.forward(from: 0);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = MediaQuery.sizeOf(context).height;
+    final t = (_dy / h).clamp(0.0, 1.0);
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: _update,
+      onVerticalDragEnd: _end,
+      child: Transform.translate(
+        offset: Offset(0, _dy),
+        child: ClipRRect(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(t > 0 ? 28 : 0)),
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.surface,
+            child: AppBackground(child: widget.child),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 String _fmt(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
