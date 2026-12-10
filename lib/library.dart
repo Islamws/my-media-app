@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart' as meta;
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
+import 'audio_tools.dart' show saveMp3Cover;
 import 'tag_text.dart';
 
 final AudioPlayer player = AudioPlayer();
@@ -96,6 +98,54 @@ class MusicLibrary extends ChangeNotifier {
   bool _loaded = false;
   late Directory _dir;
 
+  /// Covers the user picked (song path → image file); they win over the
+  /// picture inside the file.
+  Map<String, String> _custom = {};
+  File get _customFile => File('${_dir.path}/custom_covers.json');
+
+  bool hasCustomCover(String path) => _custom.containsKey(path);
+
+  void _saveCustom() {
+    try {
+      _customFile.writeAsStringSync(jsonEncode(_custom));
+    } catch (_) {}
+  }
+
+  /// Uses [image] as the cover of the song at [path]. For MP3 it's also
+  /// written into the file, so other apps show it too.
+  Future<void> setCustomCover(String path, Uint8List image) async {
+    if (!_loaded) await load();
+    final ext = image.length > 4 && image[0] == 0x89 && image[1] == 0x50 ? 'png' : 'jpg';
+    final f = File('${_dir.path}/covers/custom_${path.hashCode.toUnsigned(32).toRadixString(16)}'
+        '_${DateTime.now().millisecondsSinceEpoch}.$ext');
+    await f.writeAsBytes(image);
+    final old = _custom[path];
+    _custom[path] = f.path;
+    _saveCustom();
+    if (old != null) {
+      try {
+        File(old).deleteSync();
+      } catch (_) {}
+    }
+    if (path.toLowerCase().endsWith('.mp3')) {
+      try {
+        await saveMp3Cover(path, image);
+      } catch (_) {}
+    }
+    await refreshFile(path);
+  }
+
+  Future<void> removeCustomCover(String path) async {
+    final old = _custom.remove(path);
+    _saveCustom();
+    if (old != null) {
+      try {
+        File(old).deleteSync();
+      } catch (_) {}
+    }
+    await refreshFile(path);
+  }
+
   Track trackFor(String path) =>
       _byPath[path] ?? Track(path: path, title: titleOf(path));
 
@@ -104,6 +154,11 @@ class MusicLibrary extends ChangeNotifier {
     final base = await getApplicationSupportDirectory();
     _dir = Directory('${base.path}/library');
     Directory('${_dir.path}/covers').createSync(recursive: true);
+    try {
+      if (await _customFile.exists()) {
+        _custom = Map<String, String>.from(jsonDecode(await _customFile.readAsString()) as Map);
+      }
+    } catch (_) {}
     final f = File('${_dir.path}/tracks_v2.json');
     if (await f.exists()) {
       try {
@@ -189,6 +244,10 @@ class MusicLibrary extends ChangeNotifier {
   /// in the library, replacing [oldPath] when given.
   Future<void> refreshFile(String path, {String? oldPath}) async {
     if (!_loaded) await load();
+    if (oldPath != null && oldPath != path && _custom.containsKey(oldPath)) {
+      _custom[path] = _custom.remove(oldPath)!;
+      _saveCustom();
+    }
     Track? fresh;
     try {
       final f = File(path);
@@ -256,6 +315,7 @@ class MusicLibrary extends ChangeNotifier {
         cover = cf.path;
       }
     } catch (_) {}
+    cover = _custom[file.path] ?? cover;
     // Never show garbage: fall back to the file name.
     final name = baseName(file.path);
     if (looksGarbled(title, name)) title = titleOf(file.path);

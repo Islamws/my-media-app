@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
+import 'cover_picker.dart';
 import 'library.dart';
 
 String _fmt(Duration d) =>
@@ -25,28 +29,29 @@ class NowPlayingPage extends StatelessWidget {
         child: Column(
           children: [
             const Spacer(),
-            AspectRatio(
-              aspectRatio: 1,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: scheme.surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Icon(Icons.music_note, size: 120, color: scheme.primary),
-              ),
-            ),
-            const SizedBox(height: 32),
+            const _Art(),
+            const SizedBox(height: 24),
             StreamBuilder<SequenceState?>(
               stream: player.sequenceStateStream,
               builder: (context, snap) {
                 final tag = snap.data?.currentSource?.tag;
                 final title = tag is MediaItem ? tag.title : '';
-                return Text(
-                  title,
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.titleLarge,
+                final artist = tag is MediaItem ? (tag.artist ?? '') : '';
+                return Column(
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    if (artist.isNotEmpty)
+                      Text(artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium),
+                  ],
                 );
               },
             ),
@@ -141,10 +146,165 @@ class NowPlayingPage extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            const VolumeBar(),
             const Spacer(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The song's cover, big. Tap it to add or change the cover.
+class _Art extends StatelessWidget {
+  const _Art();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      builder: (context, snap) {
+        final tag = snap.data?.currentSource?.tag;
+        final id = tag is MediaItem ? tag.id : null;
+        return ListenableBuilder(
+          listenable: musicLibrary,
+          builder: (context, _) {
+            final t = id == null ? null : musicLibrary.trackFor(id);
+            final cover = t?.cover ?? (tag is MediaItem ? tag.artUri?.toFilePath() : null);
+            final empty = Container(
+              color: scheme.surfaceContainerHigh,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.music_note, size: 110, color: scheme.primary),
+                  if (t != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.add_photo_alternate_outlined, size: 18, color: scheme.onSurfaceVariant),
+                        const SizedBox(width: 6),
+                        Text('Tap to add a cover', style: TextStyle(color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+            return Flexible(
+              flex: 6,
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: Material(
+                  borderRadius: BorderRadius.circular(24),
+                  clipBehavior: Clip.antiAlias,
+                  elevation: 6,
+                  child: InkWell(
+                    onTap: t == null ? null : () => changeCover(context, t),
+                    child: cover == null
+                        ? empty
+                        : Image.file(
+                            File(cover),
+                            fit: BoxFit.cover,
+                            gaplessPlayback: true,
+                            errorBuilder: (_, __, ___) => empty,
+                          ),
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+const _audio = MethodChannel('allinone/audio');
+
+/// A slider for the phone's media volume (same as the volume buttons).
+class VolumeBar extends StatefulWidget {
+  const VolumeBar({super.key});
+
+  @override
+  State<VolumeBar> createState() => _VolumeBarState();
+}
+
+class _VolumeBarState extends State<VolumeBar> {
+  double _v = 0.5;
+  bool _dragging = false;
+  bool _native = true;
+  Timer? _poll;
+
+  @override
+  void initState() {
+    super.initState();
+    _read();
+    // Follow the phone's buttons too.
+    _poll = Timer.periodic(const Duration(milliseconds: 800), (_) {
+      if (!_dragging) _read();
+    });
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    double v;
+    if (_native) {
+      try {
+        v = (await _audio.invokeMethod<double>('getVolume')) ?? _v;
+      } on MissingPluginException {
+        _native = false;
+        v = player.volume;
+      }
+    } else {
+      v = player.volume;
+    }
+    if (mounted && !_dragging && (v - _v).abs() > 0.001) setState(() => _v = v);
+  }
+
+  Future<void> _set(double v) async {
+    setState(() => _v = v);
+    if (_native) {
+      try {
+        await _audio.invokeMethod('setVolume', {'value': v});
+        return;
+      } on MissingPluginException {
+        _native = false;
+      }
+    }
+    await player.setVolume(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: 'Quieter',
+          icon: Icon(_v <= 0.001 ? Icons.volume_off : Icons.volume_down),
+          onPressed: () => _set((_v - 0.1).clamp(0.0, 1.0)),
+        ),
+        Expanded(
+          child: Slider(
+            value: _v.clamp(0.0, 1.0),
+            onChangeStart: (_) => _dragging = true,
+            onChanged: _set,
+            onChangeEnd: (_) => _dragging = false,
+          ),
+        ),
+        IconButton(
+          tooltip: 'Louder',
+          icon: const Icon(Icons.volume_up),
+          onPressed: () => _set((_v + 0.1).clamp(0.0, 1.0)),
+        ),
+      ],
     );
   }
 }

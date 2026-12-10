@@ -55,6 +55,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
 import android.content.ContentValues
+import android.media.AudioManager
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -241,6 +243,20 @@ class MainActivity : AudioServiceActivity() {
                         val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName))
                         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         startActivity(i)
+                        result.success(true)
+                    }
+                    "getVolume" -> {
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                        result.success(am.getStreamVolume(AudioManager.STREAM_MUSIC).toDouble() / max)
+                    }
+                    "setVolume" -> {
+                        val am = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                        val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                        val v = (call.argument<Number>("value")?.toDouble() ?: 0.5).coerceIn(0.0, 1.0)
+                        try {
+                            am.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max).toInt(), 0)
+                        } catch (e: SecurityException) { }
                         result.success(true)
                     }
                     "setRingtone" -> background(result) {

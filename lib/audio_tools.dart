@@ -296,6 +296,22 @@ Uint8List buildId3(Map<String, String> text) => _tag([
         if (e.value.trim().isNotEmpty) _frame(e.key, _textFrameBody(e.value.trim()), 3),
     ], 3);
 
+/// Front-cover picture frame body.
+Uint8List _apicBody(Uint8List image) {
+  final png = image.length > 4 && image[0] == 0x89 && image[1] == 0x50;
+  return Uint8List.fromList([
+    0, // text encoding: latin-1
+    ...ascii.encode(png ? 'image/png' : 'image/jpeg'), 0,
+    3, // picture type: front cover
+    0, // empty description
+    ...image,
+  ]);
+}
+
+/// Embeds [image] as the cover of an MP3 (other tags are kept).
+Future<void> saveMp3Cover(String path, Uint8List image) =>
+    Isolate.run(() => writeMp3Tags(path, cover: image));
+
 Uint8List _deUnsync(Uint8List b) {
   final out = BytesBuilder();
   for (var i = 0; i < b.length; i++) {
@@ -305,9 +321,10 @@ Uint8List _deUnsync(Uint8List b) {
   return out.takeBytes();
 }
 
-/// Writes title / artist / album into an MP3's ID3 tag. Other frames
-/// (cover art, year, lyrics…) are kept. An empty value removes that field.
-void writeMp3Tags(String path, {required String title, required String artist, required String album}) {
+/// Writes title / artist / album (and optionally the cover picture) into an
+/// MP3's ID3 tag. A null value keeps what is there; an empty one removes
+/// that field. Other frames (year, lyrics…) are kept.
+void writeMp3Tags(String path, {String? title, String? artist, String? album, Uint8List? cover}) {
   final file = File(path);
   final b = file.readAsBytesSync();
   var major = 3;
@@ -339,7 +356,10 @@ void writeMp3Tags(String path, {required String title, required String artist, r
         final end = start + fsize;
         if (fsize <= 0 || end > tag.length || !RegExp(r'^[A-Z0-9]{4}$').hasMatch(id)) break;
         pos = end;
-        if (id == 'TIT2' || id == 'TPE1' || id == 'TALB') continue;
+        if (id == 'TIT2' && title != null) continue;
+        if (id == 'TPE1' && artist != null) continue;
+        if (id == 'TALB' && album != null) continue;
+        if (id == 'APIC' && cover != null) continue;
         var data = Uint8List.sublistView(tag, start, end);
         if (ver == 4) {
           // Compressed / encrypted frames are dropped; unsync is undone.
@@ -358,9 +378,10 @@ void writeMp3Tags(String path, {required String title, required String artist, r
     // ID3v2.2 tags are replaced by a fresh v2.3 tag.
   }
   final mine = [
-    if (title.trim().isNotEmpty) _frame('TIT2', _textFrameBody(title.trim()), major),
-    if (artist.trim().isNotEmpty) _frame('TPE1', _textFrameBody(artist.trim()), major),
-    if (album.trim().isNotEmpty) _frame('TALB', _textFrameBody(album.trim()), major),
+    if (title != null && title.trim().isNotEmpty) _frame('TIT2', _textFrameBody(title.trim()), major),
+    if (artist != null && artist.trim().isNotEmpty) _frame('TPE1', _textFrameBody(artist.trim()), major),
+    if (album != null && album.trim().isNotEmpty) _frame('TALB', _textFrameBody(album.trim()), major),
+    if (cover != null) _frame('APIC', _apicBody(cover), major),
   ];
   final newTag = _tag([...mine, ...kept], major);
   // Drop an old ID3v1 tag at the end: it would show the old names.

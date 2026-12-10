@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'audio_tools.dart';
+import 'cover_picker.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
 import 'file_ops.dart';
 import 'library.dart';
@@ -48,6 +49,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
               item(Icons.content_cut, canTrim ? 'Trim audio / make ringtone' : 'Trim audio (MP3, M4A, WAV only)',
                   'trim', enabled: canTrim),
               item(Icons.notifications_active_outlined, 'Set as ringtone', 'ringtone'),
+              item(Icons.add_photo_alternate_outlined, t.cover == null ? 'Add cover' : 'Change cover', 'cover'),
               item(Icons.sell_outlined, canTag ? 'Edit tags' : 'Edit tags (MP3, M4A, FLAC only)', 'tags',
                   enabled: canTag),
               item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
@@ -68,6 +70,8 @@ Future<void> showSongActions(BuildContext context, Track t) async {
       Navigator.of(context).push(MaterialPageRoute(builder: (_) => TrimPage(track: t)));
     case 'ringtone':
       await pickRingtoneType(context, t.path);
+    case 'cover':
+      await changeCover(context, t);
     case 'tags':
       await _editTags(context, t);
     case 'rename':

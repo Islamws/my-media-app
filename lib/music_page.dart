@@ -841,7 +841,11 @@ class MiniPlayer extends StatelessWidget {
                     fullscreenDialog: true,
                   ),
                 ),
-                leading: Cover(path: tag.artUri?.toFilePath(), size: 40),
+                leading: ListenableBuilder(
+                  listenable: musicLibrary,
+                  builder: (_, __) => Cover(
+                      path: musicLibrary.trackFor(tag.id).cover ?? tag.artUri?.toFilePath(), size: 40),
+                ),
                 title: Text(
                   tag.title,
                   maxLines: 1,
