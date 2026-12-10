@@ -43,6 +43,17 @@ if 'MANAGE_EXTERNAL_STORAGE' not in s:
 s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
 open(p, 'w', encoding='utf-8').write(s)
 
+# 1b) Small white icon for the music notification
+import os
+os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
+open('android/app/src/main/res/drawable/ic_stat_music.xml', 'w', encoding='utf-8').write('''<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3v10.55c-0.59,-0.34 -1.27,-0.55 -2,-0.55 -2.21,0 -4,1.79 -4,4s1.79,4 4,4 4,-1.79 4,-4V7h4V3h-6z"/>
+</vector>
+''')
+
 # 2) MainActivity: extends AudioServiceActivity (background music) and
 #    answers the "allinone/apps" channel used by the Apps screen.
 kt = r'''package com.islamws.all_in_one
@@ -84,6 +95,8 @@ import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import android.app.NotificationChannel
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.os.PowerManager
 import android.os.Build
@@ -104,6 +117,46 @@ class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var pdf: PdfRenderer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+
+    /// The music notification's channel. Normal importance (shows in the
+    /// status bar and on the lock screen, which phones like Honor hide for
+    /// "low" notifications) but silent and without vibration.
+    private fun createMusicChannel() {
+        if (Build.VERSION.SDK_INT < 26) return
+        try {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            nm.deleteNotificationChannel("com.islamws.all_in_one.audio") // old, low importance
+            if (nm.getNotificationChannel("com.islamws.all_in_one.music") == null) {
+                val ch = NotificationChannel("com.islamws.all_in_one.music", "Music playback",
+                    NotificationManager.IMPORTANCE_DEFAULT)
+                ch.setSound(null, null)
+                ch.enableVibration(false)
+                ch.enableLights(false)
+                ch.setShowBadge(false)
+                ch.lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+                ch.description = "Shows the song that is playing with play/pause controls"
+                nm.createNotificationChannel(ch)
+            }
+        } catch (e: Exception) { }
+    }
+
+    private fun notificationsOn(): Boolean {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (!nm.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= 26) {
+            val ch = nm.getNotificationChannel("com.islamws.all_in_one.music")
+            if (ch != null && ch.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
+    }
+
+    private fun openNotificationSettings() {
+        val i = if (Build.VERSION.SDK_INT >= 26)
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        else
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     /// Keeps the CPU running while music plays, so the phone doesn't put the
     /// app to sleep with the screen off.
@@ -181,6 +234,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        createMusicChannel()
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/apps")
             .setMethodCallHandler { call, result ->
                 val pkg: String = call.argument<String>("package") ?: ""
@@ -330,6 +384,11 @@ class MainActivity : AudioServiceActivity() {
                         result.success(pm.isIgnoringBatteryOptimizations(packageName))
                     }
                     "openAppLaunch" -> result.success(openAppLaunch())
+                    "notificationsOn" -> result.success(notificationsOn())
+                    "openNotificationSettings" -> {
+                        try { openNotificationSettings() } catch (e: Exception) { }
+                        result.success(true)
+                    }
                     "setRingtone" -> background(result) {
                         setRingtone(call.argument<String>("path")!!, call.argument<String>("type") ?: "ringtone")
                     }

@@ -27,6 +27,15 @@ Future<String> phoneBrand() async {
   }
 }
 
+/// Are notifications (and the music channel) allowed?
+Future<bool> notificationsOn() async {
+  try {
+    return await _ch.invokeMethod<bool>('notificationsOn') ?? true;
+  } catch (_) {
+    return true;
+  }
+}
+
 Future<bool> ignoringBattery() async {
   try {
     return await _ch.invokeMethod<bool>('ignoringBattery') ?? false;
@@ -44,11 +53,13 @@ bool strictBrand(String b) =>
 /// freezes background apps, explain and offer the settings.
 Future<void> maybeShowBackgroundHelp(BuildContext context) async {
   try {
-    final flag = File('${(await getApplicationSupportDirectory()).path}/asked_background_v2');
+    if (!await notificationsOn()) await Permission.notification.request();
+    final flag = File('${(await getApplicationSupportDirectory()).path}/asked_background_v3');
     if (await flag.exists()) return;
     final brand = await phoneBrand();
     final batteryOk = await ignoringBattery();
-    if (!strictBrand(brand) && batteryOk) return;
+    final notifOk = await notificationsOn();
+    if (!strictBrand(brand) && batteryOk && notifOk) return;
     await flag.writeAsString('1');
     if (!context.mounted) return;
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackgroundHelpPage()));
@@ -69,6 +80,7 @@ class BackgroundHelpPage extends StatefulWidget {
 class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBindingObserver {
   String _brand = '';
   bool _battery = false;
+  bool _notif = true;
 
   @override
   void initState() {
@@ -91,10 +103,12 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
   Future<void> _refresh() async {
     final b = await phoneBrand();
     final ok = await ignoringBattery();
+    final n = await notificationsOn();
     if (mounted) {
       setState(() {
         _brand = b;
         _battery = ok;
+        _notif = n;
       });
     }
   }
@@ -155,12 +169,39 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
           Text(
             'Some phones${_honor ? ' (like your Honor)' : ''} pause apps about 30 seconds after you leave '
             'them, which stops the music until you open the app again. '
-            'These two settings stop that.',
+            'These settings stop that.',
             style: t.bodyLarge,
           ),
           const SizedBox(height: 16),
           step(
             1,
+            'Notifications: allow',
+            _notif
+                ? 'Done. The song shows in the notifications, the status bar and on the lock screen '
+                    'with play / pause / next.'
+                : 'The music notification is turned off, so the song doesn\'t show in the notifications '
+                    'or on the lock screen, and the phone thinks the app is idle and stops it. '
+                    'Tap the button and turn on notifications for All in One '
+                    '(also "Lock screen" and "Status bar" if your phone shows them).',
+            _notif
+                ? null
+                : FilledButton.icon(
+                    onPressed: () async {
+                      final st = await Permission.notification.request();
+                      if (!st.isGranted || !await notificationsOn()) {
+                        try {
+                          await _ch.invokeMethod('openNotificationSettings');
+                        } catch (_) {}
+                      }
+                      _refresh();
+                    },
+                    icon: const Icon(Icons.notifications_active_outlined),
+                    label: const Text('Turn on notifications'),
+                  ),
+            done: _notif,
+          ),
+          step(
+            2,
             'Battery: don\'t restrict',
             _battery
                 ? 'Done. The battery saver leaves the music alone.'
@@ -178,7 +219,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
             done: _battery,
           ),
           step(
-            2,
+            3,
             _honor ? 'App launch: manage manually' : 'Allow running in the background',
             _honor
                 ? 'Tap the button. Find "All in One" in the list and turn its switch OFF '
@@ -193,7 +234,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
             ),
           ),
           step(
-            3,
+            4,
             'Lock the app in recent apps (optional)',
             'Open the recent apps screen, pull down on All in One (or tap the lock icon) so the phone '
                 'never clears it.',

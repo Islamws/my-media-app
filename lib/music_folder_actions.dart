@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart' show MediaItem;
 import 'audio_tools.dart';
+import 'cover_picker.dart' show changeFolderCover;
 import 'file_ops.dart';
 import 'library.dart';
 import 'music_page.dart' show MusicNode, compareSongs;
@@ -42,6 +43,7 @@ Future<void> showMusicFolderActions(BuildContext context, MusicNode node) async 
               const Divider(height: 1),
               item(Icons.play_arrow, 'Play all', 'play'),
               item(Icons.shuffle, 'Shuffle', 'shuffle'),
+              item(Icons.add_photo_alternate_outlined, 'Add a cover to all songs', 'cover'),
               item(Icons.drive_file_rename_outline, 'Rename folder', 'rename'),
               item(Icons.sell_outlined, 'Tag & rename songs', 'tags'),
               item(Icons.copy, 'Copy to…', 'copy'),
@@ -60,6 +62,8 @@ Future<void> showMusicFolderActions(BuildContext context, MusicNode node) async 
       if (songs.isNotEmpty) await playQueue(songs..sort(compareSongs), 0);
     case 'shuffle':
       if (songs.isNotEmpty) await playQueue(songs..shuffle(), 0);
+    case 'cover':
+      await changeFolderCover(context, node.name, songs);
     case 'rename':
       await _rename(context, node);
     case 'tags':

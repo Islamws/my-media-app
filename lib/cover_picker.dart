@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'library.dart';
-import 'photos_page.dart' show photoLibrary, PhotoFolder;
+import 'photos_page.dart' show photoLibrary, PhotoFolder, albumPrefs;
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -14,9 +14,10 @@ void _snack(BuildContext context, String text) {
     ..showSnackBar(SnackBar(content: Text(text)));
 }
 
-/// Asks where the new cover comes from (phone or internet) and sets it.
-Future<void> changeCover(BuildContext context, Track t) async {
-  final custom = musicLibrary.hasCustomCover(t.path);
+/// Asks where the new cover comes from (phone or internet). Returns the
+/// picture (or remove = true), or (null, false) when cancelled.
+Future<(Uint8List?, bool remove)> pickCover(BuildContext context,
+    {required String title, required String subtitle, String? cover, required String query, bool canRemove = false}) async {
   final pick = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -25,9 +26,9 @@ Future<void> changeCover(BuildContext context, Track t) async {
         mainAxisSize: MainAxisSize.min,
         children: [
           ListTile(
-            leading: Cover(path: t.cover, size: 44),
-            title: Text(t.cover == null ? 'Add a cover' : 'Change the cover'),
-            subtitle: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+            leading: Cover(path: cover, size: 44),
+            title: Text(title),
+            subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const Divider(height: 8),
           ListTile(
@@ -40,7 +41,7 @@ Future<void> changeCover(BuildContext context, Track t) async {
             title: const Text('Search the internet'),
             onTap: () => Navigator.pop(ctx, 'web'),
           ),
-          if (custom)
+          if (canRemove)
             ListTile(
               leading: const Icon(Icons.hide_image_outlined),
               title: const Text('Remove the cover I added'),
@@ -50,28 +51,99 @@ Future<void> changeCover(BuildContext context, Track t) async {
       ),
     ),
   );
-  if (pick == null || !context.mounted) return;
+  if (pick == null || !context.mounted) return (null, false);
+  if (pick == 'remove') return (null, true);
   Uint8List? bytes;
-  if (pick == 'remove') {
-    await musicLibrary.removeCustomCover(t.path);
-    return;
-  } else if (pick == 'phone') {
+  if (pick == 'phone') {
     final path = await Navigator.of(context).push<String>(
         MaterialPageRoute(builder: (_) => const PhonePhotoPicker()));
-    if (path == null) return;
+    if (path == null) return (null, false);
     bytes = await File(path).readAsBytes();
   } else {
-    final q = [t.artist, t.title].where((s) => s.isNotEmpty).join(' ');
     bytes = await Navigator.of(context).push<Uint8List>(
-        MaterialPageRoute(builder: (_) => WebCoverSearch(query: q)));
+        MaterialPageRoute(builder: (_) => WebCoverSearch(query: query)));
+  }
+  if (bytes == null) return (null, false);
+  try {
+    return (await shrinkImage(bytes), false);
+  } catch (_) {
+    if (context.mounted) _snack(context, "Couldn't use that picture");
+    return (null, false);
+  }
+}
+
+/// Asks where the new cover comes from (phone or internet) and sets it.
+Future<void> changeCover(BuildContext context, Track t) async {
+  final (bytes, remove) = await pickCover(
+    context,
+    title: t.cover == null ? 'Add a cover' : 'Change the cover',
+    subtitle: t.title,
+    cover: t.cover,
+    query: [t.artist, t.title].where((s) => s.isNotEmpty).join(' '),
+    canRemove: musicLibrary.hasCustomCover(t.path),
+  );
+  if (remove) {
+    await musicLibrary.removeCustomCover(t.path);
+    return;
   }
   if (bytes == null || !context.mounted) return;
   try {
-    final small = await shrinkImage(bytes);
-    await musicLibrary.setCustomCover(t.path, small);
+    await musicLibrary.setCustomCover(t.path, bytes);
     if (context.mounted) _snack(context, 'Cover saved');
   } catch (e) {
     if (context.mounted) _snack(context, "Couldn't use that picture");
+  }
+}
+
+/// One cover for every song of a folder.
+Future<void> changeFolderCover(BuildContext context, String name, List<Track> songs) async {
+  if (songs.isEmpty) return;
+  final artists = songs.map((t) => t.artist).where((a) => a.isNotEmpty).toSet();
+  final albums = songs.map((t) => t.album).where((a) => a.isNotEmpty).toSet();
+  final query = [
+    if (artists.length == 1) artists.first,
+    albums.length == 1 ? albums.first : name,
+  ].join(' ');
+  final (bytes, remove) = await pickCover(
+    context,
+    title: 'Cover for the whole folder',
+    subtitle: '$name · ${songs.length} songs',
+    cover: songs.first.cover,
+    query: query,
+    canRemove: songs.any((t) => musicLibrary.hasCustomCover(t.path)),
+  );
+  if (!context.mounted) return;
+  if (remove) {
+    await musicLibrary.removeCoversForAll([for (final t in songs) t.path]);
+    if (context.mounted) _snack(context, 'Covers removed');
+    return;
+  }
+  if (bytes == null) return;
+  final done = ValueNotifier(0);
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: ValueListenableBuilder<int>(
+          valueListenable: done,
+          builder: (_, n, __) => Row(children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 20),
+            Expanded(child: Text('Adding the cover… $n / ${songs.length}')),
+          ]),
+        ),
+      ),
+    ),
+  );
+  try {
+    await musicLibrary.setCoverForAll([for (final t in songs) t.path], bytes,
+        onProgress: (n) => done.value = n);
+  } catch (_) {}
+  if (context.mounted) {
+    Navigator.of(context, rootNavigator: true).pop();
+    _snack(context, 'Cover added to ${songs.length} songs');
   }
 }
 
@@ -147,7 +219,11 @@ class _PhonePhotoPickerState extends State<PhonePhotoPicker> {
         body: ListenableBuilder(
           listenable: photoLibrary,
           builder: (context, _) {
-            final folders = photoLibrary.folders;
+            // Locked (fingerprint) and hidden albums stay private here.
+            final folders = [
+              for (final f in photoLibrary.folders)
+                if (!albumPrefs.isLocked(f.path) && !albumPrefs.isHidden(f.path)) f
+            ];
             if (folders.isEmpty) {
               return Center(
                 child: photoLibrary.scanning

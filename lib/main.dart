@@ -21,8 +21,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   await JustAudioBackground.init(
-    androidNotificationChannelId: 'com.islamws.all_in_one.audio',
-    androidNotificationChannelName: 'Audio playback',
+    // Channel made in MainActivity: normal importance (Honor hides "low"
+    // ones from the status bar and lock screen) but silent.
+    androidNotificationChannelId: 'com.islamws.all_in_one.music',
+    androidNotificationChannelName: 'Music playback',
+    androidNotificationIcon: 'drawable/ic_stat_music',
     androidNotificationOngoing: true,
   );
   await appLook.load();

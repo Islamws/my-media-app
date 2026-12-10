@@ -122,11 +122,7 @@ class MusicLibrary extends ChangeNotifier {
     final old = _custom[path];
     _custom[path] = f.path;
     _saveCustom();
-    if (old != null) {
-      try {
-        File(old).deleteSync();
-      } catch (_) {}
-    }
+    _deleteIfUnused(old);
     if (path.toLowerCase().endsWith('.mp3')) {
       try {
         await saveMp3Cover(path, image);
@@ -138,12 +134,61 @@ class MusicLibrary extends ChangeNotifier {
   Future<void> removeCustomCover(String path) async {
     final old = _custom.remove(path);
     _saveCustom();
-    if (old != null) {
-      try {
-        File(old).deleteSync();
-      } catch (_) {}
-    }
+    _deleteIfUnused(old);
     await refreshFile(path);
+  }
+
+  /// A cover file can be shared by a whole folder: delete it only when no
+  /// song uses it any more.
+  void _deleteIfUnused(String? file) {
+    if (file == null || _custom.containsValue(file)) return;
+    try {
+      File(file).deleteSync();
+    } catch (_) {}
+  }
+
+  /// One cover for many songs (a whole folder). MP3s also get it inside
+  /// the file. [onProgress] gets how many are done.
+  Future<void> setCoverForAll(List<String> paths, Uint8List image,
+      {void Function(int done)? onProgress}) async {
+    if (!_loaded) await load();
+    final ext = image.length > 4 && image[0] == 0x89 && image[1] == 0x50 ? 'png' : 'jpg';
+    final f = File('${_dir.path}/covers/folder_${DateTime.now().millisecondsSinceEpoch}.$ext');
+    await f.writeAsBytes(image);
+    final olds = <String>[];
+    for (final p in paths) {
+      final old = _custom[p];
+      if (old != null) olds.add(old);
+      _custom[p] = f.path;
+    }
+    _saveCustom();
+    for (final o in olds.toSet()) {
+      _deleteIfUnused(o);
+    }
+    var n = 0;
+    for (final p in paths) {
+      if (p.toLowerCase().endsWith('.mp3')) {
+        try {
+          await saveMp3Cover(p, image);
+        } catch (_) {}
+      }
+      onProgress?.call(++n);
+    }
+    await refreshFiles([for (final p in paths) (p, null)]);
+  }
+
+  /// Removes the covers added from this app for these songs.
+  Future<void> removeCoversForAll(List<String> paths) async {
+    final olds = <String>[];
+    for (final p in paths) {
+      final o = _custom.remove(p);
+      if (o != null) olds.add(o);
+    }
+    _saveCustom();
+    for (final o in olds.toSet()) {
+      _deleteIfUnused(o);
+    }
+    await refreshFiles([for (final p in paths) (p, null)]);
   }
 
   Track trackFor(String path) =>
