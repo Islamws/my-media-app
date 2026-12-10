@@ -32,6 +32,7 @@ class _TrimPageState extends State<TrimPage> {
   bool _playing = false;
   bool _toRingtones = true;
   bool _saving = false;
+  Future<void>? _opened;
 
   @override
   void initState() {
@@ -51,7 +52,15 @@ class _TrimPageState extends State<TrimPage> {
     _subs.add(_preview.stream.playing.listen((v) {
       if (mounted) setState(() => _playing = v);
     }));
-    _preview.open(mk.Media(Uri.file(widget.track.path).toString()), play: false);
+    _subs.add(_preview.stream.error.listen((e) {
+      if (!mounted || e.isEmpty) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text("Can't play the preview: $e")));
+    }));
+    // A plain path, like the video player uses (a file:// URI with Arabic
+    // or spaces in the name doesn't play on Android).
+    _opened = _preview.open(mk.Media(widget.track.path), play: false);
   }
 
   void _setDuration(int ms) {
@@ -75,6 +84,8 @@ class _TrimPageState extends State<TrimPage> {
   }
 
   Future<void> _play() async {
+    await _opened;
+    await _preview.setVolume(100);
     await _preview.seek(Duration(milliseconds: _start));
     await _preview.play();
   }
