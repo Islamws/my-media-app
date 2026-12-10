@@ -313,8 +313,7 @@ class MainActivity : AudioServiceActivity() {
                     override fun onAuthenticationError(code: Int, msg: CharSequence?) {
                         when (code) {
                             BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED,
-                            BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
-                            BiometricPrompt.BIOMETRIC_ERROR_NEGATIVE_BUTTON -> reply("cancel")
+                            BiometricPrompt.BIOMETRIC_ERROR_CANCELED -> reply("cancel")
                             BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
                             BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT,
                             BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE,
