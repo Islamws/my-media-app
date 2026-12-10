@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -572,7 +573,31 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               child: LayoutBuilder(
                 builder: (context, box) {
                   final s = box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight;
-                  return Cover(path: t.cover, size: s, radius: v.radiusFor(s));
+                  return Stack(
+                    children: [
+                      Cover(path: t.cover, size: s, radius: v.radiusFor(s)),
+                      Positioned(
+                        right: 6,
+                        bottom: 6,
+                        child: CurrentSong(
+                          path: t.path,
+                          builder: (context, current, playing) => !current
+                              ? const SizedBox.shrink()
+                              : Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.6),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: PlayingBars(
+                                      playing: playing,
+                                      color: Theme.of(context).colorScheme.primary,
+                                      size: 16),
+                                ),
+                        ),
+                      ),
+                    ],
+                  );
                 },
               ),
             ),
@@ -591,6 +616,15 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     }
     final s = v.listCover;
     final sub = [t.artist, t.album].where((s) => s.isNotEmpty).join(' • ');
+    return CurrentSong(
+      path: t.path,
+      builder: (context, current, playing) => _songRow(t, onTap, s, sub, current, playing),
+    );
+  }
+
+  Widget _songRow(Track t, VoidCallback onTap, double s, String sub, bool current, bool playing) {
+    final v = musicView;
+    final accent = Theme.of(context).colorScheme.primary;
     return InkWell(
       onTap: onTap,
       onLongPress: () => showSongActions(context, t),
@@ -607,7 +641,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                   Text(t.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.bodyLarge),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: current ? accent : null,
+                          fontWeight: current ? FontWeight.w600 : null)),
                   Text(sub.isEmpty ? baseName(t.path) : sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -616,8 +652,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(width: 8),
+            if (current) ...[
+              PlayingBars(playing: playing, color: accent),
+              const SizedBox(width: 10),
+            ],
             Text(fmtDuration(t.durationMs),
-                style: Theme.of(context).textTheme.bodySmall),
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: current ? accent : null)),
             IconButton(
               tooltip: 'More',
               visualDensity: VisualDensity.compact,
@@ -933,5 +974,99 @@ class MiniPlayerPill extends StatelessWidget {
             ),
           ),
         );
+  }
+}
+
+
+/// Rebuilds [builder] with whether [path] is the song loaded in the player
+/// right now, and whether it is playing.
+class CurrentSong extends StatelessWidget {
+  const CurrentSong({super.key, required this.path, required this.builder});
+  final String path;
+  final Widget Function(BuildContext context, bool current, bool playing) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
+      builder: (context, snap) {
+        final tag = snap.data?.currentSource?.tag;
+        final current = tag is MediaItem && tag.id == path;
+        if (!current) return builder(context, false, false);
+        return StreamBuilder<bool>(
+          stream: player.playingStream,
+          initialData: player.playing,
+          builder: (context, p) => builder(context, true, p.data ?? false),
+        );
+      },
+    );
+  }
+}
+
+/// Three little bouncing bars: the "this song is playing" mark.
+class PlayingBars extends StatefulWidget {
+  const PlayingBars({super.key, required this.playing, required this.color, this.size = 18});
+  final bool playing;
+  final Color color;
+  final double size;
+
+  @override
+  State<PlayingBars> createState() => _PlayingBarsState();
+}
+
+class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.playing) _c.repeat();
+  }
+
+  @override
+  void didUpdateWidget(PlayingBars old) {
+    super.didUpdateWidget(old);
+    if (widget.playing && !_c.isAnimating) {
+      _c.repeat();
+    } else if (!widget.playing && _c.isAnimating) {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final h = widget.size;
+    return SizedBox(
+      width: h,
+      height: h,
+      child: AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (var i = 0; i < 3; i++)
+              Container(
+                width: h / 5,
+                height: h * (widget.playing
+                    ? 0.3 + 0.7 * (0.5 + 0.5 * math.sin((_c.value + i * 0.33) * 2 * math.pi)).abs()
+                    : const [0.45, 0.8, 0.6][i]),
+                decoration: BoxDecoration(
+                  color: widget.color,
+                  borderRadius: BorderRadius.circular(h / 10),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 }
