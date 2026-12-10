@@ -84,6 +84,8 @@ import java.io.RandomAccessFile
 import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.net.Uri
+import android.content.ComponentName
+import android.os.PowerManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -101,6 +103,52 @@ class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var pdf: PdfRenderer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+
+    /// Keeps the CPU running while music plays, so the phone doesn't put the
+    /// app to sleep with the screen off.
+    private fun keepAwake(on: Boolean) {
+        try {
+            if (on) {
+                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                val wl = wakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AllInOne:music").also {
+                    it.setReferenceCounted(false)
+                    wakeLock = it
+                }
+                wl.acquire(6 * 60 * 60 * 1000L)
+            } else {
+                wakeLock?.let { if (it.isHeld) it.release() }
+            }
+        } catch (e: Exception) { }
+    }
+
+    /// Opens the phone maker's "auto-launch / run in background" screen
+    /// (Honor, Huawei, Xiaomi, Oppo, Vivo, Samsung...). Falls back to the
+    /// app's own settings page.
+    private fun openAppLaunch(): String {
+        val screens = listOf(
+            ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"),
+            ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+            ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+            ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+            ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"),
+        )
+        for (c in screens) {
+            try {
+                startActivity(Intent().setComponent(c).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return "ok"
+            } catch (e: Exception) { }
+        }
+        return try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "details"
+        } catch (e: Exception) { "none" }
+    }
     private var pdfFd: ParcelFileDescriptor? = null
 
     /// Runs [job] off the UI thread and answers Flutter with its result.
@@ -272,6 +320,16 @@ class MainActivity : AudioServiceActivity() {
                         } catch (e: SecurityException) { }
                         result.success(true)
                     }
+                    "keepAwake" -> {
+                        keepAwake(call.argument<Boolean>("on") == true)
+                        result.success(true)
+                    }
+                    "brand" -> result.success(Build.MANUFACTURER.lowercase())
+                    "ignoringBattery" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+                        result.success(pm.isIgnoringBatteryOptimizations(packageName))
+                    }
+                    "openAppLaunch" -> result.success(openAppLaunch())
                     "setRingtone" -> background(result) {
                         setRingtone(call.argument<String>("path")!!, call.argument<String>("type") ?: "ringtone")
                     }

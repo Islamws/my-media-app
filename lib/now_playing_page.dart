@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'app_look.dart';
+import 'background_play.dart';
 import 'cover_picker.dart';
 import 'library.dart';
 
@@ -109,6 +110,13 @@ class NowPlayingPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Now playing'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.battery_charging_full),
+            tooltip: 'Keep music playing in the background',
+            onPressed: () => openBackgroundHelp(context),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),

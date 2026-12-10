@@ -15,6 +15,7 @@ import 'nav_bar.dart';
 import 'file_manager_page.dart';
 import 'yt_music_page.dart';
 import 'app_look.dart';
+import 'background_play.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -124,6 +125,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     musicNav.addListener(_refresh);
+    startKeepAwake();
     _playing = player.playingStream.listen((on) {
       if (on) _askBatteryOnce();
     });
@@ -140,35 +142,13 @@ class _HomeShellState extends State<HomeShell> {
   StreamSubscription<bool>? _playing;
   bool _batteryChecked = false;
 
-  /// Phones like Honor, Huawei and Xiaomi stop apps in the background to save
-  /// battery, which cuts the music off. The first time music plays, ask to
-  /// let this app run in the background (only asked once).
+  /// Phones like Honor, Huawei and Xiaomi pause apps in the background,
+  /// which cuts the music off. The first time music plays, show the steps
+  /// to stop that (only once).
   Future<void> _askBatteryOnce() async {
     if (_batteryChecked) return;
     _batteryChecked = true;
-    try {
-      if (await Permission.ignoreBatteryOptimizations.isGranted) return;
-      final flag = File('${(await getApplicationSupportDirectory()).path}/asked_battery');
-      if (await flag.exists()) return;
-      await flag.writeAsString('1');
-      if (!mounted) return;
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          icon: const Icon(Icons.battery_charging_full, size: 36),
-          title: const Text('Keep music playing'),
-          content: const Text(
-              'Your phone may stop the music when the app is in the background or '
-              'the screen is off, to save battery.\n\n'
-              'Tap Allow on the next screen so the music never stops.'),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
-          ],
-        ),
-      );
-      if (ok == true) await Permission.ignoreBatteryOptimizations.request();
-    } catch (_) {}
+    await maybeShowBackgroundHelp(context);
   }
 
   @override
@@ -225,6 +205,15 @@ class _HomeShellState extends State<HomeShell> {
                       ),
                     ),
                 ],
+              ),
+              ListTile(
+                leading: const Icon(Icons.music_note_outlined),
+                title: const Text('Keep music playing'),
+                subtitle: const Text('If the music stops when you leave the app'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  openBackgroundHelp(context);
+                },
               ),
               ListTile(
                 leading: const Icon(Icons.palette_outlined),
