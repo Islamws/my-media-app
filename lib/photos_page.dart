@@ -554,6 +554,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: Listenable.merge([photoLibrary, photoView]),
       builder: (context, _) {
+        photoView.folder = openFolder ?? '';
         PhotoFolder? folder;
         for (final f in photoLibrary.folders) {
           if (f.path == openFolder) folder = f;

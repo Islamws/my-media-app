@@ -311,6 +311,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     return ListenableBuilder(
       listenable: Listenable.merge([videoLibrary, videoView]),
       builder: (context, _) {
+        videoView.folder = openFolder ?? '';
         final groups = <String, List<VideoFile>>{};
         for (final f in videoLibrary.files) {
           groups.putIfAbsent(_dirOf(f.path), () => []).add(f);

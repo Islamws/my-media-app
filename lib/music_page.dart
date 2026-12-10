@@ -9,24 +9,43 @@ import 'library.dart';
 import 'song_actions.dart';
 import 'now_playing_page.dart';
 
-enum SortMode { title, artist, newest, longest }
-
-enum FolderSort { name, songs, newest }
-
 enum ViewLayout { list, grid }
 
 enum CoverShape { rounded, circle, square }
 
-/// How the Music tab looks: list or grid, cover size and cover shape.
-/// Saved on the phone so it stays the same next time.
-class MusicView extends ChangeNotifier {
+/// How one folder looks: list or grid, icon size and icon shape.
+class FolderLook {
   ViewLayout layout = ViewLayout.list;
   double size = 0.35; // 0 = smallest, 1 = largest
   CoverShape shape = CoverShape.rounded;
-  FolderSort folderSort = FolderSort.name;
-  SortMode songSort = SortMode.title;
 
+  FolderLook();
+
+  FolderLook.fromJson(Map j) {
+    try {
+      layout = ViewLayout.values.byName(j['layout'] ?? layout.name);
+      size = ((j['size'] ?? size) as num).toDouble().clamp(0.0, 1.0);
+      shape = CoverShape.values.byName(j['shape'] ?? shape.name);
+    } catch (_) {}
+  }
+
+  Map<String, dynamic> toJson() => {'layout': layout.name, 'size': size, 'shape': shape.name};
+}
+
+/// How the Music tab looks. Every folder keeps its own look: changing one
+/// folder never changes another. Saved on the phone.
+class MusicView extends ChangeNotifier {
+  final Map<String, FolderLook> _looks = {};
   File? _file;
+
+  /// The folder being shown.
+  String get folder => musicNav.path;
+
+  FolderLook get _look => _looks[folder] ?? FolderLook();
+
+  ViewLayout get layout => _look.layout;
+  double get size => _look.size;
+  CoverShape get shape => _look.shape;
 
   /// Cover size in a list row.
   double get listCover => 40 + size * 80; // 40..120
@@ -42,29 +61,20 @@ class MusicView extends ChangeNotifier {
   Future<void> load() async {
     try {
       final dir = await getApplicationSupportDirectory();
-      _file = File('${dir.path}/music_view.json');
+      _file = File('${dir.path}/music_view_folders.json');
       if (await _file!.exists()) {
         final j = jsonDecode(await _file!.readAsString()) as Map;
-        layout = ViewLayout.values.byName(j['layout'] ?? layout.name);
-        size = ((j['size'] ?? size) as num).toDouble().clamp(0.0, 1.0);
-        shape = CoverShape.values.byName(j['shape'] ?? shape.name);
-        folderSort = FolderSort.values.byName(j['folderSort'] ?? folderSort.name);
-        songSort = SortMode.values.byName(j['songSort'] ?? songSort.name);
+        j.forEach((k, v) => _looks[k as String] = FolderLook.fromJson(v as Map));
         notifyListeners();
       }
     } catch (_) {}
   }
 
-  void update(void Function(MusicView v) change) {
-    change(this);
+  /// Changes the look of the current folder only.
+  void update(void Function(FolderLook v) change) {
+    change(_looks.putIfAbsent(folder, FolderLook.new));
     notifyListeners();
-    _file?.writeAsString(jsonEncode({
-      'layout': layout.name,
-      'size': size,
-      'shape': shape.name,
-      'folderSort': folderSort.name,
-      'songSort': songSort.name,
-    }));
+    _file?.writeAsString(jsonEncode({for (final e in _looks.entries) e.key: e.value.toJson()}));
   }
 }
 
@@ -273,7 +283,7 @@ List<Widget> musicBarActions(BuildContext context) => [
         ),
       IconButton(
         icon: const Icon(Icons.tune),
-        tooltip: 'View & sort',
+        tooltip: 'View',
         onPressed: () => showMusicViewSettings(context),
       ),
       IconButton(
@@ -283,7 +293,7 @@ List<Widget> musicBarActions(BuildContext context) => [
       ),
     ];
 
-/// View & sort settings for the Music tab.
+/// View settings for the folder being shown.
 void showMusicViewSettings(BuildContext context) {
     showModalBottomSheet(
       context: context,
@@ -304,6 +314,8 @@ void showMusicViewSettings(BuildContext context) {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('View', style: t.titleLarge),
+                  Text('Only for "${musicNav.atRoot ? 'Music' : baseName(musicNav.path)}" — other folders keep their own look.',
+                      style: t.bodySmall),
                   label('Layout'),
                   SegmentedButton<ViewLayout>(
                     segments: const [
@@ -351,39 +363,6 @@ void showMusicViewSettings(BuildContext context) {
                     selected: {v.shape},
                     onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
                   ),
-                  label('Sort folders by'),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final (m, name) in [
-                        (FolderSort.name, 'Name'),
-                        (FolderSort.songs, 'Most songs'),
-                        (FolderSort.newest, 'Newest'),
-                      ])
-                        ChoiceChip(
-                          label: Text(name),
-                          selected: v.folderSort == m,
-                          onSelected: (_) => v.update((v) => v.folderSort = m),
-                        ),
-                    ],
-                  ),
-                  label('Sort songs by'),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final (m, name) in [
-                        (SortMode.title, 'Title'),
-                        (SortMode.artist, 'Artist'),
-                        (SortMode.newest, 'Newest'),
-                        (SortMode.longest, 'Longest'),
-                      ])
-                        ChoiceChip(
-                          label: Text(name),
-                          selected: v.songSort == m,
-                          onSelected: (_) => v.update((v) => v.songSort = m),
-                        ),
-                    ],
-                  ),
                 ],
               ),
             ),
@@ -396,30 +375,11 @@ void showMusicViewSettings(BuildContext context) {
   // ---------------------------------------------------------------- folders
 
 
-int compareSongs(Track a, Track b) {
-  switch (musicView.songSort) {
-    case SortMode.title:
-      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    case SortMode.artist:
-      final c = a.artist.toLowerCase().compareTo(b.artist.toLowerCase());
-      return c != 0 ? c : a.title.toLowerCase().compareTo(b.title.toLowerCase());
-    case SortMode.newest:
-      return b.modified.compareTo(a.modified);
-    case SortMode.longest:
-      return b.durationMs.compareTo(a.durationMs);
-  }
-}
+int compareSongs(Track a, Track b) =>
+    a.title.toLowerCase().compareTo(b.title.toLowerCase());
 
-int compareFolders(MusicNode a, MusicNode b) {
-  switch (musicView.folderSort) {
-    case FolderSort.name:
-      return a.name.toLowerCase().compareTo(b.name.toLowerCase());
-    case FolderSort.songs:
-      return b.total.compareTo(a.total);
-    case FolderSort.newest:
-      return b.newest.compareTo(a.newest);
-  }
-}
+int compareFolders(MusicNode a, MusicNode b) =>
+    a.name.toLowerCase().compareTo(b.name.toLowerCase());
 
 class MusicPage extends StatefulWidget {
   final bool isActive;

@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
 import 'archive_ops.dart';
@@ -111,7 +113,10 @@ class _FileManagerPageState extends State<FileManagerPage> {
   String? _error;
   final Set<String> _selected = {};
   _Clip? _clip;
-  bool _grid = false;
+  // List or grid, remembered separately for every folder.
+  final Map<String, bool> _gridFor = {};
+  File? _viewFile;
+  bool get _grid => _gridFor[_dir] ?? false;
   bool _showHidden = false;
   FmSort _sort = FmSort.name;
   bool _searching = false;
@@ -129,6 +134,23 @@ class _FileManagerPageState extends State<FileManagerPage> {
     super.initState();
     _findRoots();
     _load();
+    _loadViews();
+  }
+
+  Future<void> _loadViews() async {
+    try {
+      _viewFile = File('${(await getApplicationSupportDirectory()).path}/files_view.json');
+      if (await _viewFile!.exists()) {
+        final j = jsonDecode(await _viewFile!.readAsString()) as Map;
+        j.forEach((k, v) => _gridFor[k as String] = v == true);
+        if (mounted) setState(() {});
+      }
+    } catch (_) {}
+  }
+
+  void _toggleGrid() {
+    setState(() => _gridFor[_dir] = !_grid);
+    _viewFile?.writeAsString(jsonEncode(_gridFor));
   }
 
   @override
@@ -787,7 +809,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
         IconButton(
           icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
           tooltip: _grid ? 'List view' : 'Grid view',
-          onPressed: () => setState(() => _grid = !_grid),
+          onPressed: _toggleGrid,
         ),
         PopupMenuButton<String>(
           onSelected: (v) {

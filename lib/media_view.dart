@@ -9,20 +9,46 @@ enum MediaShape { rounded, circle, square }
 
 enum FolderOrder { name, count, newest }
 
-/// How a tab (Video, Photos) looks: list or grid, icon size, icon shape and
-/// folder order. Saved to [fileName] so it stays the same next time.
+class _Look {
+  MediaLayout layout;
+  double size;
+  MediaShape shape;
+  _Look(this.layout, this.size, this.shape);
+
+  Map<String, dynamic> toJson() => {'layout': layout.name, 'size': size, 'shape': shape.name};
+}
+
+/// How a tab (Video, Photos) looks: list or grid, icon size and icon shape
+/// (kept separately for every folder, and for the folder list itself) and
+/// the order of the folder list. Saved to [fileName].
 class MediaView extends ChangeNotifier {
   final String fileName;
   final String itemsWord; // "videos", "photos" - used in the sort labels
-  MediaLayout layout;
-  double size; // 0 = smallest, 1 = largest
-  MediaShape shape = MediaShape.rounded;
+  final MediaLayout _defaultLayout;
+  final double _defaultSize;
+  final Map<String, _Look> _looks = {};
   FolderOrder order = FolderOrder.name;
   File? _file;
 
-  MediaView(this.fileName, this.itemsWord, {required this.layout, this.size = 0.35}) {
+  /// The folder being shown; '' for the folder list. Set by the page.
+  String folder = '';
+
+  MediaView(this.fileName, this.itemsWord, {required MediaLayout layout, double size = 0.35})
+      : _defaultLayout = layout,
+        _defaultSize = size {
     _load();
   }
+
+  _Look get _look => _looks[folder] ?? _Look(_defaultLayout, _defaultSize, MediaShape.rounded);
+
+  MediaLayout get layout => _look.layout;
+  set layout(MediaLayout x) => _edit.layout = x;
+  double get size => _look.size;
+  set size(double x) => _edit.size = x;
+  MediaShape get shape => _look.shape;
+  set shape(MediaShape x) => _edit.shape = x;
+
+  _Look get _edit => _looks.putIfAbsent(folder, () => _look);
 
   /// Icon/thumbnail size in a list row.
   double get listIcon => 40 + size * 80; // 40..120
@@ -40,23 +66,37 @@ class MediaView extends ChangeNotifier {
       _file = File('${(await getApplicationSupportDirectory()).path}/$fileName');
       if (await _file!.exists()) {
         final j = jsonDecode(await _file!.readAsString()) as Map;
-        layout = MediaLayout.values.byName(j['layout'] ?? layout.name);
-        size = ((j['size'] ?? size) as num).toDouble().clamp(0.0, 1.0);
-        shape = MediaShape.values.byName(j['shape'] ?? shape.name);
         order = FolderOrder.values.byName(j['order'] ?? order.name);
+        final looks = j['folders'];
+        if (looks is Map) {
+          looks.forEach((k, v) {
+            final m = v as Map;
+            _looks[k as String] = _Look(
+              MediaLayout.values.byName(m['layout'] ?? _defaultLayout.name),
+              ((m['size'] ?? _defaultSize) as num).toDouble().clamp(0.0, 1.0),
+              MediaShape.values.byName(m['shape'] ?? 'rounded'),
+            );
+          });
+        } else if (j['layout'] != null) {
+          // Older version: one look for everything → keep it for the folder list.
+          _looks[''] = _Look(
+            MediaLayout.values.byName(j['layout']),
+            ((j['size'] ?? _defaultSize) as num).toDouble().clamp(0.0, 1.0),
+            MediaShape.values.byName(j['shape'] ?? 'rounded'),
+          );
+        }
         notifyListeners();
       }
     } catch (_) {}
   }
 
+  /// Changes the current folder's look (or the folder order).
   void update(void Function(MediaView v) change) {
     change(this);
     notifyListeners();
     _file?.writeAsString(jsonEncode({
-      'layout': layout.name,
-      'size': size,
-      'shape': shape.name,
       'order': order.name,
+      'folders': {for (final e in _looks.entries) e.key: e.value.toJson()},
     }));
   }
 }
@@ -81,6 +121,11 @@ void showMediaViewSettings(BuildContext context, MediaView v) {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('View', style: t.titleLarge),
+                Text(
+                    v.folder.isEmpty
+                        ? 'For the folder list only — each folder keeps its own look.'
+                        : 'Only for "${v.folder.split('/').last}" — other folders keep their own look.',
+                    style: t.bodySmall),
                 label('Layout'),
                 SegmentedButton<MediaLayout>(
                   segments: const [
@@ -124,7 +169,8 @@ void showMediaViewSettings(BuildContext context, MediaView v) {
                   selected: {v.shape},
                   onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
                 ),
-                label('Sort folders by'),
+                if (v.folder.isEmpty) label('Sort folders by'),
+                if (v.folder.isEmpty)
                 Wrap(
                   spacing: 8,
                   children: [
