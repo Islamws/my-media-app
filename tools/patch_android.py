@@ -16,6 +16,7 @@ perms = '''
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
 '''
 
 services = '''
@@ -53,7 +54,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
+import android.content.ContentValues
+import android.media.MediaCodec
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.media.MediaMuxer
 import android.media.MediaScannerConnection
+import android.media.RingtoneManager
+import android.provider.MediaStore
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import android.os.ParcelFileDescriptor
 import android.net.Uri
 import android.os.Build
@@ -191,6 +201,123 @@ class MainActivity : AudioServiceActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        // Music: trim AAC/M4A without re-encoding, and set ringtones.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/audio")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "trim" -> background(result) {
+                        trimAudio(call.argument<String>("path")!!, call.argument<String>("out")!!,
+                            call.argument<Number>("startMs")!!.toLong(), call.argument<Number>("endMs")!!.toLong())
+                        true
+                    }
+                    "canWriteSettings" -> result.success(
+                        Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(this))
+                    "openWriteSettings" -> {
+                        val i = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:" + packageName))
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        startActivity(i)
+                        result.success(true)
+                    }
+                    "setRingtone" -> background(result) {
+                        setRingtone(call.argument<String>("path")!!, call.argument<String>("type") ?: "ringtone")
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /// Copies the samples between [startMs] and [endMs] into a new M4A file.
+    private fun trimAudio(path: String, out: String, startMs: Long, endMs: Long) {
+        val ex = MediaExtractor()
+        var mux: MediaMuxer? = null
+        try {
+            ex.setDataSource(path)
+            var track = -1
+            for (i in 0 until ex.trackCount) {
+                val mime = ex.getTrackFormat(i).getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) { track = i; break }
+            }
+            if (track < 0) throw IllegalStateException("No audio in this file")
+            val format = ex.getTrackFormat(track)
+            ex.selectTrack(track)
+            File(out).parentFile?.mkdirs()
+            val m = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            mux = m
+            val dst = m.addTrack(format)
+            m.start()
+            val startUs = startMs * 1000
+            val endUs = endMs * 1000
+            ex.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            val max = if (format.containsKey(MediaFormat.KEY_MAX_INPUT_SIZE))
+                format.getInteger(MediaFormat.KEY_MAX_INPUT_SIZE) else 256 * 1024
+            val buf = ByteBuffer.allocate(Math.max(max, 64 * 1024))
+            val info = MediaCodec.BufferInfo()
+            var first = -1L
+            while (true) {
+                info.size = ex.readSampleData(buf, 0)
+                if (info.size < 0) break
+                val t = ex.sampleTime
+                if (t > endUs) break
+                if (t >= startUs || first < 0) {
+                    if (first < 0) first = t
+                    info.offset = 0
+                    info.presentationTimeUs = t - first
+                    info.flags = if ((ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0)
+                        MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
+                    m.writeSampleData(dst, buf, info)
+                }
+                ex.advance()
+            }
+            m.stop()
+        } catch (e: Throwable) {
+            try { mux?.release() } catch (x: Throwable) { }
+            mux = null
+            File(out).delete()
+            throw e
+        } finally {
+            try { mux?.release() } catch (x: Throwable) { }
+            ex.release()
+        }
+    }
+
+    /// Makes [path] the phone's ringtone, notification sound or alarm.
+    private fun setRingtone(path: String, type: String): String {
+        if (Build.VERSION.SDK_INT >= 23 && !Settings.System.canWrite(this)) return "permission"
+        val latch = CountDownLatch(1)
+        var uri: Uri? = null
+        MediaScannerConnection.scanFile(this, arrayOf(path), null) { _, u -> uri = u; latch.countDown() }
+        latch.await(15, TimeUnit.SECONDS)
+        if (uri == null) {
+            // Not indexed yet: look it up by path.
+            contentResolver.query(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Audio.Media._ID), MediaStore.Audio.Media.DATA + "=?",
+                arrayOf(path), null)?.use {
+                if (it.moveToFirst()) uri = Uri.withAppendedPath(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it.getLong(0).toString())
+            }
+        }
+        val u = uri ?: return "notfound"
+        val kind = when (type) {
+            "notification" -> RingtoneManager.TYPE_NOTIFICATION
+            "alarm" -> RingtoneManager.TYPE_ALARM
+            else -> RingtoneManager.TYPE_RINGTONE
+        }
+        try {
+            val v = ContentValues()
+            when (kind) {
+                RingtoneManager.TYPE_NOTIFICATION -> v.put(MediaStore.Audio.Media.IS_NOTIFICATION, true)
+                RingtoneManager.TYPE_ALARM -> v.put(MediaStore.Audio.Media.IS_ALARM, true)
+                else -> v.put(MediaStore.Audio.Media.IS_RINGTONE, true)
+            }
+            contentResolver.update(u, v, null, null)
+        } catch (e: Throwable) { }
+        try {
+            RingtoneManager.setActualDefaultRingtoneUri(this, kind, u)
+        } catch (e: SecurityException) {
+            return "permission"
+        }
+        return "ok"
     }
 
     @Suppress("DEPRECATION")

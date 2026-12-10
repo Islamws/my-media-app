@@ -6,6 +6,7 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart';
+import 'song_actions.dart';
 import 'now_playing_page.dart';
 
 enum SortMode { title, artist, newest, longest }
@@ -584,6 +585,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
+        onLongPress: () => showSongActions(context, t),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -612,8 +614,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final sub = [t.artist, t.album].where((s) => s.isNotEmpty).join(' • ');
     return InkWell(
       onTap: onTap,
+      onLongPress: () => showSongActions(context, t),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
         child: Row(
           children: [
             Cover(path: t.cover, size: s, radius: v.radiusFor(s)),
@@ -636,6 +639,12 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             const SizedBox(width: 8),
             Text(fmtDuration(t.durationMs),
                 style: Theme.of(context).textTheme.bodySmall),
+            IconButton(
+              tooltip: 'More',
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.more_vert, size: 20),
+              onPressed: () => showSongActions(context, t),
+            ),
           ],
         ),
       ),

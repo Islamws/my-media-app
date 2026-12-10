@@ -164,6 +164,53 @@ class MusicLibrary extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _save() async {
+    try {
+      await File('${_dir.path}/tracks_v2.json').writeAsString(
+        jsonEncode(tracks.map((t) => t.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  void _commit(List<Track> list) {
+    tracks = list;
+    _byPath = {for (final t in tracks) t.path: t};
+    notifyListeners();
+    _save();
+  }
+
+  /// Forgets songs that were deleted or moved away.
+  void removePaths(Iterable<String> paths) {
+    final gone = paths.toSet();
+    _commit([for (final t in tracks) if (!gone.contains(t.path)) t]);
+  }
+
+  /// Reads [path] again (after a rename, tag edit, copy or trim) and puts it
+  /// in the library, replacing [oldPath] when given.
+  Future<void> refreshFile(String path, {String? oldPath}) async {
+    if (!_loaded) await load();
+    Track? fresh;
+    try {
+      final f = File(path);
+      final st = await f.stat();
+      if (st.type == FileSystemEntityType.file && isAudio(path)) {
+        fresh = _readTrack(f, st.size, st.modified.millisecondsSinceEpoch);
+      }
+    } catch (_) {}
+    final list = <Track>[];
+    var placed = false;
+    for (final t in tracks) {
+      if (t.path == path || (oldPath != null && t.path == oldPath)) {
+        if (!placed && fresh != null) list.add(fresh);
+        placed = true;
+      } else {
+        list.add(t);
+      }
+    }
+    if (!placed && fresh != null) list.add(fresh);
+    _commit(list);
+  }
+
   Future<void> _walk(Directory dir, List<String> out) async {
     try {
       await for (final e in dir.list(followLinks: false)) {
