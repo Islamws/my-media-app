@@ -147,3 +147,29 @@ class MainActivity : AudioServiceActivity() {
 for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     open(f, 'w', encoding='utf-8').write(kt)
     print('patched', f)
+
+# 3) Skip the release "lint vital" check: Android lint crashes on
+#    webview_flutter_android's generated code (a lint bug, not ours).
+for f, block in [
+    ('android/build.gradle.kts', '''
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
+'''),
+    ('android/build.gradle', '''
+subprojects {
+    tasks.configureEach { t ->
+        if (t.name.startsWith("lintVital")) t.enabled = false
+    }
+}
+'''),
+]:
+    try:
+        s = open(f, encoding='utf-8').read()
+    except FileNotFoundError:
+        continue
+    if 'lintVital' not in s:
+        open(f, 'a', encoding='utf-8').write(block)
+        print('patched', f)
