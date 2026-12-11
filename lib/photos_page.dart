@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:exif/exif.dart';
 import 'tab_home.dart';
+import 'storage_roots.dart';
 import 'package:flutter/material.dart';
 import 'selection_bar.dart';
 import 'app_look.dart';
@@ -64,7 +65,9 @@ class PhotoLibrary extends ChangeNotifier {
     scanning = true;
     notifyListeners();
     final out = <PhotoFile>[];
-    await _walk(Directory('/storage/emulated/0'), out);
+    for (final root in await findStorageRoots()) {
+      await _walk(Directory(root), out);
+    }
     final groups = <String, List<PhotoFile>>{};
     for (final f in out) {
       groups.putIfAbsent(_dirOf(f.path), () => []).add(f);
@@ -143,7 +146,7 @@ class PhotoLibrary extends ChangeNotifier {
         final name = baseName(e.path);
         if (name.startsWith('.')) continue;
         if (e is Directory) {
-          if (e.path == '/storage/emulated/0/Android') continue;
+          if (isAppDataDir(e.path)) continue;
           await _walk(e, out);
         } else if (e is File && _isPhoto(e.path)) {
           try {
@@ -239,7 +242,7 @@ const allPhotosKey = '__all_photos__';
 int? systemRank(String dir) {
   final name = baseName(dir).toLowerCase();
   final parent = dir.substring(0, dir.lastIndexOf('/'));
-  final top = parent == '/storage/emulated/0';
+  final top = isStorageRoot(parent);
   if (name == 'camera' || (top && name == 'dcim')) return 0;
   if (name == 'screenshots' || name == 'screenshot') return 1;
   if (top && (name == 'download' || name == 'downloads')) return 2;
@@ -484,7 +487,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                   borderRadius: BorderRadius.circular(8),
                   child: SizedBox.square(dimension: 44, child: _Thumb(f.photos.first.path)),
                 ),
-                title: Text(baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+                title: Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text('${f.photos.length} photos'),
               ),
               const Divider(height: 8),
@@ -706,7 +709,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               padding: EdgeInsets.only(right: 4), child: Icon(Icons.lock, size: 14)),
           if (albumPrefs.isHidden(f.path)) const Padding(
               padding: EdgeInsets.only(right: 4), child: Icon(Icons.visibility_off, size: 14)),
-          Flexible(child: Text(f.path == allPhotosKey ? 'All photos' : baseName(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
+          Flexible(child: Text(f.path == allPhotosKey ? 'All photos' : folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: style)),
         ],
       );
 
@@ -1033,7 +1036,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           : inFolder && folder.path == allPhotosKey
           ? PathTitle(top: 'Photos/  ·  ${folder.photos.length} photos', main: 'All photos')
           : inFolder
-          ? PathTitle(top: 'Photos/Albums/', main: baseName(folder.path))
+          ? PathTitle(top: 'Photos/Albums/', main: folderLabel(folder.path))
           : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
       actions: [
         IconButton(

@@ -77,6 +77,7 @@ class PhotoTools(private val activity: Activity) {
             }
             "editors" -> background(result) { editors() }
             "ownApk" -> result.success(activity.applicationInfo.sourceDir)
+            "volumes" -> result.success(volumes())
             "edit" -> background(result) {
                 edit(call.argument<String>("path")!!, call.argument<String>("package"))
             }
@@ -117,6 +118,31 @@ class PhotoTools(private val activity: Activity) {
             }
         } catch (e: Exception) { }
         return null
+    }
+
+    /// Folders of memory cards / USB drives (not the phone's own storage).
+    private fun volumes(): List<String> {
+        val out = ArrayList<String>()
+        if (Build.VERSION.SDK_INT >= 24) try {
+            val sm = activity.getSystemService(android.content.Context.STORAGE_SERVICE) as android.os.storage.StorageManager
+            for (v in sm.storageVolumes) {
+                if (v.isPrimary) continue
+                val dir: String? = if (Build.VERSION.SDK_INT >= 30) {
+                    v.directory?.absolutePath
+                } else {
+                    try { v.javaClass.getMethod("getPath").invoke(v) as String? } catch (e: Exception) { null }
+                }
+                if (dir != null && v.state == android.os.Environment.MEDIA_MOUNTED) out.add(dir)
+            }
+        } catch (e: Exception) { }
+        try {
+            for (f in activity.getExternalFilesDirs(null)) {
+                val p = f?.absolutePath ?: continue
+                val i = p.indexOf("/Android/data/")
+                if (i > 0 && !p.startsWith("/storage/emulated/")) out.add(p.substring(0, i))
+            }
+        } catch (e: Exception) { }
+        return out.distinct()
     }
 
     // ---------------------------------------------------------------- wallpaper

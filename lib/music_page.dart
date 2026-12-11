@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
 import 'tab_home.dart';
+import 'storage_roots.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -101,7 +102,11 @@ class MusicNode {
   int newest = 0;
   String? cover;
   MusicNode(this.path);
-  String get name => path == musicRoot ? 'main' : baseName(path);
+  String get name => path == musicRoot
+      ? 'main'
+      : sdRoots.contains(path)
+          ? 'SD card'
+          : baseName(path);
 
   /// Every song in this folder and below it.
   List<Track> allSongs() => [
@@ -122,7 +127,10 @@ class MusicTree {
       if (existing != null) return existing;
       final n = nodes[path] = MusicNode(path);
       final parent = _dirOf(path);
-      if (path.startsWith('$musicRoot/') && parent.length >= musicRoot.length) {
+      if (sdRoots.contains(path)) {
+        // A memory card shows as an "SD card" folder on the main level.
+        node(musicRoot).folders.add(n);
+      } else if (path.startsWith('$musicRoot/') || sdRootOf(path) != null) {
         node(parent).folders.add(n);
       }
       return n;
@@ -130,7 +138,7 @@ class MusicTree {
 
     for (final t in tracks) {
       final dir = _dirOf(t.path);
-      if (dir != musicRoot && !dir.startsWith('$musicRoot/')) continue;
+      if (dir != musicRoot && !dir.startsWith('$musicRoot/') && sdRootOf(dir) == null) continue;
       node(dir).songs.add(t);
     }
     void sum(MusicNode n) {
@@ -184,7 +192,7 @@ class MusicNav extends ChangeNotifier {
       return true;
     }
     if (path != musicRoot) {
-      path = _dirOf(path);
+      path = sdRoots.contains(path) ? musicRoot : _dirOf(path);
     } else {
       return false;
     }
@@ -248,8 +256,9 @@ class MusicBarTitle extends StatelessWidget {
           top = '${musicLibrary.tracks.length} songs';
           main = 'Music';
         } else {
-          final rel = musicNav.path.substring(musicRoot.length); // "/Music/x"
-          final parts = ['main', ...rel.split('/').where((s) => s.isNotEmpty)];
+          final sd = sdRootOf(musicNav.path);
+          final rel = musicNav.path.substring((sd ?? musicRoot).length); // "/Music/x"
+          final parts = ['main', if (sd != null) 'SD card', ...rel.split('/').where((s) => s.isNotEmpty)];
           main = parts.removeLast();
           top = '${parts.join('/')}/';
         }
@@ -777,7 +786,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           // The folder may be gone after a rescan: fall back to its nearest
           // parent that still has songs.
           var path = nav.path;
-          while (!tree.nodes.containsKey(path) && path.length > musicRoot.length) {
+          while (!tree.nodes.containsKey(path) && path.length > musicRoot.length && !sdRoots.contains(path)) {
             path = _dirOf(path);
           }
           final node = tree.nodes[path] ?? tree.root;

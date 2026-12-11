@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:audio_metadata_reader/audio_metadata_reader.dart' as meta;
+import 'storage_roots.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -227,7 +228,9 @@ class MusicLibrary extends ChangeNotifier {
     notifyListeners();
 
     final paths = <String>[];
-    await _walk(Directory('/storage/emulated/0'), paths);
+    for (final root in await findStorageRoots()) {
+      await _walk(Directory(root), paths);
+    }
     total = paths.length;
 
     final result = <Track>[];
@@ -376,7 +379,7 @@ class MusicLibrary extends ChangeNotifier {
         final name = baseName(e.path);
         if (name.startsWith('.')) continue;
         if (e is Directory) {
-          if (e.path == '/storage/emulated/0/Android') continue;
+          if (isAppDataDir(e.path)) continue;
           if (name.toLowerCase().contains('whatsapp')) continue;
           await _walk(e, out);
         } else if (e is File && isAudio(e.path)) {

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'tab_home.dart';
+import 'storage_roots.dart';
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -49,7 +50,9 @@ class VideoLibrary extends ChangeNotifier {
     scanning = true;
     notifyListeners();
     final out = <VideoFile>[];
-    await _walk(Directory('/storage/emulated/0'), out);
+    for (final root in await findStorageRoots()) {
+      await _walk(Directory(root), out);
+    }
     files = out;
     scanning = false;
     notifyListeners();
@@ -115,7 +118,7 @@ class VideoLibrary extends ChangeNotifier {
         final name = baseName(e.path);
         if (name.startsWith('.')) continue;
         if (e is Directory) {
-          if (e.path == '/storage/emulated/0/Android') continue;
+          if (isAppDataDir(e.path)) continue;
           await _walk(e, out);
         } else if (e is File && _isVideo(e.path)) {
           try {
@@ -242,7 +245,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(baseName(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
+                Text(folderLabel(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
                 Text('${groups[d]!.length} videos', style: t.bodySmall),
               ],
             ),
@@ -259,7 +262,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           leading: ShapedIcon(v,
               width: v.listIcon, height: v.listIcon, icon: Icons.folder,
               color: appLook.folderColorFor(baseName(d))),
-          title: Text(baseName(d)),
+          title: Text(folderLabel(d)),
           subtitle: Text(
             '${groups[d]!.length} videos • $d',
             maxLines: 1,
@@ -459,7 +462,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? IconButton(icon: const Icon(Icons.arrow_back), onPressed: () => _open(null))
             : null,
         title: inFolder
-            ? PathTitle(top: _folderSummary(), main: baseName(openFolder!))
+            ? PathTitle(top: _folderSummary(), main: folderLabel(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
           if (inFolder)

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'tab_home.dart';
+import 'storage_roots.dart';
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
@@ -171,13 +172,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
   /// Internal storage plus any SD card or USB drive.
   Future<void> _findRoots() async {
-    final roots = [_internal];
-    try {
-      await for (final e in Directory('/storage').list()) {
-        final n = baseName(e.path);
-        if (e is Directory && n != 'emulated' && n != 'self') roots.add(e.path);
-      }
-    } catch (_) {}
+    final roots = await findStorageRoots();
     if (mounted) setState(() => _roots = roots);
   }
 
