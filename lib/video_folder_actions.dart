@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'video_tools_page.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:open_filex/open_filex.dart';
@@ -272,6 +273,7 @@ Future<void> showVideoFileActions(BuildContext context, String path, {VoidCallba
             ),
             const Divider(height: 1),
             if (onPlay != null) item(Icons.play_arrow, 'Play', 'play'),
+            item(Icons.handyman_outlined, 'Video tools (cut, compress, crop, MP3...)', 'tools'),
             item(Icons.movie_edit, 'Edit in video editor', 'edit'),
             item(Icons.share_outlined, 'Send / share', 'share'),
             item(Icons.open_in_new, 'Open with another app', 'open'),
@@ -289,6 +291,8 @@ Future<void> showVideoFileActions(BuildContext context, String path, {VoidCallba
   switch (pick) {
     case 'play':
       onPlay?.call();
+    case 'tools':
+      await showVideoTools(context, path);
     case 'edit':
       await editVideoNow(context, path);
     case 'share':

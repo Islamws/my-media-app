@@ -181,3 +181,18 @@ Future<Poster> _makePoster(String path) async {
     return const Poster('', 0);
   }
 }
+
+/// Saves the sound of a video as an MP3. Null when done, else the error.
+/// Progress comes from [exportProgress]; [cancelExport] stops it.
+Future<String?> extractMp3(String path, String out,
+    {int startMs = 0, int endMs = 0, int kbps = 192}) async {
+  try {
+    final r = await _ch.invokeMethod<String>(
+        'mp3', {'path': path, 'out': out, 'startMs': startMs, 'endMs': endMs, 'kbps': kbps});
+    return r == 'ok' ? null : (r ?? 'Unknown error');
+  } on MissingPluginException {
+    return 'This works on the phone only.';
+  } catch (e) {
+    return '$e';
+  }
+}
