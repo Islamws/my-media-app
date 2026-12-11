@@ -18,6 +18,7 @@ import 'media_view.dart';
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
 import 'photo_tools.dart';
+import 'about_page.dart';
 
 const _photoExts = {
   '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.heic', '.heif',
@@ -1066,6 +1067,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               if (v == 'rescan') photoLibrary.scan();
               if (v == 'hidden') setState(() => _showHidden = !_showHidden);
               if (v == 'look') openAppearance(context);
+              if (v == 'about') openAbout(context);
               if (v == 'hiddenPhotos') {
                 HiddenPhotosPage.open(context, onUnhidden: photoLibrary.add);
               }
@@ -1076,6 +1078,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               const PopupMenuItem(value: 'look', child: Text('Appearance')),
               CheckedPopupMenuItem(
                   value: 'hidden', checked: _showHidden, child: const Text('Show hidden albums')),
+              const PopupMenuItem(value: 'about', child: Text('About')),
             ],
           ),
       ],

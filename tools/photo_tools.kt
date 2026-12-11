@@ -76,6 +76,7 @@ class PhotoTools(private val activity: Activity) {
                 rotate(call.argument<String>("path")!!, call.argument<Int>("degrees") ?: 90)
             }
             "editors" -> background(result) { editors() }
+            "ownApk" -> result.success(activity.applicationInfo.sourceDir)
             "edit" -> background(result) {
                 edit(call.argument<String>("path")!!, call.argument<String>("package"))
             }
@@ -266,7 +267,7 @@ class PhotoTools(private val activity: Activity) {
         val tries = listOf(
             Intent(editI).setPackage(pkg),
             Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, uri)
-                .setClipData(ClipData.newRawUri("", uri)).addFlags(grant).setPackage(pkg),
+                .addFlags(grant).setPackage(pkg).apply { clipData = ClipData.newRawUri("", uri) },
             Intent(Intent.ACTION_VIEW).setDataAndType(uri, "image/*").addFlags(grant).setPackage(pkg))
         val i = tries.firstOrNull { it.resolveActivity(pm) != null }
             ?: return "This app can't open photos"

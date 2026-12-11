@@ -6,6 +6,7 @@ import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
+import 'about_page.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
@@ -810,6 +811,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 _load(keepScroll: true);
               case 'look':
                 openAppearance(context);
+              case 'about':
+                openAbout(context);
               case 'bin':
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
@@ -823,6 +826,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),
             const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
             CheckedPopupMenuItem(value: 'hidden', checked: _showHidden, child: const Text('Show hidden files')),
+            const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
             const PopupMenuDivider(),
             for (final (s, label) in [
               (FmSort.name, 'Sort by name'),
