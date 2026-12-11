@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -407,10 +408,18 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     musicView.load();
     _init();
+    _home = tabHome.listen('music', () {
+      musicNav.searching = false;
+      musicNav.query = '';
+      musicNav.open(musicRoot);
+    });
   }
+
+  late final VoidCallback _home;
 
   @override
   void dispose() {
+    tabHome.removeListener(_home);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

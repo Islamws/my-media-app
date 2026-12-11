@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'library.dart' show player;
@@ -41,11 +42,15 @@ class _YtMusicPageState extends State<YtMusicPage> {
   bool _canGoBack = false;
   bool _failed = false;
   StreamSubscription<bool>? _playing;
+  late final VoidCallback _homeL;
 
   @override
   void initState() {
     super.initState();
     if (widget.isActive) _start();
+    _homeL = tabHome.listen('yt', () {
+      if (_canGoBack) _web?.loadRequest(Uri.parse(_home));
+    });
     // When our own player starts a song, pause YouTube Music.
     _playing = player.playingStream.listen((on) {
       if (on) _web?.runJavaScript(_pauseJs).catchError((_) {});
@@ -60,6 +65,7 @@ class _YtMusicPageState extends State<YtMusicPage> {
 
   @override
   void dispose() {
+    tabHome.removeListener(_homeL);
     _playing?.cancel();
     super.dispose();
   }

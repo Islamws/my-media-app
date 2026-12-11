@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:async';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show player;
@@ -315,7 +316,11 @@ class _HomeShellState extends State<HomeShell> {
             final sel = selectionBars.of(cur);
             return FloatingNavBar(
               selected: _order.indexOf(cur),
-              onSelect: (i) => setState(() => _current = _order[i]),
+              // Tapping a tab also takes it back to its start screen.
+              onSelect: (i) {
+                setState(() => _current = _order[i]);
+                tabHome.go(_order[i]);
+              },
               items: [for (final id in _order) _spec(id).item],
               collapsed: _collapsed && sel == null,
               onExpand: () => setState(() => _collapsed = false),

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:exif/exif.dart';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'selection_bar.dart';
 import 'app_look.dart';
@@ -346,10 +347,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _check();
+    _home = tabHome.listen('photos', () => _openFolder(null));
   }
+
+  late final VoidCallback _home;
 
   @override
   void dispose() {
+    tabHome.removeListener(_home);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

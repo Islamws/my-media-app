@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
@@ -137,7 +138,12 @@ class _FileManagerPageState extends State<FileManagerPage> {
     _findRoots();
     _load();
     _loadViews();
+    _home = tabHome.listen('files', () {
+      if (_dir != _internal || _selecting || _searching) _go(_internal);
+    });
   }
+
+  late final VoidCallback _home;
 
   Future<void> _loadViews() async {
     try {
@@ -157,6 +163,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
   @override
   void dispose() {
+    tabHome.removeListener(_home);
     _sc.dispose();
     super.dispose();
   }

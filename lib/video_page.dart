@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -149,10 +150,16 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _check();
+    _home = tabHome.listen('video', () {
+      if (openFolder != null || _sel.isNotEmpty) _open(null);
+    });
   }
+
+  late final VoidCallback _home;
 
   @override
   void dispose() {
+    tabHome.removeListener(_home);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
