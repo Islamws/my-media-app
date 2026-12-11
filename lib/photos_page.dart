@@ -17,6 +17,7 @@ import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
+import 'photo_tools.dart';
 
 const _photoExts = {
   '.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp', '.heic', '.heif',
@@ -308,8 +309,11 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = (MediaQuery.of(context).devicePixelRatio * 130).round();
-    return Image.file(
+    return ValueListenableBuilder<int>(
+      valueListenable: photoVersion,
+      builder: (context, v, _) => Image.file(
       File(path),
+      key: ValueKey(v),
       fit: BoxFit.cover,
       cacheWidth: px,
       gaplessPlayback: true,
@@ -318,6 +322,7 @@ class _Thumb extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: const Icon(Icons.broken_image_outlined),
       ),
+    ),
     );
   }
 }
@@ -942,9 +947,46 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       SelAction(Icons.content_cut, 'Cut', () => _copyMovePhotos(folder, move: true)),
       SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
       SelAction(Icons.delete_outline, 'Delete', _deleteSelected, danger: true),
+      SelAction(Icons.picture_as_pdf_outlined, 'PDF', () => _pdfSelected(folder)),
+      SelAction(Icons.visibility_off_outlined, 'Hide', _hideSelected),
       if (_selected.length == 1)
         SelAction(Icons.drive_file_rename_outline, 'Rename', () => _renamePhoto(_selected.first)),
     ];
+  }
+
+  /// PDF pages follow the order the photos have on screen.
+  void _pdfSelected(PhotoFolder folder) {
+    final order = [for (final p in folder.photos) if (_selected.contains(p.path)) p.path];
+    photosToPdf(context, order);
+  }
+
+  Future<void> _hideSelected() async {
+    final list = _selected.toList();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(list.length == 1 ? 'Hide this photo?' : 'Hide ${list.length} photos?'),
+        content: const Text('They will disappear from your albums and from other gallery apps. '
+            'Find them in Photos → ⋮ → Hidden photos (opens with your fingerprint).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var n = 0;
+    for (final p in list) {
+      try {
+        await HiddenPhotos.hide(p);
+        photoLibrary.remove(p);
+        n++;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() => _selected.clear());
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(n == list.length ? '$n hidden' : "${list.length - n} couldn't be hidden")));
   }
 
   PreferredSizeWidget _bar(PhotoFolder? folder) {
@@ -1024,8 +1066,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               if (v == 'rescan') photoLibrary.scan();
               if (v == 'hidden') setState(() => _showHidden = !_showHidden);
               if (v == 'look') openAppearance(context);
+              if (v == 'hiddenPhotos') {
+                HiddenPhotosPage.open(context, onUnhidden: photoLibrary.add);
+              }
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(value: 'hiddenPhotos', child: Text('Hidden photos')),
               const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
               const PopupMenuItem(value: 'look', child: Text('Appearance')),
               CheckedPopupMenuItem(
@@ -1140,6 +1186,12 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   Timer? _slideshow;
   final Map<String, TransformationController> _zoom = {};
 
+  @override
+  void initState() {
+    super.initState();
+    photoNotes.load();
+  }
+
   TransformationController _zoomFor(String path) =>
       _zoom.putIfAbsent(path, () => TransformationController());
 
@@ -1211,11 +1263,54 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     final path = _photos[_index].path;
     final moved = await _confirmAndTrash(context, [path]);
     if (moved == 0 || !mounted) return;
+    _dropCurrent();
+  }
+
+  Future<void> _rotate() async {
+    final deg = await askRotation(context);
+    if (deg == null || !mounted) return;
+    final path = _photos[_index].path;
+    if (await rotatePhoto(context, path, deg) && mounted) {
+      _zoom[path]?.value = Matrix4.identity();
+      setState(() => _zoomed = false);
+    }
+  }
+
+  Future<void> _hide() async {
+    final photo = _photos[_index];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hide this photo?'),
+        content: const Text('It will disappear from your albums and from other gallery apps. '
+            'Find it in Photos → ⋮ → Hidden photos (opens with your fingerprint).'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await HiddenPhotos.hide(photo.path);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text("Couldn't hide it: $e")));
+      }
+      return;
+    }
+    photoLibrary.remove(photo.path);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo hidden')));
+    _dropCurrent();
+  }
+
+  /// Takes the current photo out of the pager (after delete or hide).
+  void _dropCurrent() {
     if (_photos.length == 1) {
       Navigator.of(context).pop();
       return;
     }
-    // Rebuild the pager without the deleted photo, staying at the same spot.
     final newIndex = _index >= _photos.length - 1 ? _index - 1 : _index;
     final old = _pages;
     setState(() {
@@ -1225,6 +1320,48 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       _pages = PageController(initialPage: newIndex);
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  Future<void> _more() async {
+    final path = _photos[_index].path;
+    await photoNotes.load();
+    if (!mounted) return;
+    final hasNote = photoNotes.of(path) != null;
+    final v = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            for (final (id, icon, label) in [
+              ('wall', Icons.wallpaper, 'Set as wallpaper'),
+              ('note', Icons.sticky_note_2_outlined, hasNote ? 'Edit note' : 'Add note'),
+              ('pdf', Icons.picture_as_pdf_outlined, 'Make PDF'),
+              ('hide', Icons.visibility_off_outlined, 'Hide'),
+              ('info', Icons.info_outline, 'Details'),
+              ('show', Icons.slideshow, 'Slideshow'),
+            ])
+              ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, id)),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    switch (v) {
+      case 'wall':
+        setAsWallpaper(context, path);
+      case 'note':
+        await editPhotoNote(context, path);
+        if (mounted) setState(() {});
+      case 'pdf':
+        photosToPdf(context, [path]);
+      case 'hide':
+        _hide();
+      case 'info':
+        _showInfo();
+      case 'show':
+        _startSlideshow();
+    }
   }
 
   void _showInfo() {
@@ -1287,6 +1424,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                           tag: path,
                           child: Image.file(
                             File(path),
+                            key: ValueKey('$path#${photoVersion.value}'),
                             fit: BoxFit.contain,
                             // Decode near screen size to keep memory reasonable.
                             cacheWidth: (box.maxWidth *
@@ -1361,7 +1499,37 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                 ),
                 child: SafeArea(
                   top: false,
-                  child: Padding(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  ListenableBuilder(
+                    listenable: photoNotes,
+                    builder: (context, _) {
+                      final note = photoNotes.of(photo.path);
+                      if (note == null) return const SizedBox.shrink();
+                      return GestureDetector(
+                        onTap: () => editPhotoNote(context, photo.path),
+                        child: Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Icon(Icons.sticky_note_2_outlined, color: Colors.white70, size: 18),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(note,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white, fontSize: 14)),
+                            ),
+                          ]),
+                        ),
+                      );
+                    },
+                  ),
+                  Padding(
                     padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -1372,23 +1540,29 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                           onTap: () => _share([photo.path]),
                         ),
                         _BarButton(
-                          icon: Icons.info_outline,
-                          label: 'Details',
-                          onTap: _showInfo,
+                          icon: Icons.auto_fix_high,
+                          label: 'Edit',
+                          onTap: () => editInApp(context, photo.path),
                         ),
                         _BarButton(
-                          icon: Icons.slideshow,
-                          label: 'Slideshow',
-                          onTap: _startSlideshow,
+                          icon: Icons.rotate_right,
+                          label: 'Rotate',
+                          onTap: _rotate,
                         ),
                         _BarButton(
                           icon: Icons.delete_outline,
                           label: 'Delete',
                           onTap: _delete,
                         ),
+                        _BarButton(
+                          icon: Icons.more_horiz,
+                          label: 'More',
+                          onTap: _more,
+                        ),
                       ],
                     ),
                   ),
+                  ]),
                 ),
               ),
             ),

@@ -18,6 +18,7 @@ perms = '''
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <uses-permission android:name="android.permission.SET_WALLPAPER"/>
 '''
 
 services = '''
@@ -411,6 +412,11 @@ class MainActivity : AudioServiceActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/editor")
             .setMethodCallHandler { call, result -> editor.handle(call, result) }
 
+        // Photo viewer: wallpaper, rotate, edit in another app.
+        val photo = PhotoTools(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/photo")
+            .setMethodCallHandler { call, result -> photo.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -754,6 +760,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'video_editor.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'VideoEditor.kt'), 'w', encoding='utf-8').write(src)
     print('added VideoEditor.kt')
+    src = open(os.path.join(here, 'photo_tools.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'PhotoTools.kt'), 'w', encoding='utf-8').write(src)
+    print('added PhotoTools.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
