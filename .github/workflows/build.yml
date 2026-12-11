@@ -4,6 +4,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,3 +37,11 @@ jobs:
         with:
           name: all-in-one-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish public download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk All-in-One.apk
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "All in One - latest" --notes "Latest build"
+          gh release upload apk All-in-One.apk --clobber
+          gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download All-in-One.apk below."

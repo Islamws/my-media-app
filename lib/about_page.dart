@@ -86,7 +86,8 @@ class _AboutPageState extends State<AboutPage> {
       await File(apk).copy(out);
       await SharePlus.instance.share(ShareParams(
         files: [XFile(out, mimeType: 'application/vnd.android.package-archive')],
-        text: 'All in One - music, videos, photos and files in one app.',
+        text: 'All in One - music, videos, photos and files in one app.\n'
+            'Download: https://github.com/Islamws/my-media-app/releases/download/apk/All-in-One.apk',
       ));
     } catch (_) {
       if (mounted) {
