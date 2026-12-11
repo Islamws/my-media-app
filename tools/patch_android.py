@@ -773,6 +773,7 @@ if os.path.exists(_app):
                '    implementation("androidx.media3:media3-transformer:1.8.0")\n'
                '    implementation("androidx.media3:media3-effect:1.8.0")\n'
                '    implementation("androidx.media3:media3-common:1.8.0")\n'
+               '    implementation("de.sciss:jump3r:1.0.5")\n'
                '}\n')
         open(_app, 'w', encoding='utf-8').write(_g)
         print('patched', _app, '(media3)')
