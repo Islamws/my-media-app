@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'tab_home.dart';
 import 'storage_roots.dart';
+import 'music_tabs.dart';
+import 'playlists.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -310,6 +312,11 @@ List<Widget> musicBarActions(BuildContext context) => [
         tooltip: 'Rescan',
         onPressed: musicLibrary.scan,
       ),
+      IconButton(
+        icon: const Icon(Icons.more_vert),
+        tooltip: 'Music tabs',
+        onPressed: () => showMusicTabsSheet(context),
+      ),
     ];
 
 /// View settings for the folder being shown.
@@ -400,6 +407,71 @@ int compareSongs(Track a, Track b) =>
 int compareFolders(MusicNode a, MusicNode b) =>
     a.name.toLowerCase().compareTo(b.name.toLowerCase());
 
+/// One album or artist: its name, a line about it, and its songs.
+class _Group {
+  final String name;
+  final String subtitle;
+  final List<Track> songs;
+  _Group(this.name, this.subtitle, this.songs);
+
+  String? get cover {
+    for (final t in songs) {
+      if (t.cover != null) return t.cover;
+    }
+    return null;
+  }
+}
+
+List<_Group> _albumGroups() {
+  final map = <String, List<Track>>{};
+  for (final t in musicLibrary.tracks) {
+    final key = t.album.trim().isEmpty ? 'Unknown album' : t.album.trim();
+    map.putIfAbsent(key, () => []).add(t);
+  }
+  final out = <_Group>[];
+  map.forEach((name, songs) {
+    songs.sort(compareSongs);
+    final artists = {
+      for (final t in songs)
+        if (t.artist.trim().isNotEmpty) t.artist.trim()
+    };
+    final one = artists.length == 1 ? artists.first : null;
+    out.add(_Group(
+        name, '${songs.length} songs${one == null ? '' : ' • $one'}', songs));
+  });
+  out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return out;
+}
+
+List<_Group> _artistGroups() {
+  final map = <String, List<Track>>{};
+  for (final t in musicLibrary.tracks) {
+    final key = t.artist.trim().isEmpty ? 'Unknown artist' : t.artist.trim();
+    map.putIfAbsent(key, () => []).add(t);
+  }
+  final out = <_Group>[];
+  map.forEach((name, songs) {
+    songs.sort(compareSongs);
+    final albums = {
+      for (final t in songs)
+        if (t.album.trim().isNotEmpty) t.album.trim()
+    };
+    out.add(_Group(
+        name,
+        '${songs.length} songs${albums.isEmpty ? '' : ' • ${albums.length} albums'}',
+        songs));
+  });
+  out.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  return out;
+}
+
+_Group? _groupNamed(List<_Group> groups, String name) {
+  for (final g in groups) {
+    if (g.name == name) return g;
+  }
+  return null;
+}
+
 class MusicPage extends StatefulWidget {
   final bool isActive;
   const MusicPage({super.key, required this.isActive});
@@ -416,12 +488,22 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     musicView.load();
+    musicTabs.load();
+    playlistStore.load();
+    musicTabs.addListener(_tabsChanged);
     _init();
     _home = tabHome.listen('music', () {
       musicNav.searching = false;
       musicNav.query = '';
       musicNav.open(musicRoot);
+      musicDetail.close();
     });
+  }
+
+  /// Switching or choosing tabs closes whatever album, artist or playlist
+  /// was open inside the old one.
+  void _tabsChanged() {
+    if (musicDetail.isOpen) musicDetail.close();
   }
 
   late final VoidCallback _home;
@@ -429,6 +511,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     tabHome.removeListener(_home);
+    musicTabs.removeListener(_tabsChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -739,6 +822,382 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     );
   }
 
+  // ---------------------------------------------------------- music tabs
+
+  /// All songs in one flat list.
+  Widget _songsTab() {
+    final list = [...musicLibrary.tracks]..sort(compareSongs);
+    if (list.isEmpty) {
+      return Center(
+        child: Text(
+            musicLibrary.scanning ? 'Looking for songs...' : 'No songs found'),
+      );
+    }
+    return _flatSongs(list);
+  }
+
+  Widget _albumsTab() {
+    final groups = _albumGroups();
+    if (groups.isEmpty) return const Center(child: Text('No albums found'));
+    return _groupList(groups,
+        circle: false, open: (name) => musicDetail.openAlbum(name));
+  }
+
+  Widget _artistsTab() {
+    final groups = _artistGroups();
+    if (groups.isEmpty) return const Center(child: Text('No artists found'));
+    return _groupList(groups,
+        circle: true, open: (name) => musicDetail.openArtist(name));
+  }
+
+  Widget _groupList(List<_Group> groups,
+      {required bool circle, required void Function(String) open}) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return ListView.builder(
+      padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
+      itemCount: groups.length,
+      itemBuilder: (context, i) {
+        final g = groups[i];
+        return _groupRow(
+          g,
+          circle: circle,
+          onTap: () => open(g.name),
+          onPlay: () => playQueue(g.songs, 0),
+        );
+      },
+    );
+  }
+
+  Widget _groupRow(_Group g,
+      {required bool circle,
+      required VoidCallback onTap,
+      required VoidCallback onPlay}) {
+    final s = musicView.listCover * 0.8;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+        child: Row(
+          children: [
+            Cover(
+                path: g.cover,
+                size: s,
+                radius: circle ? s / 2 : musicView.radiusFor(s)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(g.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyLarge),
+                  Text(g.subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.play_circle_outline),
+              tooltip: 'Play',
+              onPressed: onPlay,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _albumDetail(String name) {
+    final g = _groupNamed(_albumGroups(), name);
+    if (g == null) return _albumsTab();
+    return _songDetail(g.name, g.subtitle, g.songs);
+  }
+
+  Widget _artistDetail(String name) {
+    final g = _groupNamed(_artistGroups(), name);
+    if (g == null) return _artistsTab();
+    return _songDetail(g.name, g.subtitle, g.songs);
+  }
+
+  /// The songs of one album or artist, with a small header to go back.
+  Widget _songDetail(String title, String subtitle, List<Track> songs) {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Column(
+      children: [
+        _detailHeader(title, subtitle,
+            onPlayAll: songs.isEmpty ? null : () => playQueue(songs, 0)),
+        Expanded(
+          child: songs.isEmpty
+              ? const Center(child: Text('No songs'))
+              : ListView.builder(
+                  padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
+                  itemCount: songs.length,
+                  itemExtent: musicView.listCover + 16,
+                  itemBuilder: (context, i) =>
+                      _songTile(songs[i], () => playQueue(songs, i)),
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _detailHeader(String title, String subtitle,
+      {VoidCallback? onPlayAll}) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 6, 0),
+      child: Row(
+        children: [
+          IconButton(
+            icon: const Icon(Icons.arrow_back),
+            tooltip: 'Back',
+            onPressed: musicDetail.close,
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleMedium),
+                Text(subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: const Icon(Icons.play_circle_outline),
+            tooltip: 'Play all',
+            onPressed: onPlayAll,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _playlistsTab() {
+    final bottom = MediaQuery.of(context).padding.bottom;
+    if (playlistStore.items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.queue_music, size: 56),
+              const SizedBox(height: 12),
+              const Text('No playlists yet', textAlign: TextAlign.center),
+              const SizedBox(height: 4),
+              Text('Hold a song and choose "Add to playlist".',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 14),
+              FilledButton.tonal(
+                onPressed: () => newPlaylistDialog(context),
+                child: const Text('New playlist'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
+      itemCount: playlistStore.items.length + 1,
+      itemBuilder: (context, i) {
+        if (i == playlistStore.items.length) {
+          return ListTile(
+            leading: const Icon(Icons.add),
+            title: const Text('New playlist'),
+            onTap: () => newPlaylistDialog(context),
+          );
+        }
+        final p = playlistStore.items[i];
+        final s = musicView.listCover * 0.8;
+        return InkWell(
+          onTap: () => musicDetail.openPlaylist(p.name),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+            child: Row(
+              children: [
+                Container(
+                  width: s,
+                  height: s,
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(musicView.radiusFor(s)),
+                  ),
+                  child: Icon(Icons.queue_music,
+                      size: s * 0.5,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyLarge),
+                      Text('${p.paths.length} songs',
+                          style: Theme.of(context).textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Playlist options',
+                  onSelected: (v) => _playlistMenu(p, v),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'rename', child: Text('Rename')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _playlistMenu(Playlist p, String action) async {
+    if (action == 'rename') {
+      final old = p.name;
+      final name = await playlistNameDialog(context,
+          title: 'Rename playlist', initial: old);
+      if (name == null || !mounted) return;
+      playlistStore.rename(p, name);
+      if (musicDetail.playlist == old) musicDetail.openPlaylist(p.name);
+      return;
+    }
+    if (action == 'delete') {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Delete "${p.name}"?'),
+          content: const Text('The songs stay on your phone.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Delete'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+      if (musicDetail.playlist == p.name) musicDetail.close();
+      playlistStore.remove(p);
+    }
+  }
+
+  Widget _playlistDetail(String name) {
+    final p = playlistStore.byName(name);
+    if (p == null) return _playlistsTab();
+    final songs = playlistStore.tracksOf(p);
+    final bottom = MediaQuery.of(context).padding.bottom;
+    return Column(
+      children: [
+        _detailHeader(p.name, '${songs.length} songs',
+            onPlayAll: songs.isEmpty ? null : () => playQueue(songs, 0)),
+        Expanded(
+          child: songs.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.queue_music, size: 56),
+                        const SizedBox(height: 12),
+                        const Text('No songs in this playlist yet',
+                            textAlign: TextAlign.center),
+                        const SizedBox(height: 4),
+                        Text('Hold a song and choose "Add to playlist".',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
+                  itemCount: songs.length,
+                  itemExtent: musicView.listCover + 16,
+                  itemBuilder: (context, i) {
+                    final t = songs[i];
+                    final s = musicView.listCover;
+                    return CurrentSong(
+                      path: t.path,
+                      builder: (context, current, playing) => InkWell(
+                        onTap: () => playQueue(songs, i),
+                        onLongPress: () => showSongActions(context, t),
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
+                          child: Row(
+                            children: [
+                              Cover(
+                                  path: t.cover,
+                                  size: s,
+                                  radius: musicView.radiusFor(s)),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(t.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyLarge
+                                            ?.copyWith(
+                                                color: current
+                                                    ? Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                    : null)),
+                                    Text(
+                                        t.artist.isEmpty
+                                            ? baseName(t.path)
+                                            : t.artist,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodySmall),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.remove_circle_outline,
+                                    size: 20),
+                                tooltip: 'Remove from playlist',
+                                onPressed: () =>
+                                    playlistStore.removeSong(p, t.path),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!granted) {
@@ -766,7 +1225,8 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge([musicLibrary, musicView, musicNav]),
+      listenable: Listenable.merge(
+          [musicLibrary, musicView, musicNav, musicTabs, musicDetail, playlistStore]),
       builder: (context, _) {
         final tree = musicTree();
         final nav = musicNav;
@@ -782,6 +1242,20 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               .toList()
             ..sort(compareSongs);
           body = _flatSongs(list);
+        } else if (musicTabs.current == MusicTab.songs) {
+          body = _songsTab();
+        } else if (musicTabs.current == MusicTab.albums) {
+          body = musicDetail.showsIn(MusicTab.albums)
+              ? _albumDetail(musicDetail.album!)
+              : _albumsTab();
+        } else if (musicTabs.current == MusicTab.artists) {
+          body = musicDetail.showsIn(MusicTab.artists)
+              ? _artistDetail(musicDetail.artist!)
+              : _artistsTab();
+        } else if (musicTabs.current == MusicTab.playlists) {
+          body = musicDetail.showsIn(MusicTab.playlists)
+              ? _playlistDetail(musicDetail.playlist!)
+              : _playlistsTab();
         } else {
           // The folder may be gone after a rescan: fall back to its nearest
           // parent that still has songs.
@@ -793,12 +1267,19 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           body = _levelView(node);
         }
         return PopScope(
-          canPop: nav.atRoot || !widget.isActive,
+          canPop: (nav.atRoot && !musicDetail.isOpen) || !widget.isActive,
           onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) nav.back();
+            if (didPop) return;
+            if (musicDetail.isOpen) {
+              musicDetail.close();
+            } else {
+              nav.back();
+            }
           },
           child: Column(
             children: [
+              // Only with two or more tabs: one tab keeps the screen as it is.
+              if (musicTabs.showsBar) const MusicTabBar(),
               _scanBanner(),
               Expanded(child: body),
             ],

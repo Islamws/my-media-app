@@ -6,6 +6,7 @@ import 'cover_picker.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
 import 'file_ops.dart';
 import 'library.dart';
+import 'playlists.dart';
 import 'trash.dart';
 import 'trim_page.dart';
 
@@ -52,6 +53,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
               item(Icons.add_photo_alternate_outlined, t.cover == null ? 'Add cover' : 'Change cover', 'cover'),
               item(Icons.sell_outlined, canTag ? 'Edit tags' : 'Edit tags (MP3, M4A, FLAC only)', 'tags',
                   enabled: canTag),
+              item(Icons.playlist_add, 'Add to playlist', 'playlist'),
               item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
               item(Icons.copy, 'Copy to…', 'copy'),
               item(Icons.drive_file_move_outline, 'Move to… (cut)', 'move'),
@@ -74,6 +76,8 @@ Future<void> showSongActions(BuildContext context, Track t) async {
       await changeCover(context, t);
     case 'tags':
       await _editTags(context, t);
+    case 'playlist':
+      await showAddToPlaylist(context, t);
     case 'rename':
       await _rename(context, t);
     case 'copy':
