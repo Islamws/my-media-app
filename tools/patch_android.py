@@ -65,12 +65,33 @@ open('android/app/src/main/res/raw/keep.xml', 'w', encoding='utf-8').write('''<?
 ''')
 gp = 'android/app/build.gradle.kts'
 g = open(gp, encoding='utf-8').read()
+DEBUG_SIGN = '            signingConfig = signingConfigs.getByName("debug")'
+RELEASE_SIGN = '''            // A real release key when CI wrote one (android/key.properties), so
+            // every build keeps the same signature and installs over the last one.
+            val keyProps = java.util.Properties()
+            val keyFile = rootProject.file("key.properties")
+            if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
+            signingConfig = if (keyProps.getProperty("storeFile") != null) {
+                signingConfigs.create("allinoneRelease") {
+                    storeFile = file(keyProps.getProperty("storeFile")!!)
+                    storePassword = keyProps.getProperty("storePassword")
+                    keyAlias = keyProps.getProperty("keyAlias")
+                    keyPassword = keyProps.getProperty("keyPassword")
+                }
+            } else {
+                // No key on this machine: fall back to the debug key.
+                signingConfigs.getByName("debug")
+            }'''
+if 'allinoneRelease' not in g:
+    if DEBUG_SIGN not in g:
+        raise SystemExit('release signing line not found in build.gradle.kts')
+    g = g.replace(DEBUG_SIGN, RELEASE_SIGN, 1)
 if 'isShrinkResources' not in g:
-    g = g.replace('signingConfig = signingConfigs.getByName("debug")',
-                  'signingConfig = signingConfigs.getByName("debug")\n'
+    g = g.replace(RELEASE_SIGN,
+                  RELEASE_SIGN + '\n'
                   '            // Keep every resource (icons are looked up by name).\n'
                   '            isShrinkResources = false', 1)
-    open(gp, 'w', encoding='utf-8').write(g)
+open(gp, 'w', encoding='utf-8').write(g)
 
 # 2) MainActivity: extends AudioServiceActivity (background music) and
 #    answers the "allinone/apps" channel used by the Apps screen.

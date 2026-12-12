@@ -24,6 +24,29 @@ jobs:
         run: flutter create . --platforms=android --org com.islamws --project-name all_in_one
       - name: Patch Android project
         run: python3 tools/patch_android.py
+      # The release APK is signed with the key saved in the repository secrets,
+      # so every build has the same signature and installs over the last one.
+      # With no secret set, the generated gradle falls back to the debug key.
+      - name: Use the saved signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "No signing key in the repository secrets: the APK will use the debug key."
+            exit 0
+          fi
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/key.properties
+          echo "Release APK will be signed with the saved key."
+
       - run: flutter pub get
       - name: Build APK (with retries)
         run: |
