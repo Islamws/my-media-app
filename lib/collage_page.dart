@@ -153,6 +153,13 @@ List<CollageTemplate> templatesFor(int count, String group) =>
 
 /// Everything needed to draw a collage, shared by the preview and the file
 /// that gets saved, so what he sees is what he gets.
+class _CellCrop {
+  final double zoom;
+  // Photo offset as a fraction of the cell dimensions.
+  final Offset pan;
+  const _CellCrop([this.zoom = 1, this.pan = Offset.zero]);
+}
+
 class CollageSpec {
   final CollageTemplate template;
   final CollageShape shape;
@@ -163,6 +170,7 @@ class CollageSpec {
   final Color background;
   final ui.Image? backgroundImage;
   final List<ui.Image?> images;
+  final Map<int, _CellCrop> crops;
 
   const CollageSpec({
     required this.template,
@@ -174,21 +182,44 @@ class CollageSpec {
     required this.background,
     required this.backgroundImage,
     required this.images,
+    required this.crops,
   });
 }
 
-/// Draws [img] filling [dst] without stretching it.
-void _cover(Canvas c, ui.Image img, Rect dst) {
-  final iw = img.width.toDouble();
-  final ih = img.height.toDouble();
-  if (iw <= 0 || ih <= 0) return;
-  final scale = math.max(dst.width / iw, dst.height / ih);
-  final sw = (dst.width / scale).clamp(1.0, iw);
-  final sh = (dst.height / scale).clamp(1.0, ih);
-  final src = Rect.fromCenter(
-      center: Offset(iw / 2, ih / 2), width: sw, height: sh);
-  c.drawImageRect(
-      img, src, dst, Paint()..filterQuality = FilterQuality.medium);
+// One geometry for the preview, its gesture targets, and the exported PNG.
+Rect _cellRect(CollageSpec spec, Size size, int index) {
+  final border = spec.border * 0.08 * size.width;
+  final w = size.width - 2 * border;
+  final h = size.height - 2 * border;
+  final n = spec.template.cells[index];
+  return Rect.fromLTWH(border + n.left * w, border + n.top * h,
+      n.width * w, n.height * h).deflate(spec.spacing * 0.025 * size.width);
+}
+
+Size _coveredSize(ui.Image image, Size cell, double zoom) {
+  final scale = math.max(cell.width / image.width, cell.height / image.height);
+  return Size(image.width * scale * zoom, image.height * scale * zoom);
+}
+
+Offset _clampPan(ui.Image image, Size cell, _CellCrop crop) {
+  final cover = _coveredSize(image, cell, crop.zoom);
+  final x = math.max(0.0, (cover.width / cell.width - 1) / 2);
+  final y = math.max(0.0, (cover.height / cell.height - 1) / 2);
+  return Offset(crop.pan.dx.clamp(-x, x), crop.pan.dy.clamp(-y, y));
+}
+
+/// Draw the full image and clip its overflow without changing its aspect.
+void _cover(Canvas canvas, ui.Image image, Rect cell,
+    [_CellCrop crop = const _CellCrop()]) {
+  final cover = _coveredSize(image, cell.size, crop.zoom);
+  final pan = _clampPan(image, cell.size, crop);
+  final center = cell.center + Offset(pan.dx * cell.width, pan.dy * cell.height);
+  canvas.save();
+  canvas.clipRect(cell);
+  canvas.drawImageRect(image, Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromCenter(center: center, width: cover.width, height: cover.height),
+      Paint()..filterQuality = FilterQuality.medium);
+  canvas.restore();
 }
 
 Path _shapePath(CollageShape shape, Rect r, double corner) {
@@ -242,32 +273,19 @@ class CollagePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
-    final h = size.height;
     canvas.drawRect(Offset.zero & size, Paint()..color = spec.background);
     final bg = spec.backgroundImage;
     if (bg != null) _cover(canvas, bg, Offset.zero & size);
 
-    final b = spec.border * 0.08 * w;
-    final content =
-        Rect.fromLTWH(b, b, math.max(1, w - 2 * b), math.max(1, h - 2 * b));
-    final gap = spec.spacing * 0.05 * w;
     final corner = spec.corner * 0.06 * w;
-    final cells = spec.template.cells;
-
-    for (var i = 0; i < cells.length; i++) {
-      final n = cells[i];
-      final r = Rect.fromLTWH(
-        content.left + n.left * content.width,
-        content.top + n.top * content.height,
-        n.width * content.width,
-        n.height * content.height,
-      ).deflate(gap / 2);
+    for (var i = 0; i < spec.template.cells.length; i++) {
+      final r = _cellRect(spec, size, i);
       if (r.width <= 1 || r.height <= 1) continue;
       canvas.save();
       canvas.clipPath(_shapePath(spec.shape, r, corner));
       final img = i < spec.images.length ? spec.images[i] : null;
       if (img != null) {
-        _cover(canvas, img, r);
+        _cover(canvas, img, r, spec.crops[i] ?? const _CellCrop());
       } else {
         canvas.drawRect(r, Paint()..color = const Color(0xFF3B3B42));
       }
@@ -354,6 +372,10 @@ class _CollagePageState extends State<CollagePage> {
   List<ui.Image?> _images = const [];
   ui.Image? _backgroundImage;
   bool _saving = false;
+  bool _loading = false;
+  int _loadGeneration = 0;
+  final Map<int, _CellCrop> _crops = {};
+
 
   @override
   void initState() {
@@ -395,22 +417,30 @@ class _CollagePageState extends State<CollagePage> {
 
   /// Decodes what is picked, once, for both the preview and the saved file.
   Future<void> _load() async {
-    final old = _images;
-    final oldBg = _backgroundImage;
+    final gen = ++_loadGeneration;
+    final paths = List<String>.of(_picked);
+    final background = _backgroundPhoto;
+    _loading = true;
     final images = <ui.Image?>[];
-    for (final p in _picked) {
+    for (final p in paths) {
       images.add(await _decode(p, 1000));
+      if (gen != _loadGeneration || !mounted) break;
     }
     ui.Image? bg;
-    if (_backgroundPhoto != null) bg = await _decode(_backgroundPhoto!, 1000);
-    if (!mounted) {
+    if (mounted && gen == _loadGeneration && background != null) {
+      bg = await _decode(background, 1000);
+    }
+    if (!mounted || gen != _loadGeneration) {
       for (final i in images) {
         i?.dispose();
       }
       bg?.dispose();
       return;
     }
+    final old = _images;
+    final oldBg = _backgroundImage;
     setState(() {
+      _loading = false;
       _images = images;
       _backgroundImage = bg;
     });
@@ -437,6 +467,7 @@ class _CollagePageState extends State<CollagePage> {
       background: _background,
       backgroundImage: _backgroundImage,
       images: _images,
+      crops: Map.of(_crops),
     );
   }
 
@@ -452,6 +483,7 @@ class _CollagePageState extends State<CollagePage> {
         _picked.add(path);
       }
       _choice = 0;
+      _crops.clear();
     });
     _load();
   }
@@ -540,6 +572,7 @@ class _CollagePageState extends State<CollagePage> {
                 TextButton(
                   onPressed: () => setState(() {
                     _picked.clear();
+                    _crops.clear();
                     _load();
                   }),
                   child: const Text('Clear'),
@@ -588,109 +621,114 @@ class _CollagePageState extends State<CollagePage> {
           ),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-            16, 8, 16, 16 + MediaQuery.of(context).padding.bottom),
-        children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: AspectRatio(
-                aspectRatio: 1 / _aspect.ratio,
-                child: Container(
-                  clipBehavior: Clip.antiAlias,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: scheme.outlineVariant),
-                  ),
-                  child: spec == null
-                      ? const SizedBox()
-                      : CustomPaint(painter: CollagePainter(spec)),
+      body: LayoutBuilder(builder: (context, bounds) {
+        final ratio = 1 / _aspect.ratio;
+        final width = math.min(520.0, math.min(bounds.maxWidth - 32,
+            bounds.maxHeight * 0.52 * ratio));
+        return Column(children: [
+          const SizedBox(height: 8),
+          if (width > 0 && spec != null)
+            SizedBox(width: width, height: width / ratio, child: _preview(spec)),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 6),
+            child: Text('Pinch to zoom, drag to move'),
+          ),
+          Expanded(child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              _section(
+                'Layout',
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final g in collageGroups)
+                          ChoiceChip(
+                            label: Text(g),
+                            selected: _group == g,
+                            onSelected: (_) => setState(() {
+                              if (_group == g) return;
+                              _crops.clear();
+                              _group = g;
+                              _choice = 0;
+                            }),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 64,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: templates.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, i) => GestureDetector(
+                          onTap: () => setState(() {
+                            if (_choice == i) return;
+                            _choice = i;
+                            _crops.clear();
+                          }),
+                          child: _LayoutThumb(templates[i], _shape, i == _choice),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
-          ),
-          _section(
-            'Layout',
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+              _section(
+                'Shape',
                 Wrap(
                   spacing: 8,
+                  runSpacing: 8,
                   children: [
-                    for (final g in collageGroups)
+                    for (final s in CollageShape.values)
                       ChoiceChip(
-                        label: Text(g),
-                        selected: _group == g,
-                        onSelected: (_) => setState(() {
-                          _group = g;
-                          _choice = 0;
-                        }),
+                        label: Text(shapeLabel(s)),
+                        selected: _shape == s,
+                        onSelected: (_) => setState(() => _shape = s),
                       ),
                   ],
                 ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 64,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: templates.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                    itemBuilder: (_, i) => GestureDetector(
-                      onTap: () => setState(() => _choice = i),
-                      child: _LayoutThumb(templates[i], _shape, i == _choice),
-                    ),
-                  ),
+              ),
+              _section(
+                'Size',
+                SegmentedButton<CollageAspect>(
+                  segments: [
+                    for (final a in CollageAspect.values)
+                      ButtonSegment(value: a, label: Text(a.label)),
+                  ],
+                  selected: {_aspect},
+                  onSelectionChanged: (s) => setState(() {
+                    if (_aspect == s.first) return;
+                    _aspect = s.first;
+                    _crops.clear();
+                  }),
                 ),
-              ],
-            ),
-          ),
-          _section(
-            'Shape',
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final s in CollageShape.values)
-                  ChoiceChip(
-                    label: Text(shapeLabel(s)),
-                    selected: _shape == s,
-                    onSelected: (_) => setState(() => _shape = s),
-                  ),
-              ],
-            ),
-          ),
-          _section(
-            'Size',
-            SegmentedButton<CollageAspect>(
-              segments: [
-                for (final a in CollageAspect.values)
-                  ButtonSegment(value: a, label: Text(a.label)),
-              ],
-              selected: {_aspect},
-              onSelectionChanged: (s) => setState(() => _aspect = s.first),
-            ),
-          ),
-          _section(
-            'Spacing',
-            _slider(_spacing, (v) => setState(() => _spacing = v)),
-          ),
-          _section(
-            'Border',
-            _slider(_border, (v) => setState(() => _border = v)),
-          ),
-          _section(
-            'Corners',
-            _slider(_corner, (v) => setState(() => _corner = v)),
-          ),
-          _section('Background', _backgroundRow(scheme)),
-        ],
-      ),
+              ),
+              _section(
+                'Spacing',
+                _slider(_spacing, (v) => setState(() => _spacing = v)),
+              ),
+              _section(
+                'Border',
+                _slider(_border, (v) => setState(() => _border = v)),
+              ),
+              _section(
+                'Corners',
+                _slider(_corner, (v) => setState(() => _corner = v)),
+              ),
+              _section('Background', _backgroundRow(scheme)),
+            ],
+          )),
+        ]);
+      }),
       bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: FilledButton.icon(
-            onPressed: _saving ? null : _save,
+            onPressed: _saving || _loading ? null : _save,
             icon: _saving
                 ? const SizedBox(
                     width: 18,
@@ -700,6 +738,35 @@ class _CollagePageState extends State<CollagePage> {
             label: Text(_saving ? 'Saving...' : 'Save to gallery'),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _preview(CollageSpec spec) => ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: LayoutBuilder(builder: (context, box) {
+          final size = box.biggest;
+          return Stack(fit: StackFit.expand, children: [
+            CustomPaint(painter: CollagePainter(spec)),
+            if (!_loading)
+              for (var i = 0; i < spec.images.length && i < spec.template.cells.length; i++)
+                if (spec.images[i] != null)
+                  _gestureCell(spec, size, i, spec.images[i]!),
+          ]);
+        }),
+      );
+
+  Widget _gestureCell(CollageSpec spec, Size size, int index, ui.Image image) {
+    final rect = _cellRect(spec, size, index);
+    if (rect.width <= 1 || rect.height <= 1) return const SizedBox.shrink();
+    return Positioned.fromRect(
+      rect: rect,
+      child: _CropGesture(
+        key: ValueKey(index),
+        crop: spec.crops[index] ?? const _CellCrop(),
+        image: image,
+        cell: rect.size,
+        onCrop: (crop) => setState(() => _crops[index] = crop),
       ),
     );
   }
@@ -787,7 +854,7 @@ class _CollagePageState extends State<CollagePage> {
 
   Future<void> _save() async {
     final spec = _spec();
-    if (spec == null || _saving) return;
+    if (spec == null || _saving || _loading) return;
     setState(() => _saving = true);
     String? path;
     String? problem;
@@ -808,8 +875,9 @@ class _CollagePageState extends State<CollagePage> {
       String two(int n) => n.toString().padLeft(2, '0');
       final name = 'Collage ${now.year}-${two(now.month)}-${two(now.day)} '
           '${two(now.hour)}.${two(now.minute)}.${two(now.second)}.png';
-      path = '$collageFolder/$name';
-      await File(path).writeAsBytes(data.buffer.asUint8List(), flush: true);
+      final output = '$collageFolder/$name';
+      await File(output).writeAsBytes(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes), flush: true);
+      path = output;
       await _convert
           .invokeMethod('mediaScan', {'paths': [path]})
           .catchError((_) => null);
@@ -825,4 +893,42 @@ class _CollagePageState extends State<CollagePage> {
       _snack('Saved to ${baseName(collageFolder)}/${baseName(path)}');
     }
   }
+}
+
+// Retain the start values across preview rebuilds during a gesture.
+class _CropGesture extends StatefulWidget {
+  final _CellCrop crop;
+  final ui.Image image;
+  final Size cell;
+  final ValueChanged<_CellCrop> onCrop;
+  const _CropGesture({super.key, required this.crop, required this.image,
+    required this.cell, required this.onCrop});
+
+  @override
+  State<_CropGesture> createState() => _CropGestureState();
+}
+
+class _CropGestureState extends State<_CropGesture> {
+  _CellCrop _start = const _CellCrop();
+  Offset _anchor = Offset.zero;
+
+  Offset _normalized(Offset point) => Offset(
+      point.dx / widget.cell.width - 0.5, point.dy / widget.cell.height - 0.5);
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onScaleStart: (d) {
+      _start = _CellCrop(widget.crop.zoom,
+          _clampPan(widget.image, widget.cell, widget.crop));
+      _anchor = _normalized(d.localFocalPoint);
+    },
+    onScaleUpdate: (d) {
+      final zoom = (_start.zoom * d.scale).clamp(1.0, 6.0).toDouble();
+      final pan = _normalized(d.localFocalPoint) -
+          (_anchor - _start.pan) * (zoom / _start.zoom);
+      final crop = _CellCrop(zoom, pan);
+      widget.onCrop(_CellCrop(zoom, _clampPan(widget.image, widget.cell, crop)));
+    },
+  );
 }
