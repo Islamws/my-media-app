@@ -192,7 +192,7 @@ class GlassPill extends StatelessWidget {
           ),
           child: ColoredBox(
             color: dark ? const Color(0xA6070811) : const Color(0xC4FFFFFF),
-            child: child,
+            child: borderRadius == null ? child : Material(type: MaterialType.transparency, child: child),
           ),
         ),
       ),
