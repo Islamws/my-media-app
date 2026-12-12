@@ -24,9 +24,7 @@ jobs:
         run: flutter create . --platforms=android --org com.islamws --project-name all_in_one
       - name: Patch Android project
         run: python3 tools/patch_android.py
-      # The release APK is signed with the key saved in the repository secrets,
-      # so every build has the same signature and installs over the last one.
-      # With no secret set, the generated gradle falls back to the debug key.
+      # Release builds in CI must use the same key. Never publish a debug APK.
       - name: Use the saved signing key
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -34,10 +32,11 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE_B64" ]; then
-            echo "No signing key in the repository secrets: the APK will use the debug key."
-            exit 0
-          fi
+          : "${KEYSTORE_B64:?Missing Android release keystore}"
+          : "${STORE_PASS:?Missing Android keystore password}"
+          : "${KEY_ALIAS:?Missing Android key alias}"
+          : "${KEY_PASS:?Missing Android key password}"
+          umask 077
           printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/release.jks
           {
             echo "storeFile=release.jks"
@@ -56,11 +55,21 @@ jobs:
             sleep 60
           done
           exit 1 
+      - name: Verify APK signing certificate
+        run: |
+          apk_signer=$(find "${ANDROID_HOME:?Android SDK not found}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$apk_signer"
+          report=$("$apk_signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          printf '%s\n' "$report" | grep -Fx 'Signer #1 certificate SHA-256 digest: fdcd15f33d69b8574f053d70d875b1eab4384bdc9d3765d896a253bf58a8aec4'
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f android/app/release.jks android/key.properties
       - uses: actions/upload-artifact@v4
         with:
           name: all-in-one-apk
           path: build/app/outputs/flutter-apk/app-release.apk
       - name: Publish public download link
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

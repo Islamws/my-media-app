@@ -68,7 +68,7 @@ g = open(gp, encoding='utf-8').read()
 DEBUG_SIGN = '            signingConfig = signingConfigs.getByName("debug")'
 RELEASE_SIGN = '''            // A real release key when CI wrote one (android/key.properties), so
             // every build keeps the same signature and installs over the last one.
-            val keyProps = java.util.Properties()
+            val keyProps = Properties()
             val keyFile = rootProject.file("key.properties")
             if (keyFile.exists()) keyFile.inputStream().use { keyProps.load(it) }
             signingConfig = if (keyProps.getProperty("storeFile") != null) {
@@ -82,6 +82,8 @@ RELEASE_SIGN = '''            // A real release key when CI wrote one (android/k
                 // No key on this machine: fall back to the debug key.
                 signingConfigs.getByName("debug")
             }'''
+if 'import java.util.Properties' not in g:
+    g = 'import java.util.Properties\n\n' + g
 if 'allinoneRelease' not in g:
     if DEBUG_SIGN not in g:
         raise SystemExit('release signing line not found in build.gradle.kts')
