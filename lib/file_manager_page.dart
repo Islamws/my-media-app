@@ -18,6 +18,7 @@ import 'archive_ops.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart';
 import 'documents_page.dart';
+import 'editor/editor_native.dart' show Poster, videoPoster;
 import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
@@ -690,7 +691,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                leading: _EntryIcon(entry: e, size: 40),
+                leading: FileEntryIcon(entry: e, size: 40),
                 title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               const Divider(height: 1),
@@ -970,7 +971,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, box) => _EntryIcon(
+                    builder: (_, box) => FileEntryIcon(
                       entry: e,
                       size: box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight,
                     ),
@@ -993,7 +994,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
       child: ListTile(
         selected: highlighted,
         selectedTileColor: scheme.primary.withValues(alpha: 0.15),
-        leading: _EntryIcon(entry: e, size: 44),
+        leading: FileEntryIcon(entry: e, size: 44),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(subtitle, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
         trailing: _selecting
@@ -1135,11 +1136,15 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
 // ---------------------------------------------------------------- pieces
 
-/// Folder/type icon, or a small preview for photos.
-class _EntryIcon extends StatelessWidget {
+/// Loads a video's poster frame. Replaceable in tests.
+typedef VideoPosterLoader = Future<Poster> Function(String path);
+
+/// Folder/type icon, or a small preview for photos and videos.
+class FileEntryIcon extends StatelessWidget {
   final Entry entry;
   final double size;
-  const _EntryIcon({required this.entry, required this.size});
+  final VideoPosterLoader? poster;
+  const FileEntryIcon({super.key, required this.entry, required this.size, this.poster});
 
   @override
   Widget build(BuildContext context) {
@@ -1156,17 +1161,56 @@ class _EntryIcon extends StatelessWidget {
       ),
       child: Icon(icon, color: color, size: size * 0.6),
     );
-    if (entry.kind != Kind.image) return fallback;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.2),
-      child: Image.file(
-        File(entry.path),
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
-        errorBuilder: (_, __, ___) => fallback,
-      ),
+    if (entry.kind == Kind.image) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(size * 0.2),
+        child: Image.file(
+          File(entry.path),
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+          errorBuilder: (_, __, ___) => fallback,
+        ),
+      );
+    }
+    if (entry.kind != Kind.video) return fallback;
+    // A frame from the video instead of the generic movie icon.
+    return FutureBuilder<Poster>(
+      future: (poster ?? videoPoster)(entry.path),
+      builder: (context, snap) {
+        final frame = snap.data?.image ?? '';
+        if (frame.isEmpty) return fallback;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(size * 0.2),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.file(
+                  File(frame),
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
+                  errorBuilder: (_, __, ___) => fallback,
+                ),
+                Positioned(
+                  left: size * 0.06,
+                  bottom: size * 0.06,
+                  child: Container(
+                    padding: EdgeInsets.all(size * 0.03),
+                    decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                    child: Icon(Icons.play_arrow_rounded, size: size * 0.26, color: Colors.white),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
