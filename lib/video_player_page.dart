@@ -45,7 +45,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _locked = false;
   bool _landscape = true;
   BoxFit _fit = BoxFit.contain;
-  double _volume = 100;
+  double _volume = 100; // the phone's media volume, 0..100
+  bool _nativeVolume = true; // volume goes to the phone's media stream
+  bool _dragVolume = false;
   Timer? _hideTimer;
   Timer? _toastTimer;
   String? _toast;
@@ -59,6 +61,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   IconData? _toastIcon;
     double _prevRate = 1.0;
     Timer? _saveTimer;
+  Timer? _volTimer;
   bool _ready = false;
   int _expectedStart = 0;
   int _openGen = 0;
@@ -101,6 +104,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _saveTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _savePosition());
     _readBrightness();
+    _readVolume();
+    // Follow the phone's volume buttons too, so a swipe carries on from the
+    // level the phone is really at.
+    _volTimer = Timer.periodic(
+        const Duration(milliseconds: 800), (_) => _readVolume());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await ResumeStore.load();
@@ -117,6 +125,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _hideTimer?.cancel();
     _toastTimer?.cancel();
     _saveTimer?.cancel();
+    _volTimer?.cancel();
     _fallbackTimer?.cancel();
     _savePosition();
     _resetBrightness();
@@ -190,7 +199,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _fallbackTimer?.cancel();
     DebugLog.add('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
-    _vp.setVolume(_volume);
+    // The phone's own media volume does the work; the player's own gain stays
+    // at full (it is only turned down to cover the jump to the saved spot).
+    _vp.setVolume(_nativeVolume ? 100 : _volume);
     _vp.play();
   }
 
@@ -277,6 +288,31 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     try {
       await _device.invokeMethod('resetBrightness');
     } catch (_) {}
+  }
+
+  // ---- volume: the phone's media stream, not the app's own gain ----
+  // Changing only media_kit's gain made the readout say 100% while the phone
+  // stayed quiet. This is the same route the music player's volume bar uses.
+  Future<void> _readVolume() async {
+    if (!_nativeVolume) return;
+    try {
+      final v = await _device.invokeMethod<double>('getVolume');
+      if (v == null || !mounted || _dragVolume) return;
+      final pct = (v * 100).clamp(0.0, 100.0).toDouble();
+      if ((pct - _volume).abs() > 1) setState(() => _volume = pct);
+    } catch (_) {}
+  }
+
+  Future<void> _setVolume(double pct) async {
+    if (_nativeVolume) {
+      try {
+        await _device.invokeMethod('setVolume', {'value': pct / 100});
+        return;
+      } on MissingPluginException {
+        _nativeVolume = false;
+      } catch (_) {}
+    }
+    _vp.setVolume(pct);
   }
 
   void _seekBy(int seconds) {
@@ -463,7 +499,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         },
                   onVerticalDragStart: _locked
                       ? null
-                      : (d) => _vertRight = d.localPosition.dx > w / 2,
+                      : (d) {
+                          _vertRight = d.localPosition.dx > w / 2;
+                          _dragVolume = _vertRight;
+                        },
                   onVerticalDragUpdate: _locked
                       ? null
                       : (d) {
@@ -471,7 +510,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                             _volume = (_volume - d.delta.dy / h * 120)
                                 .clamp(0.0, 100.0)
                                 .toDouble();
-                            _vp.setVolume(_volume);
+                            _setVolume(_volume);
                             _flash('Volume ${_volume.round()}%',
                                 icon: Icons.volume_up_rounded);
                           } else {
@@ -489,6 +528,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                         : Icons.brightness_high_rounded));
                           }
                         },
+                  onVerticalDragEnd: _locked
+                      ? null
+                      : (_) => _dragVolume = false,
+                  onVerticalDragCancel:
+                      _locked ? null : () => _dragVolume = false,
                 ),
               ),
               if (_dragTarget != null || _toast != null)
