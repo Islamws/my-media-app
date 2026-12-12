@@ -41,6 +41,8 @@ class FloatingNavBar extends StatelessWidget {
   static const double height = 60;
   static const double _tabWidth = 74;
 
+  static const insets = EdgeInsets.fromLTRB(12, 6, 12, 10);
+
   Widget _expanded(BuildContext context) {
     return Column(
       key: const ValueKey('expanded'),
@@ -54,36 +56,11 @@ class FloatingNavBar extends StatelessWidget {
           },
         ),
         const SizedBox(height: 8),
-        LayoutBuilder(
-          builder: (context, box) {
-            final tab = ((box.maxWidth - 10) / items.length).clamp(0.0, _tabWidth);
-            return Center(
-              child: GestureDetector(
-                onLongPress: onLongPress,
-                child: GlassPill(
-                  radius: height / 2,
-                  child: Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (var i = 0; i < items.length; i++)
-                          SizedBox(
-                            width: tab,
-                            height: height - 10,
-                            child: _Tab(
-                              item: items[i],
-                              selected: i == selected,
-                              onTap: () => onSelect(i),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
+        FloatingActionPill(
+          items: items,
+          selected: selected,
+          onTap: onSelect,
+          onLongPress: onLongPress,
         ),
       ],
     );
@@ -119,7 +96,7 @@ class FloatingNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+      padding: insets,
       child: AnimatedSize(
         duration: const Duration(milliseconds: 250),
         curve: Curves.easeOutCubic,
@@ -144,6 +121,47 @@ class FloatingNavBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// The same frosted row for persistent tabs and viewer actions.
+class FloatingActionPill extends StatelessWidget {
+  final List<NavItem> items;
+  final int selected;
+  final ValueChanged<int> onTap;
+  final VoidCallback? onLongPress;
+
+  const FloatingActionPill({super.key, required this.items, required this.onTap,
+    this.selected = -1, this.onLongPress});
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, box) {
+      final tab = ((box.maxWidth - 10) / items.length)
+          .clamp(0.0, FloatingNavBar._tabWidth);
+      return Center(
+        heightFactor: 1,
+        child: GestureDetector(
+          onLongPress: onLongPress,
+          child: GlassPill(
+            radius: FloatingNavBar.height / 2,
+            child: Padding(
+              padding: const EdgeInsets.all(5),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                for (var i = 0; i < items.length; i++)
+                  SizedBox(
+                    width: tab,
+                    height: FloatingNavBar.height - 10,
+                    child: _Tab(item: items[i], selected: i == selected,
+                      onTap: () => onTap(i)),
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 

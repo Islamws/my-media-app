@@ -16,6 +16,7 @@ import 'auth.dart';
 import 'file_ops.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
+import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
 import 'collage_page.dart';
@@ -1526,17 +1527,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Colors.black87, Colors.transparent],
-                  ),
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+              child: SafeArea(
+                top: false,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
                   ListenableBuilder(
                     listenable: photoNotes,
                     builder: (context, _) {
@@ -1567,70 +1560,31 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                     },
                   ),
                   Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _BarButton(
-                          icon: Icons.share,
-                          label: 'Share',
-                          onTap: () => _share([photo.path]),
-                        ),
-                        _BarButton(
-                          icon: Icons.auto_fix_high,
-                          label: 'Edit',
-                          onTap: () => editInApp(context, photo.path),
-                        ),
-                        _BarButton(
-                          icon: Icons.rotate_right,
-                          label: 'Rotate',
-                          onTap: _rotate,
-                        ),
-                        _BarButton(
-                          icon: Icons.delete_outline,
-                          label: 'Delete',
-                          onTap: _delete,
-                        ),
-                        _BarButton(
-                          icon: Icons.more_horiz,
-                          label: 'More',
-                          onTap: _more,
-                        ),
+                    padding: FloatingNavBar.insets,
+                    child: FloatingActionPill(
+                      items: const [
+                        NavItem(Icons.share, Icons.share, 'Share'),
+                        NavItem(Icons.auto_fix_high, Icons.auto_fix_high, 'Edit'),
+                        NavItem(Icons.rotate_right, Icons.rotate_right, 'Rotate'),
+                        NavItem(Icons.delete_outline, Icons.delete_outline, 'Delete'),
+                        NavItem(Icons.more_horiz, Icons.more_horiz, 'More'),
                       ],
+                      onTap: (i) {
+                        switch (i) {
+                          case 0: _share([photo.path]);
+                          case 1: editInApp(context, photo.path);
+                          case 2: _rotate();
+                          case 3: _delete();
+                          case 4: _more();
+                        }
+                      },
                     ),
                   ),
-                  ]),
-                ),
+                ]),
               ),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _BarButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _BarButton({required this.icon, required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: Colors.white),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-          ],
-        ),
       ),
     );
   }
