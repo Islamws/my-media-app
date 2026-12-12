@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
+import 'video_watch_store.dart';
 import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
@@ -39,6 +40,7 @@ class VideoFile {
   final int size;
   final int modified;
   const VideoFile(this.path, this.size, this.modified);
+  VideoVersion get version => (path: path, size: size, modified: modified);
 }
 
 class VideoLibrary extends ChangeNotifier {
@@ -50,11 +52,13 @@ class VideoLibrary extends ChangeNotifier {
     if (scanning) return;
     scanning = true;
     notifyListeners();
+    await videoWatch.load();
     final out = <VideoFile>[];
     for (final root in await findStorageRoots()) {
       await _walk(Directory(root), out);
     }
     files = out;
+    videoWatch.discover(out.map((f) => f.version), full: true);
     hasScanned = true;
     scanning = false;
     notifyListeners();
@@ -62,19 +66,22 @@ class VideoLibrary extends ChangeNotifier {
 
   /// A folder was renamed or moved from [from] to [to].
   void folderMoved(String from, String to) {
-    files = [
-      for (final f in files)
-        if (f.path.startsWith('$from/'))
-          VideoFile('$to${f.path.substring(from.length)}', f.size, f.modified)
-        else
-          f,
-    ];
-    notifyListeners();
+    _relocate((f) => f.path.startsWith('$from/') ? '$to${f.path.substring(from.length)}' : null);
   }
 
   /// A video was renamed or moved.
-  void fileMoved(String from, String to) {
-    files = [for (final f in files) f.path == from ? VideoFile(to, f.size, f.modified) : f];
+  void fileMoved(String from, String to) => _relocate((f) => f.path == from ? to : null);
+
+  void _relocate(String? Function(VideoFile) target) {
+    final changed = <(VideoVersion, VideoVersion)>[];
+    files = files.map((f) {
+      final to = target(f);
+      if (to == null) return f;
+      final next = VideoFile(to, f.size, f.modified);
+      changed.add((f.version, next.version));
+      return next;
+    }).toList();
+    videoWatch.relocated(changed);
     notifyListeners();
   }
 
@@ -82,21 +89,13 @@ class VideoLibrary extends ChangeNotifier {
   void removeFiles(Iterable<String> paths) {
     final gone = paths.toSet();
     files = [for (final f in files) if (!gone.contains(f.path)) f];
+    videoWatch.forget(gone);
     notifyListeners();
   }
 
   /// Adds these videos (after a copy).
   Future<void> addFiles(Iterable<String> paths) async {
-    final add = <VideoFile>[];
-    for (final p in paths) {
-      try {
-        final st = await File(p).stat();
-        add.add(VideoFile(p, st.size, st.modified.millisecondsSinceEpoch));
-      } catch (_) {}
-    }
-    final have = {for (final f in files) f.path};
-    files = [...files, for (final f in add) if (!have.contains(f.path)) f];
-    notifyListeners();
+    await addIndexed(paths);
   }
 
   Future<void> addIndexed(Iterable<String> paths) async {
@@ -111,31 +110,33 @@ class VideoLibrary extends ChangeNotifier {
       } on FileSystemException { /* The file can disappear after indexing. */ }
     }
     if (fresh.isEmpty) return;
+    await videoWatch.load();
     final byPath = {for (final f in files) f.path: f};
-    var changed = false;
+    final changed = <VideoFile>[];
     for (final f in fresh) {
       final previous = byPath[f.path];
       if (previous?.modified == f.modified && previous?.size == f.size) continue;
       byPath[f.path] = f;
-      changed = true;
+      changed.add(f);
     }
-    if (!changed) return;
+    if (changed.isEmpty) return;
     files = byPath.values.toList();
+    videoWatch.discover(changed.map((f) => f.version));
     notifyListeners();
   }
 
   /// Forgets every video in [dir] and below (after delete).
   void removeFolder(String dir) {
-    files = [for (final f in files) if (!f.path.startsWith('$dir/')) f];
-    notifyListeners();
+    removeFiles([for (final f in files) if (f.path.startsWith('$dir/')) f.path]);
   }
 
   /// Reads the videos in [dir] and below (after a copy).
   Future<void> addFolder(String dir) async {
     final out = <VideoFile>[];
     await _walk(Directory(dir), out);
-    removeFolder(dir);
-    files = [...files, ...out];
+    await videoWatch.load();
+    files = [for (final f in files) if (!f.path.startsWith('$dir/')) f, ...out];
+    videoWatch.discover(out.map((f) => f.version));
     notifyListeners();
   }
 
@@ -237,6 +238,22 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           });
   }
 
+  Widget _folderIcon(String dir, double width, double height, bool hasNew) {
+    final icon = ShapedIcon(videoView, width: width, height: height, icon: Icons.folder,
+        color: appLook.folderColorFor(baseName(dir)));
+    if (!hasNew) return icon;
+    return Stack(children: [
+      icon,
+      Positioned(top: 4, right: 4, child: Semantics(label: 'Contains new videos',
+        child: Container(width: 11, height: 11, decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0xFFFFB74D),
+          border: Border.all(color: const Color(0xFF24180B), width: 1.5),
+        )),
+      )),
+    ]);
+  }
+
   Widget _folders(Map<String, List<VideoFile>> groups) {
     final v = videoView;
     final dirs = _sortedDirs(groups);
@@ -266,9 +283,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               children: [
                 Expanded(
                   child: LayoutBuilder(
-                    builder: (_, box) => ShapedIcon(v,
-                        width: box.maxWidth, height: box.maxHeight, icon: Icons.folder,
-                        color: appLook.folderColorFor(baseName(d))),
+                    builder: (_, box) => _folderIcon(d, box.maxWidth, box.maxHeight,
+                        groups[d]!.any((f) => videoWatch.isNew(f.version))),
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -286,9 +302,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       itemBuilder: (context, i) {
         final d = dirs[i];
         return ListTile(
-          leading: ShapedIcon(v,
-              width: v.listIcon, height: v.listIcon, icon: Icons.folder,
-              color: appLook.folderColorFor(baseName(d))),
+          leading: _folderIcon(d, v.listIcon, v.listIcon,
+              groups[d]!.any((f) => videoWatch.isNew(f.version))),
           title: Text(folderLabel(d)),
           subtitle: Text(
             '${groups[d]!.length} videos • $d',
@@ -335,7 +350,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
     void play(int i) => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i)),
+          MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i,
+            watchVersions: [for (final f in sorted) f.version])),
         );
     void tap(int i) => selecting ? _toggle(paths[i]) : play(i);
     void longPress(int i) => _toggle(paths[i]);
@@ -366,7 +382,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   child: Stack(children: [
                     Positioned.fill(
                       child: LayoutBuilder(
-                        builder: (_, box) => VideoCover(v, path: f.path,
+                        builder: (_, box) => VideoCover(v, file: f,
                             width: box.maxWidth, height: box.maxHeight),
                       ),
                     ),
@@ -405,7 +421,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           selected: on,
           selectedTileColor: scheme.primary.withValues(alpha: 0.12),
           leading: Stack(clipBehavior: Clip.none, children: [
-            VideoCover(v, path: f.path, width: w, height: h),
+            VideoCover(v, file: f, width: w, height: h),
             if (selecting) Positioned(right: -4, bottom: -4, child: _tick(on)),
           ]),
           title: Text(titleOf(f.path), maxLines: 2, overflow: TextOverflow.ellipsis),
@@ -549,7 +565,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge([videoLibrary, videoView]),
+      listenable: Listenable.merge([videoLibrary, videoView, videoWatch]),
       builder: (context, _) {
         videoView.folder = openFolder ?? '';
         final groups = <String, List<VideoFile>>{};
@@ -585,33 +601,56 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 /// A video's own picture (a frame from it) with its length in the corner.
 class VideoCover extends StatelessWidget {
   final MediaView v;
-  final String path;
+  final VideoFile file;
   final double width;
   final double height;
-  const VideoCover(this.v, {super.key, required this.path, required this.width, required this.height});
+  const VideoCover(this.v, {super.key, required this.file, required this.width, required this.height});
 
   @override
   Widget build(BuildContext context) {
     final side = width < height ? width : height;
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final round = v.shape == MediaShape.circle;
+    final watched = videoWatch.watchedPercent(file.version);
+    final isNew = videoWatch.isNew(file.version);
     return FutureBuilder<Poster>(
-      future: videoPoster(path),
+      future: videoPoster(file.path),
       builder: (context, s) {
         final p = s.data;
-        if (p == null || p.image.isEmpty) {
-          return ShapedIcon(v, width: width, height: height, icon: Icons.play_arrow);
-        }
         return ClipRRect(
           borderRadius: BorderRadius.circular(v.radiusFor(side)),
           child: SizedBox(
             width: width,
             height: height,
             child: Stack(fit: StackFit.expand, children: [
-              Image.file(File(p.image), fit: BoxFit.cover, gaplessPlayback: true,
+              if (p == null || p.image.isEmpty)
+                ShapedIcon(v, width: width, height: height, icon: Icons.play_arrow)
+              else Image.file(File(p.image), fit: BoxFit.cover, gaplessPlayback: true,
                   cacheWidth: (width * dpr).round().clamp(64, 600),
                   errorBuilder: (_, __, ___) =>
                       ShapedIcon(v, width: width, height: height, icon: Icons.play_arrow)),
-              if (p.durationMs > 0 && v.shape != MediaShape.circle)
+              if (isNew)
+                Positioned(top: round ? height * 0.13 : 4, left: round ? 0 : 4,
+                  right: round ? 0 : null, child: Align(alignment: round ? Alignment.center : Alignment.centerLeft,
+                  child: Semantics(label: 'New video',
+                  excludeSemantics: true, child: DecoratedBox(
+                    decoration: BoxDecoration(color: const Color(0xFF79471E),
+                      borderRadius: BorderRadius.circular(4)),
+                    child: const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      child: Text('NEW', style: TextStyle(color: Colors.white,
+                        fontSize: 9, fontWeight: FontWeight.w800))),
+                  ),
+                ))),
+              if (watched != null)
+                Positioned(left: round ? width * 0.20 : 0, right: round ? width * 0.20 : 0,
+                  bottom: round ? height * 0.14 : 0, child: Semantics(
+                  label: watched == 0 ? 'Opened' : '$watched% watched',
+                  child: LinearProgressIndicator(minHeight: 4,
+                    borderRadius: BorderRadius.zero,
+                    value: watched.clamp(8, 100) / 100,
+                    color: const Color(0xFFCBC4FF), backgroundColor: const Color(0x60000000)),
+                )),
+              if (p != null && p.durationMs > 0 && v.shape != MediaShape.circle)
                 Positioned(
                   right: 4,
                   bottom: 4,

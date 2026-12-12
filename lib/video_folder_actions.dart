@@ -13,6 +13,7 @@ import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
 import 'video_page.dart' show videoLibrary;
 import 'video_player_page.dart';
+import 'video_watch_store.dart';
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -44,6 +45,7 @@ List<String> _videosIn(String dir) {
 Future<void> showVideoFolderActions(BuildContext context, String dir,
     {void Function(String? newPath)? onChanged}) async {
   final videos = _videosIn(dir);
+  final versions = {for (final f in videoLibrary.files) if (_parent(f.path) == dir) f.path: f.version};
   final sizeF = folderSize(dir);
   final pick = await showModalBottomSheet<String>(
     context: context,
@@ -72,6 +74,8 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
               ),
               const Divider(height: 1),
               item(Icons.play_arrow, 'Play all', 'play'),
+              if (versions.values.any(videoWatch.isNew))
+                item(Icons.done_all, 'Clear NEW in this folder', 'clear-new'),
               item(Icons.share_outlined, 'Share', 'share'),
               item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
               item(Icons.copy, 'Copy', 'copy'),
@@ -90,7 +94,11 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
     case 'play':
       if (videos.isEmpty) return;
       await Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: videos, index: 0)));
+          .push(MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: videos, index: 0,
+            watchVersions: [for (final path in videos) versions[path]!])));
+    case 'clear-new':
+      videoWatch.clearNew([for (final f in videoLibrary.files) if (_parent(f.path) == dir) f.version]);
+      _snack(context, 'Cleared NEW badges in this folder');
     case 'share':
       if (videos.isEmpty) return;
       await SharePlus.instance.share(ShareParams(files: [for (final p in videos) XFile(p)]));

@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'library.dart' show player, baseName, titleOf;
 import 'resume_store.dart';
+import 'video_watch_store.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -28,7 +30,8 @@ class _Opt {
 class VideoPlayerPage extends StatefulWidget {
   final List<String> paths;
   final int index;
-  const VideoPlayerPage({super.key, required this.paths, required this.index});
+  final List<VideoVersion>? watchVersions;
+  const VideoPlayerPage({super.key, required this.paths, required this.index, this.watchVersions});
 
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
@@ -65,6 +68,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _ready = false;
   int _expectedStart = 0;
   int _openGen = 0;
+  VideoVersion? _watchVersion;
+  bool _openedForWatch = false;
+  bool _watchSourceHasDuration = false;
   int _posLogs = 0;
   int _lastPos = 0; // last good position (ms), used to undo surprise resets
   DateTime _lastUserSeek = DateTime(2000);
@@ -91,11 +97,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _guardAgainstReset(p);
     }));
     _subs.add(_vp.stream.duration.listen((d) {
+      _watchSourceHasDuration = d > Duration.zero;
       DebugLog.add('  duration ${d.inSeconds}s');
       _checkResumed(_vp.state.position);
     }));
     _subs.add(_vp.stream.completed.listen((done) {
-      if (done && mounted && _ready) _next();
+      if (done && mounted && _ready) {
+        _saveWatchProgress(completed: true);
+        _next();
+      }
     }));
     _subs.add(_vp.stream.error.listen((e) {
       DebugLog.add('  player error: $e');
@@ -111,7 +121,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         const Duration(milliseconds: 800), (_) => _readVolume());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await ResumeStore.load();
+      await Future.wait([ResumeStore.load(), videoWatch.load()]);
       if (!mounted) return;
       _openAt(widget.index);
     });
@@ -128,6 +138,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _volTimer?.cancel();
     _fallbackTimer?.cancel();
     _savePosition();
+    _saveWatchProgress();
     _resetBrightness();
     for (final s in _subs) {
       s.cancel();
@@ -143,7 +154,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Future<void> _openAt(int i) async {
     if (i < 0 || i >= widget.paths.length) return;
     _savePosition();
+    _saveWatchProgress();
     final gen = ++_openGen;
+    _watchVersion = widget.watchVersions?[i];
+    _openedForWatch = false;
+    _watchSourceHasDuration = false;
     final saved = ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
     _lastPos = saved;
@@ -155,7 +170,19 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     });
     _expectedStart = saved;
     _fallbackTimer?.cancel();
+    if (_watchVersion == null) {
+      try {
+        final file = await File(widget.paths[i]).stat();
+        if (!mounted || gen != _openGen) return;
+        if (file.type == FileSystemEntityType.file) {
+          _watchVersion = (path: widget.paths[i], size: file.size,
+              modified: file.modified.millisecondsSinceEpoch);
+        }
+      } on FileSystemException { /* Some routes can play non-file media. */ }
+    }
+    if (!mounted || gen != _openGen) return;
     await _vp.setVolume(0); // unmuted again in _markReady()
+    if (!mounted || gen != _openGen) return;
     await _vp.open(
       mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
       play: true,
@@ -199,6 +226,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _fallbackTimer?.cancel();
     DebugLog.add('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
+    final version = _watchVersion;
+    if (version != null && _watchSourceHasDuration && _error == null) {
+      _openedForWatch = true;
+      videoWatch.played(version);
+    }
     // The phone's own media volume does the work; the player's own gain stays
     // at full (it is only turned down to cover the jump to the saved spot).
     _vp.setVolume(_nativeVolume ? 100 : _volume);
@@ -240,6 +272,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     ResumeStore.put(
         widget.paths[_index], _vp.state.position, _vp.state.duration);
   }
+  void _saveWatchProgress({bool completed = false}) {
+    final version = _watchVersion;
+    final duration = _vp.state.duration.inMilliseconds;
+    if (!_openedForWatch || version == null || duration <= 0) return;
+    final position = _lastPos.clamp(0, duration);
+    if (completed || _vp.state.completed) {
+      videoWatch.played(version, percent: 100);
+    } else {
+      videoWatch.played(version, percent: (100 * position / duration).round());
+    }
+  }
+
   void _scheduleHide() {
     _hideTimer?.cancel();
     _hideTimer = Timer(const Duration(seconds: 4), () {
