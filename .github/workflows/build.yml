@@ -57,6 +57,8 @@ jobs:
         run: dart run test/crop_box_test.dart
       - name: Verify pinch zoom gestures
         run: dart run test/zoom_gesture_test.dart
+      - name: Verify photo filters and sizes
+        run: dart run test/photo_filters_test.dart
       - name: Verify video watch markers
         run: dart run test/video_watch_index_test.dart
       - name: Verify folder icon mapping

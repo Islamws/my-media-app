@@ -12,6 +12,7 @@ import 'editor/editor_home.dart' show pickEditorMedia, isPhotoPath;
 import 'editor/editor_model.dart' show EText, paintText, fmtMs, editorDir;
 import 'editor/editor_native.dart';
 import 'crop_box.dart';
+import 'crop_overlay.dart';
 import 'library.dart' show baseName, musicLibrary;
 import 'storage_roots.dart';
 import 'video_page.dart' show videoLibrary;
@@ -1022,51 +1023,6 @@ class _VideoToolPageState extends State<VideoToolPage> {
 }
 
 /// Darkens everything outside the crop box and outlines it.
-/// Dims everything outside the kept rect, draws its outline, thirds grid and
-/// corner grips.
-class CropPainter extends CustomPainter {
-  final Rect keep;
-  CropPainter(this.keep);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final dim = Paint()..color = Colors.black.withValues(alpha: 0.6);
-    final all = Path()..addRect(Offset.zero & size);
-    final hole = Path()..addRect(keep);
-    canvas.drawPath(Path.combine(PathOperation.difference, all, hole), dim);
-    canvas.drawRect(keep, Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..color = _VideoToolPageState.accent);
-    final grid = Paint()..color = Colors.white30;
-    for (var k = 1; k < 3; k++) {
-      final x = keep.left + keep.width * k / 3;
-      final y = keep.top + keep.height * k / 3;
-      canvas.drawLine(Offset(x, keep.top), Offset(x, keep.bottom), grid);
-      canvas.drawLine(Offset(keep.left, y), Offset(keep.right, y), grid);
-    }
-    // Corner grips, so it reads as something you can pull.
-    final grip = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 4
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white;
-    const arm = 16.0;
-    void corner(Offset c, double dx, double dy) {
-      canvas.drawLine(c, c + Offset(dx * arm, 0), grip);
-      canvas.drawLine(c, c + Offset(0, dy * arm), grip);
-    }
-
-    corner(keep.topLeft, 1, 1);
-    corner(keep.topRight, -1, 1);
-    corner(keep.bottomLeft, 1, -1);
-    corner(keep.bottomRight, -1, -1);
-  }
-
-  @override
-  bool shouldRepaint(CropPainter old) => old.keep != keep;
-}
-
 class _FnPainter extends CustomPainter {
   final void Function(Canvas, Size) fn;
   final List<Object?> keys;

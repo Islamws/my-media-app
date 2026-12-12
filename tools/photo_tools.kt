@@ -72,6 +72,10 @@ class PhotoTools(private val activity: Activity) {
                 }
                 "ok"
             }
+            "jpeg" -> background(result) {
+                jpeg(call.argument<String>("in")!!, call.argument<String>("out")!!,
+                    call.argument<Int>("quality") ?: 92)
+            }
             "rotate" -> background(result) {
                 rotate(call.argument<String>("path")!!, call.argument<Int>("degrees") ?: 90)
             }
@@ -97,6 +101,25 @@ class PhotoTools(private val activity: Activity) {
     }
 
     /// A content:// address other apps can open (asks the media scanner).
+    /// Writes a JPEG copy of a PNG (the photo editor renders PNG) and removes
+    /// the temporary PNG.
+    private fun jpeg(input: String, output: String, quality: Int): String {
+        val bmp = try {
+            BitmapFactory.decodeFile(input)
+        } catch (e: Exception) {
+            null
+        } ?: return "Couldn't read the edited picture"
+        try {
+            FileOutputStream(output).use { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+        } catch (e: Exception) {
+            return e.message ?: "Couldn't save the edited picture"
+        } finally {
+            bmp.recycle()
+            try { File(input).delete() } catch (e: Exception) { }
+        }
+        return "ok"
+    }
+
     private fun contentUri(path: String): Uri? {
         var found: Uri? = null
         val done = CountDownLatch(1)

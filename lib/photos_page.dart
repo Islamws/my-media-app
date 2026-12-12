@@ -21,6 +21,7 @@ import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
 import 'collage_page.dart';
+import 'photo_editor_page.dart';
 import 'photo_tools.dart';
 import 'about_page.dart';
 
@@ -1387,6 +1388,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             for (final (id, icon, label) in [
+              ('edit', Icons.edit_outlined, 'Edit photo'),
               ('wall', Icons.wallpaper, 'Set as wallpaper'),
               ('note', Icons.sticky_note_2_outlined, hasNote ? 'Edit note' : 'Add note'),
               ('pdf', Icons.picture_as_pdf_outlined, 'Make PDF'),
@@ -1401,6 +1403,16 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     );
     if (!mounted) return;
     switch (v) {
+      case 'edit':
+        final saved = await Navigator.push<String>(
+          context,
+          MaterialPageRoute(builder: (_) => PhotoEditorPage(path: path)),
+        );
+        if (saved != null && mounted) {
+          photoLibrary.scan();
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text('Saved as ${baseName(saved)}')));
+        }
       case 'wall':
         setAsWallpaper(context, path);
       case 'note':
