@@ -8,8 +8,7 @@ String? videoFolderIconRole(String path) {
   if (name == 'camera' || name == 'dcim') return 'camera';
   if (name == 'download' || name == 'downloads') return 'downloads';
   if (name == 'movies' || name == 'movie') return 'movies';
-  if (name == 'video' || name == 'videos' || name == 'videoeditor')
-    return 'video';
+  if (name == 'video' || name == 'videos') return 'video';
   if (name == 'music' || name == 'audio') return 'music';
   if (name == 'pictures' || name == 'photos' || name == 'screenshots')
     return 'photos';

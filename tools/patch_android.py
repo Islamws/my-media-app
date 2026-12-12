@@ -1016,7 +1016,7 @@ __OPEN_WITH_MIMES__
             "snaptube" -> listOf("com.snaptube.premium")
             "camera" -> listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera", "com.android.camera2", "com.android.camera")
             "downloads" -> listOf("com.android.providers.downloads.ui", "com.google.android.documentsui", "com.android.documentsui")
-            "movies", "video" -> listOf("com.samsung.android.video", "com.miui.video", "org.videolan.vlc", "com.google.android.apps.photos")
+            "movies", "video" -> listOf("com.samsung.android.video", "com.miui.video", "org.videolan.vlc", "com.mxtech.videoplayer.ad", "com.mxtech.videoplayer.pro", "com.google.android.apps.photos")
             "music" -> listOf("com.sec.android.app.music", "com.miui.player", "com.google.android.apps.youtube.music")
             "photos" -> listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery")
             else -> emptyList()
@@ -1024,7 +1024,6 @@ __OPEN_WITH_MIMES__
         val intent = when (role) {
             "camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
             "downloads" -> Intent("android.intent.action.VIEW_DOWNLOADS")
-            "movies", "video" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.mp4"), "video/mp4")
             "music" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.mp3"), "audio/mpeg")
             "photos" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.jpg"), "image/jpeg")
             else -> null
@@ -1033,13 +1032,22 @@ __OPEN_WITH_MIMES__
         val resolved = intent?.let { pm.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }
         for (candidate in (listOfNotNull(resolved) + candidates).distinct()) {
             if (candidate == "android" || candidate == packageName) continue
-            try { return iconPng(candidate) } catch (_: Exception) { }
+            try {
+                val info = pm.getApplicationInfo(candidate, 0)
+                if (info.icon == 0 || info.icon == android.R.drawable.sym_def_app_icon) continue
+                val icon = info.loadIcon(pm)
+                if (icon.constantState != null && icon.constantState == pm.defaultActivityIcon.constantState) continue
+                val bytes = drawablePng(icon)
+                if (bytes.contentEquals(drawablePng(pm.defaultActivityIcon))) continue
+                return bytes
+            } catch (_: Exception) { }
         }
         return null
     }
 
-    private fun iconPng(pkg: String): ByteArray {
-        val d = packageManager.getApplicationIcon(pkg)
+    private fun iconPng(pkg: String): ByteArray = drawablePng(packageManager.getApplicationIcon(pkg))
+
+    private fun drawablePng(d: android.graphics.drawable.Drawable): ByteArray {
         val size = 144
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         d.setBounds(0, 0, size, size)

@@ -9,6 +9,7 @@ void main() {
     '/storage/emulated/0/Movies': 'movies',
     '/storage/emulated/0/Movies/Episode archive': null,
     '/storage/emulated/0/Video': 'video',
+    '/storage/emulated/0/VideoEditor': null,
     '/storage/emulated/0/Music': 'music',
     '/storage/emulated/0/Pictures/Screenshots': 'photos',
     '/storage/emulated/0/Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Video':
