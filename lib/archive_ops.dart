@@ -37,13 +37,13 @@ class ExtractOutcome {
 
 /// Extracts [path] into the folder [outDir] (created if needed).
 /// rar and 7z go through 7-Zip on Android; the rest is done in Dart.
-Future<ExtractOutcome> extractArchive(String path, String outDir, {String? password}) async {
+Future<ExtractOutcome> extractArchive(String path, String outDir, {String? password, int? maxBytes}) async {
   final ext = _archiveExt(path);
   if (ext == null) return const ExtractOutcome(ExtractResult.failed, 'Not an archive');
   if (_nativeExts.contains(ext)) {
     try {
       final r = await _channel.invokeMethod<String>(
-          'extract', {'path': path, 'out': outDir, 'password': password});
+          'extract', {'path': path, 'out': outDir, 'password': password, 'maxBytes': maxBytes});
       return switch (r) {
         'ok' => const ExtractOutcome(ExtractResult.ok),
         'password' => const ExtractOutcome(ExtractResult.needPassword),
@@ -54,7 +54,7 @@ Future<ExtractOutcome> extractArchive(String path, String outDir, {String? passw
       return ExtractOutcome(ExtractResult.failed, e.message ?? e.code);
     }
   }
-  final r = await Isolate.run(() => _extractDart(path, outDir, ext, password));
+  final r = await Isolate.run(() => _extractDart(path, outDir, ext, password, maxBytes));
   return switch (r) {
     'ok' => const ExtractOutcome(ExtractResult.ok),
     'password' => const ExtractOutcome(ExtractResult.needPassword),
@@ -63,13 +63,27 @@ Future<ExtractOutcome> extractArchive(String path, String outDir, {String? passw
   };
 }
 
-Future<String> _extractDart(String path, String outDir, String ext, String? password) async {
+Future<String> _extractDart(String path, String outDir, String ext, String? password, int? maxBytes) async {
   try {
     await Directory(outDir).create(recursive: true);
     if (ext == '.gz') {
       // A single compressed file (not a tar).
       final name = path.split('/').last;
       final out = File('$outDir/${name.substring(0, name.length - 3)}');
+      if (maxBytes != null) {
+        var total = 0;
+        final sink = File(out.path).openWrite();
+        try {
+          await sink.addStream(File(path).openRead().transform(gzip.decoder).map((bytes) {
+            total += bytes.length;
+            if (total > maxBytes) throw const FileSystemException('Archive exceeds extraction size limit');
+            return bytes;
+          }));
+        } finally {
+          await sink.close();
+        }
+        return 'ok';
+      }
       final input = InputFileStream(path);
       final output = OutputFileStream(out.path);
       try {
@@ -80,7 +94,8 @@ Future<String> _extractDart(String path, String outDir, String ext, String? pass
       }
       return 'ok';
     }
-    await extractFileToDisk(path, outDir, password: password);
+    await extractFileToDisk(path, outDir, password: password,
+        maxSize: maxBytes, throwOnError: maxBytes == null ? null : true);
     return 'ok';
   } on ArchivePasswordException {
     return password == null ? 'password' : 'wrongpassword';

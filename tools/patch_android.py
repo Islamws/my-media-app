@@ -1,5 +1,7 @@
 import glob
+import json
 import re
+from pathlib import Path
 
 # 1) Manifest: permissions + audio service
 p = 'android/app/src/main/AndroidManifest.xml'
@@ -40,6 +42,33 @@ services = '''
 if 'MANAGE_EXTERNAL_STORAGE' not in s:
     s = s.replace('<application', perms + '<application', 1)
     s = s.replace('</application>', services + '</application>', 1)
+
+# Route only handled MIME types to the existing MainActivity.
+open_types = json.loads(Path(__file__).with_name('open_with_types.json').read_text())
+if '<!-- Open with files -->' not in s:
+    activity = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', s)
+    if activity is None:
+        raise SystemExit('MainActivity manifest declaration not found')
+    data = '\n'.join(f'                <data android:mimeType="{mime}"/>'
+                     for family in open_types.values() for mime in family)
+    filters = f'''
+            <!-- Open with files -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+{data}
+            </intent-filter>
+'''
+    existing = re.search(r'<meta-data\b[^>]*android:name="flutter_deeplinking_enabled"[^>]*/>', s)
+    if existing:
+        s = s[:existing.start()] + re.sub(r'android:value="[^"]*"', 'android:value="false"', existing.group()) + s[existing.end():]
+        activity = re.search(r'<activity\b[^>]*android:name="\.MainActivity"[^>]*>', s)
+    else:
+        filters += '            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>\n'
+    # Flutter's template is normally singleTop. Keep the same launch mode so
+    # subsequent Open with intents go to onNewIntent on the existing activity.
+    s = s[:activity.end()] + filters + s[activity.end():]
 
 s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
 open(p, 'w', encoding='utf-8').write(s)
@@ -120,6 +149,7 @@ import android.media.MediaMuxer
 import android.media.MediaScannerConnection
 import android.media.RingtoneManager
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import java.util.concurrent.CountDownLatch
 import net.sf.sevenzipjbinding.ExtractAskMode
 import net.sf.sevenzipjbinding.ExtractOperationResult
@@ -153,12 +183,79 @@ import java.io.File
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.Executors
+import java.util.Locale
+import java.util.UUID
 
 class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var pdf: PdfRenderer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+
+    private val pendingOpen = ArrayDeque<Pair<Uri, String?>>()
+    private var openChannel: MethodChannel? = null
+    private val openMimes = mapOf(
+__OPEN_WITH_MIMES__
+    )
+
+    private fun queueOpen(source: Intent?) {
+        if (source == null || source.action != Intent.ACTION_VIEW) return
+        val uri = source.data ?: return
+        // Never treat an external URI as a raw filesystem path, and don't
+        // read any provider without an incoming read grant.
+        if (uri.scheme != "content" || uri.authority == packageName ||
+            uri.authority?.startsWith("$packageName.") == true ||
+            (source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) return
+        if (pendingOpen.size >= 4) pendingOpen.removeFirst()
+        pendingOpen.addLast(uri to source.type)
+        openChannel?.invokeMethod("ready", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        queueOpen(intent)
+    }
+
+    private fun importOpen(uri: Uri, declaredMime: String?): Map<String, String> {
+        val providedMime = contentResolver.getType(uri)?.lowercase(Locale.ROOT)
+        val declared = declaredMime?.lowercase(Locale.ROOT)
+        val match = openMimes[providedMime] ?: openMimes[declared]
+            ?: throw IllegalArgumentException("This file type is not supported")
+        val display = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+        val supported = openMimes.values.filter { it.first == match.first }.map { it.second }.toSet()
+        val name = (display ?: "Opened file").replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_")
+            .trim(' ', '.').takeLast(120).ifEmpty { "Opened file" }
+        val finalName = if (supported.any { name.lowercase(Locale.ROOT).endsWith(".$it") })
+            name else "$name.${match.second}"
+        val root = File(cacheDir, "open-with")
+        val folder = File(root, UUID.randomUUID().toString())
+        if (!folder.mkdirs()) throw java.io.IOException("Couldn't make a temporary folder")
+        val file = File(folder, finalName)
+        try {
+            val input = contentResolver.openInputStream(uri) ?: throw java.io.IOException("Couldn't read the file")
+            input.use { src ->
+                file.outputStream().use { out ->
+                    val buf = ByteArray(128 * 1024)
+                    var total = 0L
+                    val limit = minOf(8L * 1024 * 1024 * 1024, cacheDir.usableSpace - 128L * 1024 * 1024)
+                    while (true) {
+                        val n = src.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > limit) throw java.io.IOException("Not enough space to open this file, or it is too large")
+                        out.write(buf, 0, n)
+                    }
+                    if (total == 0L) throw java.io.IOException("The file is empty")
+                }
+            }
+            return mapOf("path" to file.absolutePath, "type" to match.first)
+        } catch (e: Exception) {
+            folder.deleteRecursively()
+            throw e
+        }
+    }
 
     /// The music notification's channel. Normal importance (shows in the
     /// status bar and on the lock screen, which phones like Honor hide for
@@ -334,6 +431,25 @@ class MainActivity : AudioServiceActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         createMusicChannel()
+        openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
+        openChannel?.setMethodCallHandler { call, result ->
+            if (call.method != "next") {
+                result.notImplemented()
+            } else if (pendingOpen.isEmpty()) {
+                result.success(null)
+            } else {
+                val (uri, mime) = pendingOpen.removeFirst()
+                worker.execute {
+                    try {
+                        val imported = importOpen(uri, mime)
+                        main.post { result.success(imported) }
+                    } catch (e: Exception) {
+                        main.post { result.error("open_failed", "Couldn't open the shared file. Check its type, access, and available space.", null) }
+                    }
+                }
+            }
+        }
+        queueOpen(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/apps")
             .setMethodCallHandler { call, result ->
                 val pkg: String = call.argument<String>("package") ?: ""
@@ -446,7 +562,7 @@ class MainActivity : AudioServiceActivity() {
                 when (call.method) {
                     "extract" -> background(result) {
                         extractArchive(call.argument<String>("path")!!, call.argument<String>("out")!!,
-                            call.argument<String>("password"))
+                            call.argument<String>("password"), call.argument<Number>("maxBytes")?.toLong())
                     }
                     else -> result.notImplemented()
                 }
@@ -586,7 +702,7 @@ class MainActivity : AudioServiceActivity() {
 
     /// Extracts a rar / 7z archive with 7-Zip. Returns "ok", "password",
     /// "wrongpassword" or an error message.
-    private fun extractArchive(path: String, outDir: String, password: String?): String {
+    private fun extractArchive(path: String, outDir: String, password: String?, maxBytes: Long?): String {
         val out = File(outDir)
         out.mkdirs()
         val root = out.canonicalPath + File.separator
@@ -608,9 +724,13 @@ class MainActivity : AudioServiceActivity() {
                     if (a.getProperty(i, PropID.ENCRYPTED) == true) return "password"
                 }
             }
-            val cb = Extract(a, out, root, password)
-            a.extract(IntArray(count) { it }, false, cb)
-            cb.close()
+            if (maxBytes != null && count > 100_000) return "Archive has too many entries"
+            val cb = Extract(a, out, root, password, maxBytes)
+            try {
+                a.extract(IntArray(count) { it }, false, cb)
+            } finally {
+                cb.close()
+            }
             if (cb.badPassword) return if (password == null) "password" else "wrongpassword"
             if (cb.errors > 0) return "Some files are damaged (" + cb.errors + ")"
             return "ok"
@@ -621,12 +741,13 @@ class MainActivity : AudioServiceActivity() {
     }
 
     private class Extract(
-        val a: IInArchive, val out: File, val root: String, val password: String?
+        val a: IInArchive, val out: File, val root: String, val password: String?, val maxBytes: Long?
     ) : IArchiveExtractCallback, ICryptoGetTextPassword {
         var stream: OutputStream? = null
         var current = -1
         var errors = 0
         var badPassword = false
+        var bytesWritten = 0L
 
         fun close() {
             try { stream?.close() } catch (e: Throwable) { }
@@ -648,6 +769,10 @@ class MainActivity : AudioServiceActivity() {
             val os = BufferedOutputStream(FileOutputStream(target), 256 * 1024)
             stream = os
             return ISequentialOutStream { data ->
+                bytesWritten += data.size
+                if (maxBytes != null && bytesWritten > maxBytes) {
+                    throw java.io.IOException("Archive exceeds extraction size limit")
+                }
                 os.write(data)
                 data.size
             }
@@ -804,6 +929,10 @@ class MainActivity : AudioServiceActivity() {
     }
 }
 '''
+kt = kt.replace('__OPEN_WITH_MIMES__', ',\n'.join(
+    f'        "{mime}" to ("{family}" to "{extension}")'
+    for family, values in open_types.items() for mime, extension in values.items()
+))
 for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     open(f, 'w', encoding='utf-8').write(kt)
     print('patched', f)

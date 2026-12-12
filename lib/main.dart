@@ -18,6 +18,7 @@ import 'file_manager_page.dart';
 import 'yt_music_page.dart';
 import 'app_look.dart';
 import 'background_play.dart';
+import 'open_with.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -76,7 +77,7 @@ class AllInOneApp extends StatelessWidget {
                 : null,
           ),
           builder: (context, child) => AppBackground(child: child ?? const SizedBox()),
-          home: const HomeShell(),
+          home: const OpenWith(child: HomeShell()),
         );
       },
     );
