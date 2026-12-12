@@ -812,24 +812,21 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
                     .then((_) => _load(keepScroll: true));
-              case final s when s.startsWith('sort:'):
-                setState(() => _sort = FmSort.values.byName(s.substring(5)));
             }
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),
             const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
-            CheckedPopupMenuItem(value: 'hidden', checked: _showHidden, child: const Text('Show hidden files')),
+            // Same leading icon slot as the rows around it, so the label lines
+            // up with theirs, and the tick at the far right when it is on.
+            PopupMenuItem(
+                value: 'hidden',
+                child: ListTile(
+                    leading: const Icon(Icons.visibility_outlined),
+                    title: const Text('Show hidden files'),
+                    trailing: _showHidden ? const Icon(Icons.check) : null)),
             const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
-            const PopupMenuDivider(),
-            for (final (s, label) in [
-              (FmSort.name, 'Sort by name'),
-              (FmSort.newest, 'Sort by date'),
-              (FmSort.largest, 'Sort by size'),
-              (FmSort.type, 'Sort by type'),
-            ])
-              CheckedPopupMenuItem(value: 'sort:${s.name}', checked: _sort == s, child: Text(label)),
           ],
         ),
       ],

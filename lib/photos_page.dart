@@ -1079,8 +1079,15 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               const PopupMenuItem(value: 'hiddenPhotos', child: Text('Hidden photos')),
               const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
               const PopupMenuItem(value: 'look', child: Text('Appearance')),
-              CheckedPopupMenuItem(
-                  value: 'hidden', checked: _showHidden, child: const Text('Show hidden albums')),
+              // A plain row like the others, with the tick at the far right
+              // when it is on, so it lines up with the rows above and below.
+              PopupMenuItem(
+                value: 'hidden',
+                child: Row(children: [
+                  const Expanded(child: Text('Show hidden albums')),
+                  if (_showHidden) const Icon(Icons.check),
+                ]),
+              ),
               const PopupMenuItem(value: 'about', child: Text('About')),
             ],
           ),
