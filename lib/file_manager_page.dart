@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'tab_home.dart';
 import 'storage_roots.dart';
+import 'storage_analyzer_page.dart';
+import 'storage_scan.dart' show StorageItem;
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
@@ -113,6 +115,7 @@ class FileManagerPage extends StatefulWidget {
 
 class _FileManagerPageState extends State<FileManagerPage> {
   String _dir = _internal;
+  String? _revealedFile;
   List<Entry> _entries = [];
   bool _loading = true;
   String? _error;
@@ -210,14 +213,16 @@ class _FileManagerPageState extends State<FileManagerPage> {
     });
   }
 
-  void _go(String dir) {
+  void _go(String dir, {String? reveal}) {
     if (_sc.hasClients) _scroll[_dir] = _sc.offset;
     setState(() {
       _dir = dir;
+      _revealedFile = reveal;
       _selected.clear();
       _searching = false;
       _query = '';
     });
+    if (reveal != null) _scroll[dir] = 0;
     _load();
   }
 
@@ -249,6 +254,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
             return c != 0 ? c : byName(a, b);
         }
       });
+    final reveal = _revealedFile;
+    if (reveal != null) {
+      final at = sorted.indexWhere((entry) => entry.path == reveal);
+      if (at > 0) sorted.insert(0, sorted.removeAt(at));
+    }
     return sorted;
   }
 
@@ -737,6 +747,33 @@ class _FileManagerPageState extends State<FileManagerPage> {
     ];
   }
 
+  Future<void> _openStorageAnalyzer() async {
+    final roots = await findStorageRoots();
+    if (!mounted) return;
+    final result = await Navigator.of(context).push<StorageItem>(MaterialPageRoute(
+      builder: (_) => StorageAnalyzerPage(roots: roots, initialRoot: roots.contains(_root) ? _root : roots.first),
+    ));
+    if (!mounted || result == null) return;
+    if (result.folder) {
+      if (!await Directory(result.path).exists()) {
+        if (mounted) _flashAnalyzerMissing();
+        return;
+      }
+      if (mounted) _go(result.path);
+    } else {
+      if (!await File(result.path).exists()) {
+        if (mounted) _flashAnalyzerMissing();
+        return;
+      }
+      if (!mounted) return;
+      if (baseName(result.path).startsWith('.')) _showHidden = true;
+      _go(File(result.path).parent.path, reveal: result.path);
+    }
+  }
+
+  void _flashAnalyzerMissing() => ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('This location is no longer available. Rescan storage.')));
+
   PreferredSizeWidget _appBar() {
     final t = Theme.of(context).textTheme;
     selectionBars.set('files', _selActions());
@@ -806,6 +843,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
             switch (v) {
               case 'new':
                 _newFolder();
+              case 'storage':
+                _openStorageAnalyzer();
               case 'hidden':
                 setState(() => _showHidden = !_showHidden);
                 _load(keepScroll: true);
@@ -821,6 +860,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
           },
           itemBuilder: (_) => [
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
+            const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Storage analyzer'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),
             const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
             // Same leading icon slot as the rows around it, so the label lines
@@ -889,6 +929,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
               special: true),
           chip(Icons.description, 'Documents', _openDocuments, special: true),
           chip(Icons.transform, 'Converter', _openConverter, special: true),
+          chip(Icons.storage, 'Storage analyzer', _openStorageAnalyzer, special: true),
           for (final r in _roots)
             chip(r == _internal ? Icons.smartphone : Icons.sd_card, _rootName(r),
                 r == _dir ? null : () => _go(r)),
@@ -902,6 +943,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
   Widget _tile(Entry e) {
     final sel = _selected.contains(e.path);
+    final highlighted = sel || e.path == _revealedFile;
     final scheme = Theme.of(context).colorScheme;
     final cut = _clip != null && _clip!.cut && _clip!.paths.contains(e.path);
     void onTap() => _selecting ? _toggle(e.path) : _open(e);
@@ -917,7 +959,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
           opacity: cut ? 0.5 : 1,
           child: Container(
             decoration: BoxDecoration(
-              color: sel ? scheme.primary.withValues(alpha: 0.25) : null,
+              color: highlighted ? scheme.primary.withValues(alpha: 0.25) : null,
               borderRadius: BorderRadius.circular(12),
             ),
             padding: const EdgeInsets.all(6),
@@ -946,7 +988,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
     return Opacity(
       opacity: cut ? 0.5 : 1,
       child: ListTile(
-        selected: sel,
+        selected: highlighted,
         selectedTileColor: scheme.primary.withValues(alpha: 0.15),
         leading: _EntryIcon(entry: e, size: 44),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),

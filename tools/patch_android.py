@@ -563,6 +563,15 @@ __OPEN_WITH_MIMES__
                 }
             }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/storage-info")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "space") result.notImplemented()
+                else background(result) {
+                    val stat = android.os.StatFs(call.argument<String>("root")!!)
+                    listOf(stat.totalBytes, stat.availableBytes)
+                }
+            }
+
         // Converter: PDF pages → images, JPEG encoding, media scan.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/convert")
             .setMethodCallHandler { call, result ->
