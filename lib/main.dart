@@ -144,6 +144,7 @@ class _HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     musicNav.addListener(_refresh);
+    musicSelection.addListener(_refresh);
     startKeepAwake();
     _playing = player.playingStream.listen((on) {
       if (on) _askBatteryOnce();
@@ -174,6 +175,7 @@ class _HomeShellState extends State<HomeShell> {
   void dispose() {
     _playing?.cancel();
     musicNav.removeListener(_refresh);
+    musicSelection.removeListener(_refresh);
     super.dispose();
   }
 
@@ -277,27 +279,24 @@ class _HomeShellState extends State<HomeShell> {
       // Only Music uses this bar; the other tabs draw their own.
       appBar: cur != 'music'
           ? null
-          : ListenableBuilder(
-              listenable: Listenable.merge([musicNav, musicSelection]),
-              builder: (context, _) => AppBar(
-                // On the Music tab the bar shows where you are (main/Music/...)
-                // and the music controls, so the page below gets the whole screen.
-                // While songs are ticked the X takes the back arrow's place.
-                leading: musicSelection.selecting
-                    ? IconButton(
-                        icon: const Icon(Icons.close),
-                        tooltip: 'Stop selecting',
-                        onPressed: musicSelection.clear,
-                      )
-                    : !musicNav.atRoot
-                        ? IconButton(
-                            icon: const Icon(Icons.arrow_back),
-                            onPressed: musicNav.back,
-                          )
-                        : null,
-                title: const MusicBarTitle(),
-                actions: musicBarActions(context),
-              ),
+          : AppBar(
+              // On the Music tab the bar shows where you are (main/Music/...)
+              // and the music controls, so the page below gets the whole screen.
+              // While songs are ticked the X takes the back arrow's place.
+              leading: musicSelection.selecting
+                  ? IconButton(
+                      icon: const Icon(Icons.close),
+                      tooltip: 'Stop selecting',
+                      onPressed: musicSelection.clear,
+                    )
+                  : !musicNav.atRoot
+                      ? IconButton(
+                          icon: const Icon(Icons.arrow_back),
+                          onPressed: musicNav.back,
+                        )
+                      : null,
+              title: const MusicBarTitle(),
+              actions: musicBarActions(context),
             ),
       // Scrolling down any list folds the bar into one button; scrolling up
       // or tapping that button opens it again.
