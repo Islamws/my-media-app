@@ -60,7 +60,12 @@ jobs:
           apk_signer=$(find "${ANDROID_HOME:?Android SDK not found}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
           test -x "$apk_signer"
           report=$("$apk_signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
-          printf '%s\n' "$report" | grep -Fx 'Signer #1 certificate SHA-256 digest: fdcd15f33d69b8574f053d70d875b1eab4384bdc9d3765d896a253bf58a8aec4'
+          digest=$(printf '%s\n' "$report" | awk -F ': *' '/^Signer #1 certificate SHA-256 digest:/ {print $2}' | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          printf 'APK signer SHA-256: %s\n' "$digest"
+          if [ "$digest" != fdcd15f33d69b8574f053d70d875b1eab4384bdc9d3765d896a253bf58a8aec4 ]; then
+            echo 'The built APK does not have the expected release signer.' >&2
+            exit 1
+          fi
       - name: Remove temporary signing files
         if: always()
         run: rm -f android/app/release.jks android/key.properties
