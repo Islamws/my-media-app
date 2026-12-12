@@ -249,67 +249,95 @@ Future<void> _delete(BuildContext context, String dir, int count, void Function(
 
 // ------------------------------------------------------------ files ---
 
-/// Options for one video (⋮ next to it). [onPlay] plays it in its folder.
-Future<void> showVideoFileActions(BuildContext context, String path, {VoidCallback? onPlay}) async {
-  int size = 0;
-  try {
-    size = File(path).lengthSync();
-  } catch (_) {}
+/// The single action sheet used by row menus and selection mode.
+Future<void> showVideoActions(BuildContext context, List<String> paths, {
+  required int bytes,
+  VoidCallback? onPlay,
+  VoidCallback? onSelectAll,
+  VoidCallback? onClearSelection,
+  VoidCallback? onFinished,
+  bool allSelected = false,
+}) async {
+  if (paths.isEmpty) return;
+  final path = paths.length == 1 ? paths.single : null;
+  final actions = <(IconData, String, String)>[
+    if (path != null && onPlay != null) (Icons.play_arrow, 'Play', 'play'),
+    if (path != null) (Icons.handyman_outlined, 'Video tools', 'tools'),
+    if (path != null) (Icons.movie_edit, 'Edit in video editor', 'edit')
+    else (Icons.movie_edit, 'Make a video', 'make'),
+    if (path != null) (Icons.open_in_new, 'Open with another app', 'open'),
+    (Icons.share_outlined, 'Share', 'share'),
+    (Icons.copy, 'Copy', 'copy'),
+    (Icons.content_cut, 'Cut', 'move'),
+    if (path != null) (Icons.drive_file_rename_outline, 'Rename', 'rename'),
+    (Icons.info_outline, 'Details', 'info'),
+    if (onSelectAll != null) (Icons.select_all, 'Select all', 'all'),
+    if (onClearSelection != null) (Icons.deselect, 'Clear selection', 'none'),
+    (Icons.delete_outline, 'Delete', 'delete'),
+  ];
   final pick = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
-    builder: (ctx) {
-      Widget item(IconData icon, String label, String value, {Color? color}) => ListTile(
-            leading: Icon(icon, color: color),
-            title: Text(label, style: color == null ? null : TextStyle(color: color)),
-            onTap: () => Navigator.pop(ctx, value),
-          );
-      return SafeArea(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              leading: const Icon(Icons.movie_outlined),
-              title: Text(baseName(path), maxLines: 2, overflow: TextOverflow.ellipsis),
-              subtitle: Text(niceSize(size)),
-            ),
-            const Divider(height: 1),
-            if (onPlay != null) item(Icons.play_arrow, 'Play', 'play'),
-            item(Icons.handyman_outlined, 'Video tools (cut, compress, crop, MP3...)', 'tools'),
-            item(Icons.movie_edit, 'Edit in video editor', 'edit'),
-            item(Icons.share_outlined, 'Share', 'share'),
-            item(Icons.open_in_new, 'Open with another app', 'open'),
-            item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
-            item(Icons.copy, 'Copy', 'copy'),
-            item(Icons.content_cut, 'Cut', 'move'),
-            item(Icons.info_outline, 'Details', 'info'),
-            item(Icons.delete_outline, 'Delete', 'delete', color: Theme.of(ctx).colorScheme.error),
-          ]),
+    useSafeArea: true,
+    builder: (ctx) => SafeArea(top: false, child: SingleChildScrollView(child: Column(
+      mainAxisSize: MainAxisSize.min, children: [
+        ListTile(
+          leading: const Icon(Icons.movie_outlined),
+          title: Text(path == null ? '${paths.length} selected' : baseName(path),
+              maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(niceSize(bytes)),
         ),
-      );
-    },
+        const Divider(height: 1),
+        Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: LayoutBuilder(builder: (ctx, box) {
+            final cols = MediaQuery.textScalerOf(ctx).scale(13) > 17 || box.maxWidth < 300 ? 2 : 3;
+            final width = box.maxWidth / cols;
+            final theme = Theme.of(ctx);
+            return Wrap(children: [for (final (icon, label, key) in actions)
+              SizedBox(width: width, child: TextButton(
+                onPressed: key == 'all' && allSelected ? null : () => Navigator.pop(ctx, key),
+                style: TextButton.styleFrom(minimumSize: const Size(0, 72),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                  foregroundColor: key == 'delete' ? theme.colorScheme.error : theme.colorScheme.onSurface),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(icon, size: 22), const SizedBox(height: 4),
+                  Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                ]),
+              )),
+            ]);
+          }),
+        ),
+      ],
+    ))),
   );
   if (pick == null || !context.mounted) return;
   switch (pick) {
     case 'play':
       onPlay?.call();
     case 'tools':
-      await showVideoTools(context, path);
+      await showVideoTools(context, path!);
     case 'edit':
-      await editVideoNow(context, path);
+      await editVideoNow(context, path!);
+    case 'make':
+      await makeVideoFrom(context, paths);
     case 'share':
-      await shareVideos([path]);
+      await shareVideos(paths);
     case 'open':
-      await OpenFilex.open(path);
+      await OpenFilex.open(path!);
     case 'rename':
-      await renameVideo(context, path);
+      if (await renameVideo(context, path!)) onFinished?.call();
     case 'copy':
     case 'move':
-      await copyOrMoveVideos(context, [path], move: pick == 'move');
+      if (await copyOrMoveVideos(context, paths, move: pick == 'move')) onFinished?.call();
     case 'info':
-      await videoDetails(context, [path]);
+      await videoDetails(context, paths);
+    case 'all':
+      onSelectAll?.call();
+    case 'none':
+      onClearSelection?.call();
     case 'delete':
-      await deleteVideos(context, [path]);
+      if (await deleteVideos(context, paths)) onFinished?.call();
   }
 }
 

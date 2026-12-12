@@ -279,13 +279,15 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   void _resumeLast(List<VideoFile> list, VideoFile file) {
     final ms = videoWatch.resumePosition(file.version);
-    if (ms == null) return;
-    final sorted = _sortedVideos(list);
-    final index = sorted.indexWhere((f) => f.path == file.path);
+    if (ms != null) _playFile(_sortedVideos(list), file.path, resumeAtMs: ms);
+  }
+
+  void _playFile(List<VideoFile> sorted, String path, {int? resumeAtMs}) {
+    final index = sorted.indexWhere((f) => f.path == path);
     if (index < 0) return;
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(
       paths: [for (final f in sorted) f.path], index: index,
-      watchVersions: [for (final f in sorted) f.version], resumeAtMs: ms,
+      watchVersions: [for (final f in sorted) f.version], resumeAtMs: resumeAtMs,
     )));
   }
 
@@ -379,7 +381,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   /// Videos picked with a long-press (empty = not selecting).
   final Set<String> _sel = {};
-  List<String> _shown = [];
+  List<VideoFile> _shown = [];
 
   void _toggle(String p) => setState(() => _sel.contains(p) ? _sel.remove(p) : _sel.add(p));
 
@@ -398,18 +400,22 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final v = videoView;
     final sorted = _sortedVideos(list);
     final paths = [for (final f in sorted) f.path];
-    _shown = paths;
-    _sel.removeWhere((p) => !paths.contains(p));
+    _shown = sorted;
+    final known = paths.toSet();
+    _sel.removeWhere((p) => !known.contains(p));
     final selecting = _sel.isNotEmpty;
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
-    void play(int i) => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: paths, index: i,
-            watchVersions: [for (final f in sorted) f.version])),
-        );
-    void tap(int i) => selecting ? _toggle(paths[i]) : play(i);
-    void longPress(int i) => _toggle(paths[i]);
-    void menu(int i) => showVideoFileActions(context, paths[i], onPlay: () => play(i));
+    void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
+    void longPress(int i) {
+      if (_sel.isNotEmpty) {
+        _toggle(paths[i]);
+        return;
+      }
+      _toggle(paths[i]);
+      _openVideoActions([sorted[i]]);
+    }
+    void menu(int i) => _openVideoActions([sorted[i]]);
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
     final scheme = Theme.of(context).colorScheme;
     if (v.layout == MediaLayout.grid) {
@@ -494,48 +500,37 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     );
   }
 
+  List<VideoFile> get _picked => [for (final f in _shown) if (_sel.contains(f.path)) f];
+
+  void _clearSelection() { if (mounted) setState(_sel.clear); }
+
+  void _openVideoActions(List<VideoFile> files) {
+    if (files.isEmpty) return;
+    final scope = List<VideoFile>.of(_shown);
+    showVideoActions(context, [for (final f in files) f.path],
+      bytes: files.fold(0, (n, f) => n + f.size),
+      onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
+      allSelected: _sel.length == scope.length,
+      onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
+      onClearSelection: _sel.isEmpty ? null : _clearSelection,
+      onFinished: _clearSelection,
+    );
+  }
+
   /// Top bar while videos are selected.
   PreferredSizeWidget _selectBar() {
-    final picked = [for (final p in _shown) if (_sel.contains(p)) p];
-    var bytes = 0;
-    for (final f in videoLibrary.files) {
-      if (_sel.contains(f.path)) bytes += f.size;
-    }
-    void done() => setState(_sel.clear);
+    final picked = _picked;
+    final bytes = picked.fold(0, (int n, f) => n + f.size);
     return AppBar(
       automaticallyImplyLeading: false,
-      leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: done),
+      leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: _clearSelection),
       title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
     );
   }
 
-  /// The buttons shown in the bar above the tabs while selecting.
-  List<SelAction> _selActions() {
-    final picked = [for (final p in _shown) if (_sel.contains(p)) p];
-    final all = _sel.length == _shown.length;
-    void done() => setState(_sel.clear);
-    return [
-      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
-            all ? _sel.clear() : _sel.addAll(_shown);
-          })),
-      SelAction(Icons.copy, 'Copy', () async {
-        if (await copyOrMoveVideos(context, picked, move: false)) done();
-      }),
-      SelAction(Icons.content_cut, 'Cut', () async {
-        if (await copyOrMoveVideos(context, picked, move: true)) done();
-      }),
-      SelAction(Icons.share_outlined, 'Share', () => shareVideos(picked)),
-      SelAction(Icons.delete_outline, 'Delete', () async {
-        if (await deleteVideos(context, picked)) done();
-      }, danger: true),
-      SelAction(Icons.movie_edit, 'Make a video', () => makeVideoFrom(context, picked)),
-      if (picked.length == 1)
-        SelAction(Icons.drive_file_rename_outline, 'Rename', () async {
-          if (await renameVideo(context, picked.first)) done();
-        }),
-      SelAction(Icons.info_outline, 'Details', () => videoDetails(context, picked)),
-    ];
-  }
+  List<SelAction> _selActions() => [
+    SelAction(Icons.more_horiz, 'Actions', () => _openVideoActions(_picked)),
+  ];
 
   void _open(String? dir) {
     if (dir != null && dir != openFolder) activityProfile.record('Video folder', baseName(dir), opened: true);
