@@ -89,6 +89,12 @@ class Track {
       );
 }
 
+/// The order used by both the folder list and the Now playing sheet.
+int compareFolderSongs(Track a, Track b) {
+  final title = a.title.toLowerCase().compareTo(b.title.toLowerCase());
+  return title == 0 ? a.path.compareTo(b.path) : title;
+}
+
 class MusicLibrary extends ChangeNotifier {
   List<Track> tracks = [];
   Map<String, Track> _byPath = {};

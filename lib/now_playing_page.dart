@@ -126,7 +126,7 @@ Future<void> _showFolderSongs(BuildContext context) async {
   // A file opened from another app may not be indexed in the library.
   songs.putIfAbsent(current.id, () => musicLibrary.trackFor(current.id));
   final ordered = songs.values.toList()
-    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    ..sort(compareFolderSongs);
   await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,

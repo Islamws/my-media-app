@@ -437,7 +437,7 @@ void showMusicViewSettings(BuildContext context) {
 
 
 int compareSongs(Track a, Track b) =>
-    a.title.toLowerCase().compareTo(b.title.toLowerCase());
+    compareFolderSongs(a, b);
 
 int compareFolders(MusicNode a, MusicNode b) =>
     a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -674,7 +674,8 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       final e = entries[i];
       if (e is MusicNode) return folderTile(e);
       final t = e as Track;
-      return _songTile(t, () => playQueue(songs, songs.indexOf(t)));
+      final songIndex = i - folders.length;
+      return _songTile(t, () => playQueue(songs, songIndex), number: songIndex + 1);
     }
 
     if (v.layout == ViewLayout.grid) {
@@ -698,7 +699,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   /// One song, as a list row or a grid tile depending on the view.
-  Widget _songTile(Track t, VoidCallback onTap) {
+  Widget _songTile(Track t, VoidCallback onTap, {int? number}) {
     final v = musicView;
     final selecting = musicSelection.selecting;
     final ticked = musicSelection.paths.contains(t.path);
@@ -757,7 +758,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               ),
             ),
             const SizedBox(height: 6),
-            Text(t.title,
+            Text(number == null ? t.title : '$number. ${t.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleSmall),
@@ -773,11 +774,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final sub = [t.artist, t.album].where((s) => s.isNotEmpty).join(' • ');
     return CurrentSong(
       path: t.path,
-      builder: (context, current, playing) => _songRow(t, onTap, s, sub, current, playing),
+      builder: (context, current, playing) => _songRow(t, onTap, s, sub, current, playing, number),
     );
   }
 
-  Widget _songRow(Track t, VoidCallback onTap, double s, String sub, bool current, bool playing) {
+  Widget _songRow(Track t, VoidCallback onTap, double s, String sub, bool current, bool playing, int? number) {
     final v = musicView;
     final scheme = Theme.of(context).colorScheme;
     final accent = scheme.primary;
@@ -803,7 +804,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(t.title,
+                  Text(number == null ? t.title : '$number. ${t.title}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyLarge?.copyWith(
@@ -841,7 +842,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   /// A flat list of songs (All songs, or search results).
-  Widget _flatSongs(List<Track> list) {
+  Widget _flatSongs(List<Track> list, {bool numbered = false}) {
     _visible = list;
     final v = musicView;
     final bottom = MediaQuery.of(context).padding.bottom;
@@ -858,14 +859,14 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           childAspectRatio: 0.74,
         ),
         itemCount: list.length,
-        itemBuilder: (context, i) => _songTile(list[i], () => playQueue(list, i)),
+        itemBuilder: (context, i) => _songTile(list[i], () => playQueue(list, i), number: numbered ? i + 1 : null),
       );
     }
     return ListView.builder(
       padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
       itemCount: list.length,
       itemExtent: v.listCover + 16,
-      itemBuilder: (context, i) => _songTile(list[i], () => playQueue(list, i)),
+      itemBuilder: (context, i) => _songTile(list[i], () => playQueue(list, i), number: numbered ? i + 1 : null),
     );
   }
 
@@ -1346,7 +1347,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                   baseName(_dirOf(t.path)).toLowerCase().contains(q))
               .toList()
             ..sort(compareSongs);
-          body = _flatSongs(list);
+          body = _flatSongs(list, numbered: true);
         } else if (musicTabs.current == MusicTab.songs) {
           body = _songsTab();
         } else if (musicTabs.current == MusicTab.albums) {
