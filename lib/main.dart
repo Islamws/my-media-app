@@ -20,6 +20,8 @@ import 'app_look.dart';
 import 'background_play.dart';
 import 'open_with.dart';
 import 'media_refresh.dart';
+import 'activity_profile.dart';
+import 'music_equalizer.dart' show startMusicEqualizer;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +34,8 @@ Future<void> main() async {
     androidNotificationIcon: 'drawable/ic_stat_music',
     androidNotificationOngoing: true,
   );
-  await appLook.load();
+  await Future.wait([appLook.load(), activityProfile.load()]);
+  startMusicEqualizer();
   runApp(const AllInOneApp());
 }
 
@@ -99,6 +102,7 @@ const _allTabs = [
   _TabSpec('photos', NavItem(Icons.photo_outlined, Icons.photo, 'Photos'), 'Photos'),
   _TabSpec('files', NavItem(Icons.folder_outlined, Icons.folder, 'Files'), 'File Manager'),
   _TabSpec('yt', NavItem(Icons.play_circle_outline, Icons.play_circle, 'YT Music'), 'YouTube Music'),
+  _TabSpec('profile', NavItem(Icons.person_outline, Icons.person, 'Profile'), 'Profile'),
 ];
 
 /// The user's tab order, saved in nav_order.json.
@@ -142,6 +146,16 @@ class _HomeShellState extends State<HomeShell> {
   bool _restored = false;
   bool _collapsed = false;
   final _mediaRefresh = MediaRefresh();
+  Timer? _listenTimer;
+  String? _lastMusic;
+  void _trackMusic({int seconds = 0}) {
+    if (!player.playing || player.processingState.name != 'ready') return;
+    final tag = player.sequenceState?.currentSource?.tag;
+    if (tag is! MediaItem) return;
+    final changed = _lastMusic != tag.id;
+    if (changed || seconds > 0) activityProfile.record('Music', tag.title, seconds: changed ? 0 : seconds, opened: changed);
+    _lastMusic = tag.id;
+  }
 
   @override
   void initState() {
@@ -153,11 +167,12 @@ class _HomeShellState extends State<HomeShell> {
     _playing = player.playingStream.listen((on) {
       if (on) _askNotificationPermissionOnce();
     });
+    _listenTimer = Timer.periodic(const Duration(seconds: 5), (_) => _trackMusic(seconds: 5));
     TabOrder.load().then((order) {
       if (!mounted) return;
       setState(() {
         _order = order;
-        if (!_restored) _current = order.first; // open on the first tab
+        if (!_restored) _current = order.firstWhere((id) => id != 'profile' || activityProfile.showTab); // open on the first tab
         _restored = true;
       });
     });
@@ -176,6 +191,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _playing?.cancel();
+    _listenTimer?.cancel();
     _mediaRefresh.dispose();
     musicNav.removeListener(_refresh);
     musicSelection.removeListener(_refresh);
@@ -248,6 +264,15 @@ class _HomeShellState extends State<HomeShell> {
                   openAppearance(context);
                 },
               ),
+              SwitchListTile(
+                title: const Text('Show Profile tab'),
+                value: activityProfile.showTab,
+                onChanged: (show) {
+                  activityProfile.setVisible(show);
+                  setState(() { if (!show && _current == 'profile') _current = 'music'; });
+                  setSheet(() {});
+                },
+              ),
               TextButton(
                 onPressed: () {
                   final order = [for (final t in _allTabs) t.id];
@@ -267,6 +292,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final cur = _current;
+    final visibleOrder = [for (final id in _order) if (id != 'profile' || activityProfile.showTab) id];
     final ids = [for (final t in _allTabs) t.id]; // fixed page order in the stack
     final body = IndexedStack(
       index: ids.indexOf(cur),
@@ -276,6 +302,7 @@ class _HomeShellState extends State<HomeShell> {
         PhotosPage(isActive: cur == 'photos'),
         FileManagerPage(isActive: cur == 'files'),
         YtMusicPage(isActive: cur == 'yt'),
+        const ActivityProfilePage(),
       ],
     );
     return Scaffold(
@@ -327,10 +354,10 @@ class _HomeShellState extends State<HomeShell> {
             // While something is selected, its buttons take the song bar's place.
             final sel = selectionBars.of(cur);
             return FloatingNavBar(
-              selected: _order.indexOf(cur),
+              selected: visibleOrder.indexOf(cur),
               // Tapping a tab also takes it back to its start screen.
               onSelect: (i) {
-                final next = _order[i];
+                final next = visibleOrder[i];
                 if (next == 'music' && (cur == 'video' || cur == 'files')) {
                   revealMiniPlayerForMusic();
                 }
@@ -342,7 +369,7 @@ class _HomeShellState extends State<HomeShell> {
                 });
                 tabHome.go(next);
               },
-              items: [for (final id in _order) _spec(id).item],
+              items: [for (final id in visibleOrder) _spec(id).item],
               collapsed: _collapsed && sel == null,
               onExpand: () => setState(() => _collapsed = false),
               // The song bar shows on the Music tab only.

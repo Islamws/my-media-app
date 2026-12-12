@@ -1,3 +1,4 @@
+import 'activity_profile.dart';
 import 'dart:io';
 import 'tab_home.dart';
 import 'storage_roots.dart';
@@ -536,10 +537,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     ];
   }
 
-  void _open(String? dir) => setState(() {
-        openFolder = dir;
-        _sel.clear();
-      });
+  void _open(String? dir) {
+    if (dir != null && dir != openFolder) activityProfile.record('Video folder', baseName(dir), opened: true);
+    setState(() { openFolder = dir; _sel.clear(); });
+  }
 
   String _folderSummary() {
     var n = 0, bytes = 0;

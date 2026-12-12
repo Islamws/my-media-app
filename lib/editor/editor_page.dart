@@ -1,3 +1,4 @@
+import '../activity_profile.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -654,6 +655,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       return;
     }
     await mediaScan(out);
+    activityProfile.record('Video export', out.split('/').last, opened: true);
     if (!mounted) return;
     showDialog(
       context: context,

@@ -1,3 +1,4 @@
+import 'activity_profile.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'tab_home.dart';
@@ -214,6 +215,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   }
 
   void _go(String dir, {String? reveal}) {
+    if (dir != _dir) activityProfile.record('Files folder', baseName(dir), opened: true);
     if (_sc.hasClients) _scroll[_dir] = _sc.offset;
     setState(() {
       _dir = dir;
@@ -750,6 +752,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   Future<void> _openStorageAnalyzer() async {
     final roots = await findStorageRoots();
     if (!mounted) return;
+    activityProfile.record('Storage analyzer', _rootName(_root), opened: true);
     final result = await Navigator.of(context).push<StorageItem>(MaterialPageRoute(
       builder: (_) => StorageAnalyzerPage(roots: roots, initialRoot: roots.contains(_root) ? _root : roots.first),
     ));

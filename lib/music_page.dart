@@ -1,3 +1,4 @@
+import 'music_equalizer.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
@@ -335,6 +336,11 @@ List<Widget> musicBarActions(BuildContext context) {
         icon: const Icon(Icons.tune),
         tooltip: 'View',
         onPressed: () => showMusicViewSettings(context),
+      ),
+      IconButton(
+        icon: const Icon(Icons.graphic_eq),
+        tooltip: 'Equalizer',
+        onPressed: () => openMusicEqualizer(context),
       ),
       IconButton(
         icon: const Icon(Icons.palette_outlined),

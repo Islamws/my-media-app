@@ -7,6 +7,8 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'library.dart' show player, baseName, titleOf;
 import 'resume_store.dart';
 import 'video_watch_store.dart';
+import 'video_bookmarks.dart';
+import 'activity_profile.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -73,6 +75,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   VideoVersion? _watchVersion;
   bool _openedForWatch = false;
   bool _watchSourceHasDuration = false;
+  bool _profileStarted = false;
+  Timer? _profileTimer;
+  String _secondary = 'no';
+  double _subSize = 20;
+  double _primaryY = 0.88;
+  double _secondaryY = 0.12;
+  Color _subColor = Colors.white;
+  bool _subBackground = true;
+  bool _subBold = false;
+  double _subDelay = 0;
+  List<VideoPoint>? _chapters;
+
   int _posLogs = 0;
   int _lastPos = 0; // last good position (ms), used to undo surprise resets
   DateTime _lastUserSeek = DateTime(2000);
@@ -118,6 +132,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           _savePosition();
           _rememberWatchPosition(notify: false);
         });
+    _profileTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (_profileStarted && _ready && _vp.state.playing && !_vp.state.buffering) {
+        activityProfile.record('Video', titleOf(widget.paths[_index]), seconds: 5);
+      }
+    });
     _readBrightness();
     _readVolume();
     // Follow the phone's volume buttons too, so a swipe carries on from the
@@ -140,6 +159,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _hideTimer?.cancel();
     _toastTimer?.cancel();
     _saveTimer?.cancel();
+    _profileTimer?.cancel();
     _volTimer?.cancel();
     _fallbackTimer?.cancel();
     _savePosition();
@@ -164,6 +184,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _watchVersion = widget.watchVersions?[i];
     _openedForWatch = false;
     _watchSourceHasDuration = false;
+    _profileStarted = false;
+    _chapters = null;
+    _secondary = 'no';
     final saved = resumeAtMs ?? ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
     _lastPos = saved;
@@ -203,6 +226,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     // but keep the video covered (and muted, above) until it reaches the
     // saved spot.
     _vp.play();
+    final native = _vp.platform;
+    if (native is mk.NativePlayer) await native.setProperty('secondary-sid', 'no');
+    if (!mounted || gen != _openGen) return;
     // Fallback in case the start position was not applied by the player.
     _fallbackTimer = Timer(const Duration(seconds: 3), () async {
       if (!mounted || gen != _openGen || _ready) return;
@@ -241,6 +267,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final version = _watchVersion;
     if (version != null && _watchSourceHasDuration && _error == null) {
       _openedForWatch = true;
+      _profileStarted = true;
+      activityProfile.record('Video', titleOf(widget.paths[_index]), opened: true);
       videoWatch.played(version);
       videoWatch.remember(version, _vp.state.position.inMilliseconds.clamp(0,
         _vp.state.duration.inMilliseconds));
@@ -460,16 +488,165 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
-  void _pickSubtitle() {
-    _openSheet(
-      'Subtitles',
-      [
-        for (final t in _vp.state.tracks.subtitle)
-          _Opt(t.id, _label(t.id, t.title, t.language),
-              () => _vp.setSubtitleTrack(t)),
-      ],
-      _vp.state.track.subtitle.id,
+  Future<void> _pickSubtitle() async {
+    _hideTimer?.cancel();
+    final generation = _openGen;
+    await showModalBottomSheet<void>(context: context, showDragHandle: true,
+      isScrollControlled: true, builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
+        final available = _vp.state.tracks.subtitle;
+        final primary = _vp.state.track.subtitle.id;
+        final extra = available.where((t) => t.id != 'auto' && t.id != 'no' && t.id != primary);
+        void apply(VoidCallback change) {
+          if (!mounted || generation != _openGen) return;
+          setState(change);
+          update(() {});
+        }
+        return FractionallySizedBox(heightFactor: 0.87, child: SafeArea(child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+            Text('Subtitles', style: Theme.of(ctx).textTheme.titleLarge),
+            DropdownButtonFormField<String>(
+              initialValue: available.any((t) => t.id == primary) ? primary : null,
+              decoration: const InputDecoration(labelText: 'Primary track'),
+              items: [for (final t in available) DropdownMenuItem(value: t.id, child: Text(_label(t.id,t.title,t.language)))],
+              onChanged: (id) async {
+                if (id == null || generation != _openGen) return;
+                if (id == _secondary || id == 'auto') await _setSecondary('no');
+                await _vp.setSubtitleTrack(available.firstWhere((t) => t.id == id));
+                if (ctx.mounted) update(() {});
+              },
+            ),
+            DropdownButtonFormField<String>(key: ValueKey('secondary $_secondary'),
+              initialValue: extra.any((t) => t.id == _secondary) ? _secondary : 'no',
+              decoration: const InputDecoration(labelText: 'Second track'),
+              items: [const DropdownMenuItem(value: 'no', child: Text('Off')),
+                for (final t in extra) DropdownMenuItem(value: t.id, child: Text(_label(t.id,t.title,t.language)))],
+              onChanged: (id) async {
+                if (id == null || generation != _openGen) return;
+                await _setSecondary(id);
+                if (ctx.mounted) update(() {});
+              },
+            ),
+            const SizedBox(height: 12),
+            Text('Text size (${_subSize.round()})'),
+            Slider(min: 12, max: 42, value: _subSize, onChanged: (x) => apply(() => _subSize = x)),
+            const Text('Primary vertical position'),
+            Slider(min: 0.08, max: 0.91, value: _primaryY, onChanged: (x) => apply(() => _primaryY = x)),
+            if (_secondary != 'no') ...[
+              const Text('Second track vertical position'),
+              Slider(min: 0.08, max: 0.91, value: _secondaryY, onChanged: (x) => apply(() => _secondaryY = x)),
+            ],
+            Text('Subtitle delay (${_subDelay.toStringAsFixed(1)} s)'),
+            Slider(min: -5, max: 5, divisions: 100, value: _subDelay, onChanged: (x) {
+              apply(() => _subDelay = x);
+              final native = _vp.platform;
+              if (native is mk.NativePlayer) {
+                native.setProperty('sub-delay', x.toStringAsFixed(1));
+                native.setProperty('secondary-sub-delay', x.toStringAsFixed(1));
+              }
+            }),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Dark background'),
+              value: _subBackground, onChanged: (x) => apply(() => _subBackground = x)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bold text'),
+              value: _subBold, onChanged: (x) => apply(() => _subBold = x)),
+            Wrap(spacing: 8, children: [
+              for (final (label,color) in [('White',Colors.white),('Yellow',Colors.yellowAccent),('Cyan',Colors.cyanAccent)])
+                ChoiceChip(label: Text(label), selected: _subColor == color, onSelected: (_) => apply(() => _subColor = color)),
+            ]),
+            const SizedBox(height: 8),
+            const Text('These style controls apply to text subtitles. Image-based tracks may not display.'),
+          ],
+        )));
+      }),
     );
+    if (mounted) _scheduleHide();
+  }
+
+  Future<void> _setSecondary(String id) async {
+    final native = _vp.platform;
+    if (native is! mk.NativePlayer) return;
+    await native.setProperty('secondary-sid', id);
+    if (mounted) setState(() => _secondary = id);
+  }
+
+  Widget _captions() => Positioned.fill(child: IgnorePointer(child: StreamBuilder<List<String>>(
+    stream: _vp.stream.subtitle, initialData: _vp.state.subtitle,
+    builder: (context, snapshot) {
+      final values = snapshot.data ?? const <String>[];
+      Widget line(int index, double fraction) => Align(alignment: Alignment(0, fraction * 2 - 1),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 22), child: DecoratedBox(
+          decoration: BoxDecoration(color: _subBackground ? const Color(0xC8000000) : Colors.transparent,
+            borderRadius: BorderRadius.circular(4)),
+          child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), child: Text(values[index].trim(),
+            textAlign: TextAlign.center, style: TextStyle(fontSize: _subSize, color: _subColor,
+              fontWeight: _subBold ? FontWeight.bold : FontWeight.normal,
+              shadows: const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]),
+          )),
+        )));
+      final separation = (fractionClamp(_subSize / 200, 0.10, 0.25));
+      var secondary = _secondaryY;
+      if ((secondary - _primaryY).abs() < separation) {
+        secondary = _primaryY >= 0.5 ? _primaryY - separation : _primaryY + separation;
+      }
+      return Stack(fit: StackFit.expand, children: [
+        if (values.isNotEmpty && values.first.trim().isNotEmpty) line(0, _primaryY),
+        if (_secondary != 'no' && values.length > 1 && values[1].trim().isNotEmpty) line(1, secondary),
+      ]);
+    },
+  )));
+
+  double fractionClamp(double n, double low, double high) => n.clamp(low, high);
+
+  Future<List<VideoPoint>> _nativeChapters() async {
+    final native = _vp.platform;
+    if (native is! mk.NativePlayer) return [];
+    final n = (int.tryParse(await native.getProperty('chapter-list/count')) ?? 0).clamp(0, 500);
+    final points = <VideoPoint>[];
+    for (var i = 0; i < n; i++) {
+      final time = double.tryParse(await native.getProperty('chapter-list/$i/time'));
+      final title = await native.getProperty('chapter-list/$i/title');
+      if (time != null && time.isFinite && time >= 0) points.add((name: title.isEmpty ? 'Chapter ${i+1}' : title, ms: (time*1000).round()));
+    }
+    return points;
+  }
+
+  String get _bookmarkKey => _watchVersion == null ? widget.paths[_index]
+      : '${widget.paths[_index]}\u0000${_watchVersion!.modified}';
+
+  Future<void> _showPoints() async {
+    _hideTimer?.cancel();
+    final generation = _openGen;
+    await videoBookmarks.load();
+    final key = _bookmarkKey;
+    final chapters = _chapters ?? await _nativeChapters();
+    if (!mounted || generation != _openGen) return;
+    _chapters = chapters;
+    await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
+        ListTile point(VideoPoint p, {bool user = false}) => ListTile(
+          leading: Icon(user ? Icons.bookmark : Icons.list_alt), title: Text(p.name),
+          subtitle: Text(_fmt(Duration(milliseconds: p.ms))),
+          trailing: user ? IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Remove bookmark',
+            onPressed: () { videoBookmarks.remove(key,p); update(() {}); }) : null,
+          onTap: () { if (generation == _openGen) _userSeek(Duration(milliseconds: p.ms)); Navigator.pop(ctx); },
+        );
+        return FractionallySizedBox(heightFactor: 0.78, child: SafeArea(child: ListView(children: [
+          const ListTile(title: Text('Chapters & bookmarks')),
+          ListTile(leading: const Icon(Icons.bookmark_add_outlined), title: const Text('Bookmark current position'),
+            onTap: () async {
+              final ms = _vp.state.position.inMilliseconds;
+              final title = await showDialog<String>(context: ctx, builder: (context) => _BookmarkNameDialog(ms: ms));
+              if (!ctx.mounted || title == null || generation != _openGen) return;
+              videoBookmarks.add(key, (name: title, ms: ms)); update(() {});
+            }),
+          const ListTile(title: Text('Chapters')),
+          if (chapters.isEmpty) const ListTile(title: Text('This video has no embedded chapters.')),
+          for (final p in chapters) point(p),
+          const ListTile(title: Text('Saved bookmarks')),
+          if (videoBookmarks.of(key).isEmpty) const ListTile(title: Text('No bookmarks yet.')),
+          for (final p in videoBookmarks.of(key)) point(p, user: true),
+        ])));
+      }));
+    if (mounted) _scheduleHide();
   }
 
   void _pickSpeed() {
@@ -498,9 +675,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 child: Video(
                   controller: _controller,
                   controls: NoVideoControls,
+                  subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
                   fit: _fit,
                 ),
               ),
+              _captions(),
               // Cover the video while it is being moved to the saved spot.
               if (!_ready && _error == null)
                 const Positioned.fill(
@@ -710,6 +889,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   icon: const Icon(Icons.subtitles, color: white),
                   onPressed: _pickSubtitle,
                 ),
+                IconButton(icon: const Icon(Icons.bookmarks_outlined, color: white),
+                  tooltip: 'Chapters & bookmarks', onPressed: _showPoints),
                 IconButton(
                   icon: const Icon(Icons.audiotrack, color: white),
                   onPressed: _pickAudio,
@@ -847,4 +1028,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       ],
     );
   }
+}
+
+class _BookmarkNameDialog extends StatefulWidget {
+  final int ms;
+  const _BookmarkNameDialog({required this.ms});
+  @override
+  State<_BookmarkNameDialog> createState() => _BookmarkNameDialogState();
+}
+class _BookmarkNameDialogState extends State<_BookmarkNameDialog> {
+  late final TextEditingController _name = TextEditingController(text: 'Bookmark at ${_fmt(Duration(milliseconds: widget.ms))}');
+  @override
+  void dispose() { _name.dispose(); super.dispose(); }
+  void _save() { final name = _name.text.trim(); if (name.isNotEmpty) Navigator.pop(context,name); }
+  @override
+  Widget build(BuildContext context) => AlertDialog(title: const Text('Name bookmark'),
+    content: TextField(controller: _name, autofocus: true, maxLength: 80, onSubmitted: (_) => _save()),
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(onPressed: _save, child: const Text('Save'))]);
 }

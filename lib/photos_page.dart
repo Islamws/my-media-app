@@ -1,3 +1,4 @@
+import 'activity_profile.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -1243,6 +1244,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   void initState() {
     super.initState();
     photoNotes.load();
+    if (_photos.isNotEmpty) activityProfile.record('Photos', baseName(_photos[_index].path), opened: true);
   }
 
   TransformationController _zoomFor(String path) =>
@@ -1450,6 +1452,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                     : const PageScrollPhysics(),
                 itemCount: _photos.length,
                 onPageChanged: (i) {
+                  activityProfile.record('Photos', baseName(_photos[i].path), opened: true);
                   _zoom[photo.path]?.value = Matrix4.identity();
                   setState(() {
                     _index = i;

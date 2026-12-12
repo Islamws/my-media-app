@@ -9,6 +9,7 @@ s = open(p, encoding='utf-8').read()
 
 perms = '''
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
@@ -190,6 +191,8 @@ import java.util.UUID
 class MainActivity : AudioServiceActivity() {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
+    private var musicEq: android.media.audiofx.Equalizer? = null
+    private var eqSession = 0
     private var pdf: PdfRenderer? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -263,6 +266,7 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
+        worker.execute { musicEq?.release(); musicEq = null; eqSession = 0 }
         mediaWorker.shutdown()
         super.onDestroy()
     }
@@ -560,6 +564,43 @@ __OPEN_WITH_MIMES__
                         result.success(true)
                     }
                     else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/music-equalizer")
+            .setMethodCallHandler { call, result ->
+                background(result) {
+                    when (call.method) {
+                        "attach" -> {
+                            val session = call.argument<Int>("session") ?: 0
+                            if (session != eqSession || musicEq == null) {
+                                musicEq?.release()
+                                musicEq = null
+                                eqSession = 0
+                                if (session > 0) {
+                                    musicEq = android.media.audiofx.Equalizer(0, session)
+                                    eqSession = session
+                                }
+                            }
+                            val eq = musicEq
+                            if (eq == null) null else {
+                                val range = eq.bandLevelRange
+                                mapOf("min" to range[0].toInt(), "max" to range[1].toInt(),
+                                    "bands" to (0 until eq.numberOfBands.toInt()).map { eq.getCenterFreq(it.toShort()) })
+                            }
+                        }
+                        "enabled" -> {
+                            val eq = musicEq ?: throw IllegalStateException("No audio session")
+                            check(eq.setEnabled(call.argument<Boolean>("enabled") == true) == 0)
+                            true
+                        }
+                        "gain" -> {
+                            val eq = musicEq ?: throw IllegalStateException("No audio session")
+                            eq.setBandLevel(call.argument<Int>("band")!!.toShort(), call.argument<Int>("gain")!!.toShort())
+                            true
+                        }
+                        else -> null
+                    }
                 }
             }
 
