@@ -346,8 +346,9 @@ class VideoEditor(private val context: Context) {
             spec.optJSONObject("music")?.let { mu ->
                 val mb = MediaItem.Builder().setUri(Uri.fromFile(File(mu.getString("path"))))
                 val start = mu.optLong("startMs", 0)
-                if (start > 0) mb.setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder().setStartPositionMs(start).build())
+                val end = mu.optLong("endMs", C.TIME_END_OF_SOURCE)
+                mb.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder()
+                    .setStartPositionMs(start).setEndPositionMs(end).build())
                 val ap = ArrayList<AudioProcessor>()
                 val mv = mu.optDouble("volume", 1.0).toFloat()
                 if (mv != 1f) ap.add(volume(mv))

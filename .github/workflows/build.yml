@@ -47,6 +47,8 @@ jobs:
           echo "Release APK will be signed with the saved key."
 
       - run: flutter pub get
+      - name: Verify editor timing
+        run: dart run test/editor_timing_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

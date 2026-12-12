@@ -33,7 +33,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   final mk.Player _vp = mk.Player();
   late final VideoController _vc = VideoController(_vp);
   final mk.Player _mp = mk.Player();
-  String? _loadedVideo;
+  (String, int)? _loadedVideo;
   String? _loadedMusic;
 
   final ValueNotifier<int> _time = ValueNotifier(0);
@@ -41,6 +41,16 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   late final Ticker _ticker = createTicker(_tick);
   Duration _lastTick = Duration.zero;
   int _clipShown = -1;
+  bool _clockReady = false;
+  bool _scrubbing = false;
+  bool _closed = false;
+  int _request = 0;
+  int _lastMusicCheck = 0;
+  int _lastUiUpdate = 0;
+  Future<void> _transportWork = Future<void>.value();
+  bool _musicCorrecting = false;
+  int _scrubGesture = 0;
+  final ValueNotifier<int> _previewClip = ValueNotifier(0);
 
   _Sel _sel = _Sel.none;
   int _selIndex = -1;
@@ -50,8 +60,6 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   double _textSizeStart = 0.07;
 
   Timer? _saveTimer;
-  bool _seeking = false;
-  int? _pendingSeek;
 
   int get _t => _time.value;
   set _t(int v) => _time.value = v.clamp(0, math.max(0, _p.durationMs - 1));
@@ -60,17 +68,23 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   void initState() {
     super.initState();
     player.pause();
-    _mp.setPlaylistMode(mk.PlaylistMode.single);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _show(0));
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_show(0));
+    });
   }
 
   @override
   void dispose() {
+    _closed = true;
+    _request++;
     _ticker.dispose();
     _saveTimer?.cancel();
     saveProject(_p);
-    _vp.dispose();
-    _mp.dispose();
+    unawaited(_transportWork.whenComplete(() async {
+      await _vp.dispose();
+      await _mp.dispose();
+    }));
+    _previewClip.dispose();
     _time.dispose();
     super.dispose();
   }
@@ -98,7 +112,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     _checkpoint();
     change();
     _changed();
-    _show(_t);
+    _show(_t, play: _playing);
   }
 
   void _restore(List<String> from, List<String> to) {
@@ -108,9 +122,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     _p = EProject.fromJson(jsonDecode(from.removeLast()))
       ..id = keep.id
       ..name = keep.name;
-    _loadedVideo = null;
     _changed();
-    _show(_t);
+    _show(_t, play: _playing);
   }
 
   void _toast(String s) {
@@ -121,100 +134,211 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
 
   // ------------------------------------------------------------ preview
 
-  /// Puts the preview at [t] ms of the finished video.
-  Future<void> _show(int t, {bool play = false}) async {
-    if (_p.clips.isEmpty) return;
-    final i = _p.clipAt(t);
-    final c = _p.clips[i];
-    if (_clipShown != i) setState(() => _clipShown = i);
-    if (c.image) {
-      await _vp.pause();
-      return;
-    }
-    final local = t - _p.clipStart(i);
-    final src = Duration(milliseconds: c.startMs + (local * c.speed).round());
-    try {
-      if (_loadedVideo != c.path) {
-        _loadedVideo = c.path;
-        await _vp.open(mk.Media(c.path, start: src), play: play);
-      } else {
-        await _vp.seek(src);
+  /// Cancel obsolete commands before they reach either native player.
+  Future<void> _queueTransport(Future<void> Function(int) action) {
+    final request = ++_request;
+    _clockReady = false;
+    return _transportWork = _transportWork.then((_) async {
+      if (!_current(request)) return;
+      try {
+        await action(request);
+      } catch (_) {
+        if (!_current(request)) return;
+        _loadedVideo = null;
+        _loadedMusic = null;
+        _ticker.stop();
+        setState(() => _playing = false);
+        try {
+          await Future.wait<void>([_vp.pause(), _mp.pause()]);
+        } catch (_) {}
+        if (!_current(request)) return;
+        _toast("Couldn't preview this media");
       }
-      await _vp.setRate(c.speed);
-      await _vp.setVolume(c.mute ? 0 : math.min(c.volume, 1.3) * 100);
-      if (play) {
-        await _vp.play();
-      } else {
-        await _vp.pause();
-      }
-    } catch (_) {}
+    });
   }
 
-  /// Seeks while scrubbing, without piling up seeks.
-  Future<void> _scrubTo(int t) async {
-    if (_seeking) {
-      _pendingSeek = t;
+  bool _current(int request) => !_closed && mounted && request == _request;
+
+  Future<void> _waitForSource(mk.Player player, int request) async {
+    final clock = Stopwatch()..start();
+    while (_current(request) && player.state.duration == Duration.zero) {
+      if (clock.elapsedMilliseconds > 1500) throw TimeoutException('Loading preview');
+      await Future<void>.delayed(const Duration(milliseconds: 12));
+    }
+  }
+
+  Future<void> _seekExact(mk.Player player, int ms, int request) async {
+    final native = player.platform;
+    if (native is! mk.NativePlayer) {
+      await player.seek(Duration(milliseconds: ms));
       return;
     }
-    _seeking = true;
-    await _show(t);
-    _seeking = false;
-    final next = _pendingSeek;
-    _pendingSeek = null;
-    if (next != null && next != t) _scrubTo(next);
+    await native.setProperty('hr-seek', 'yes');
+    // Player.seek also resets media_kit's completed flag after EOF.
+    await player.seek(Duration(milliseconds: ms));
+    final clock = Stopwatch()..start();
+    while (_current(request)) {
+      final seeking = await native.getProperty('seeking');
+      final position = await native.getProperty('time-pos');
+      final source = (double.tryParse(position) ?? -1) * 1000;
+      // Video timestamps can land on the next available source frame.
+      if (seeking == 'no' && (source - ms).abs() <= 160) return;
+      if (clock.elapsedMilliseconds > 1200) throw TimeoutException('Seeking preview');
+      await Future<void>.delayed(const Duration(milliseconds: 12));
+    }
+  }
+
+  Future<void> _show(int t, {bool play = false}) {
+    if (!mounted || _p.clips.isEmpty) return Future<void>.value();
+    final time = t.clamp(0, math.max(0, _p.durationMs - 1)).toInt();
+    final i = _p.clipAt(time);
+    final clip = _p.clips[i].copy();
+    final source = clip.sourceAt(time - _p.clipStart(i));
+    final currentMusic = _p.music;
+    final music = currentMusic == null ? null : EMusic.fromJson(currentMusic.toJson());
+    return _queueTransport((request) async {
+      await Future.wait<void>([_vp.pause(), _mp.pause()]);
+      if (!_current(request)) return;
+      if (!clip.image) {
+        // Native end prevents source audio from leaking past the trim while
+        // the timeline switches clips. Changing the trim reopens the item.
+        final key = (clip.path, clip.endMs);
+        if (_loadedVideo != key) {
+          _loadedVideo = null;
+          await _vp.open(mk.Media(clip.path, start: Duration(milliseconds: source),
+              end: Duration(milliseconds: key.$2)), play: false);
+          await _waitForSource(_vp, request);
+          if (!_current(request)) return;
+          _loadedVideo = key;
+        }
+        if (!await _configureVideo(clip, source, request)) return;
+      }
+      if (!_current(request)) return;
+      if (play && music != null && music.loopMs > 0) {
+        if (_loadedMusic != music.path) {
+          _loadedMusic = null;
+          await _mp.open(mk.Media(music.path), play: false);
+          await _waitForSource(_mp, request);
+          if (!_current(request)) return;
+          _loadedMusic = music.path;
+        }
+        final native = _mp.platform;
+        if (native is mk.NativePlayer) {
+          await native.setProperty('ab-loop-a', (music.startMs / 1000).toStringAsFixed(3));
+          await native.setProperty('ab-loop-b', (music.srcDurMs / 1000).toStringAsFixed(3));
+        }
+        await _setPreviewVolume(_mp, music.volume);
+        await _seekExact(_mp, music.sourceAt(time), request);
+      }
+      if (!_current(request)) return;
+      _clipShown = i;
+      _previewClip.value = i;
+      if (!play || !_playing) return;
+      await Future.wait<void>([
+        if (!clip.image) _vp.play(),
+        if (music != null && music.loopMs > 0) _mp.play(),
+      ]);
+      if (_current(request) && _playing) _clockReady = true;
+    });
+  }
+
+  Future<bool> _configureVideo(EClip clip, int source, int request) async {
+    if (!_current(request)) return false;
+    if (_vp.state.rate != clip.speed) await _vp.setRate(clip.speed);
+    await _setPreviewVolume(_vp, clip.mute ? 0 : clip.volume);
+    if (!_current(request)) return false;
+    await _seekExact(_vp, source, request);
+    return _current(request);
+  }
+
+  Future<void> _setPreviewVolume(mk.Player player, double gain) async {
+    final native = player.platform;
+    if (gain > 1.3 && native is mk.NativePlayer) {
+      await native.setProperty('volume-max', '200');
+    }
+    if (player.state.volume != gain * 100) await player.setVolume(gain * 100);
   }
 
   void _togglePlay() => _playing ? _pause() : _play();
 
   Future<void> _play() async {
-    if (_p.clips.isEmpty) return;
-    if (_t >= _p.durationMs - 50) _t = 0;
-    setState(() => _playing = true);
-    await _show(_t, play: true);
-    _syncMusic(true);
+    if (_p.clips.isEmpty || _closed) return;
+    if (_t >= _p.durationMs - 1) _t = 0;
+    setState(() {
+      _playing = true;
+      _scrubbing = false;
+    });
     _lastTick = Duration.zero;
+    _lastMusicCheck = 0;
+    _lastUiUpdate = 0;
     if (!_ticker.isActive) _ticker.start();
+    await _show(_t, play: true);
   }
 
-  Future<void> _pause() async {
+  Future<void> _pause() {
     _ticker.stop();
-    setState(() => _playing = false);
-    await _vp.pause();
-    await _mp.pause();
+    if (mounted && _playing) setState(() => _playing = false);
+    return _queueTransport((_) async {
+      await Future.wait<void>([_vp.pause(), _mp.pause()]);
+    });
   }
 
-  Future<void> _syncMusic(bool play) async {
-    final m = _p.music;
-    if (m == null) {
-      await _mp.pause();
-      return;
-    }
-    final len = math.max(1000, m.srcDurMs - m.startMs);
-    final pos = Duration(milliseconds: m.startMs + _t % len);
-    if (_loadedMusic != m.path) {
-      _loadedMusic = m.path;
-      await _mp.open(mk.Media(m.path, start: pos), play: play);
-    } else {
-      await _mp.seek(pos);
-      if (play) await _mp.play();
-    }
-    await _mp.setVolume(math.min(m.volume, 1.3) * 100);
+  void _alignMusic(int time) {
+    final music = _p.music;
+    if (music == null || music.loopMs <= 0 || _musicCorrecting) return;
+    final target = music.sourceAt(time);
+    final actual = _mp.state.position.inMilliseconds;
+    final delta = (actual - target).abs();
+    // A small clock offset can straddle the loop boundary.
+    final wrappedDelta = delta <= music.loopMs ? math.min(delta, music.loopMs - delta) : delta;
+    if (!_mp.state.completed && wrappedDelta <= 160) return;
+    final request = _request;
+    _musicCorrecting = true;
+    _transportWork = _transportWork.then((_) async {
+      if (!_current(request) || !_playing) return;
+      await _seekExact(_mp, music.sourceAt(_t), request);
+      if (_current(request) && _playing) await _mp.play();
+    }).catchError((Object _) {}).whenComplete(() => _musicCorrecting = false);
   }
 
   void _tick(Duration elapsed) {
     final dt = (elapsed - _lastTick).inMilliseconds;
-    _lastTick = elapsed;
-    if (!_playing || dt <= 0) return;
-    final next = _t + dt;
+    if (dt <= 0) return;
+    _lastTick += Duration(milliseconds: dt);
+    if (!_playing || !_clockReady || _clipShown < 0 ||
+        _clipShown >= _p.clips.length) return;
+    final clip = _p.clips[_clipShown];
+    final start = _p.clipStart(_clipShown);
+    final end = start + clip.outMs;
+    int next;
+    if (clip.image) {
+      next = _t + dt;
+    } else {
+      if (_vp.state.buffering && !_vp.state.completed) return;
+      final source = _vp.state.position.inMilliseconds;
+      next = source >= clip.endMs || _vp.state.completed ? end
+          : math.max(_t, start + clip.outputAtSource(source));
+    }
     if (next >= _p.durationMs) {
-      _time.value = math.max(0, _p.durationMs - 1);
-      _pause();
+      _t = _p.durationMs - 1;
+      unawaited(_pause());
       return;
     }
-    final before = _p.clipAt(_t);
-    _time.value = next;
-    if (_p.clipAt(next) != before) _show(next, play: true);
-    if (mounted) setState(() {}); // fades and texts follow the time
+    if (next >= end) {
+      _t = end;
+      unawaited(_show(end, play: true));
+      return;
+    }
+    // The time label and timeline don't need a full widget rebuild per frame.
+    final wall = elapsed.inMilliseconds;
+    if (clip.image || wall - _lastUiUpdate >= 33) {
+      _lastUiUpdate = wall;
+      _t = next;
+    }
+    if (wall - _lastMusicCheck >= 250) {
+      _lastMusicCheck = wall;
+      _alignMusic(next);
+    }
   }
 
   // ------------------------------------------------------------ clips
@@ -409,7 +533,6 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       _p.music = EMusic(path: t.path, title: t.title, srcDurMs: dur);
       _sel = _Sel.music;
     });
-    _loadedMusic = null;
   }
 
   // ------------------------------------------------------------ export
@@ -481,8 +604,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           },
       ],
       'overlays': overlays,
-      if (_p.music != null)
-        'music': {'path': _p.music!.path, 'startMs': _p.music!.startMs, 'volume': _p.music!.volume},
+      if (_p.music case final music? when music.loopMs > 0)
+        'music': {'path': music.path, 'startMs': music.startMs,
+          'endMs': music.srcDurMs, 'volume': music.volume},
     };
     if (!mounted) return;
     final err = await showDialog<String?>(
@@ -638,13 +762,22 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
               child: ColoredBox(
                 color: Colors.black,
                 child: Stack(fit: StackFit.expand, children: [
-                  if (_p.clips.isNotEmpty) _clipView(_p.clipAt(_t)),
-                  CustomPaint(
-                    painter: _TextsPainter(
-                      [for (final t in _p.texts) if (_t >= t.startMs && _t < t.endMs) t],
+                  if (_p.clips.isNotEmpty)
+                    ValueListenableBuilder<int>(valueListenable: _previewClip,
+                      builder: (_, index, __) {
+                        final i = index.clamp(0, _p.clips.length - 1).toInt();
+                        final clip = _p.clips[i];
+                        final visual = _clipView(i, scrub: _scrubbing);
+                        return ValueListenableBuilder<int>(valueListenable: _time,
+                          child: visual,
+                          builder: (_, time, child) => Opacity(
+                              opacity: _fade(clip, time - _p.clipStart(i)), child: child));
+                      }),
+                  RepaintBoundary(child: CustomPaint(
+                    painter: _TextsPainter(_p.texts,
                       _sel == _Sel.text && _selIndex < _p.texts.length ? _p.texts[_selIndex] : null,
-                    ),
-                  ),
+                      _time),
+                  )),
                 ]),
               ),
             ),
@@ -663,13 +796,18 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     return null;
   }
 
-  Widget _clipView(int i) {
+  Widget _clipView(int i, {bool scrub = false}) {
     final c = _p.clips[i];
     final w = c.width > 0 ? c.width.toDouble() : 1920.0;
     final h = c.height > 0 ? c.height.toDouble() : 1080.0;
     Widget v = c.image
         ? Image.file(File(c.path), fit: BoxFit.fill, cacheWidth: 1280, gaplessPlayback: true)
-        : Video(controller: _vc, controls: NoVideoControls, fit: BoxFit.fill);
+        : scrub
+            ? _ScrubFrames(clip: c, clipStart: _p.clipStart(i), time: _time,
+                fallback: _loadedVideo?.$1 == c.path
+                    ? Video(controller: _vc, controls: NoVideoControls, fit: BoxFit.fill)
+                    : const SizedBox.expand())
+            : Video(controller: _vc, controls: NoVideoControls, fit: BoxFit.fill);
     v = SizedBox(width: w, height: h, child: v);
     if (c.flipH || c.flipV) {
       v = Transform(
@@ -681,13 +819,14 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     if (c.rotate != 0) v = RotatedBox(quarterTurns: c.rotate ~/ 90, child: v);
     v = FittedBox(fit: _p.fill ? BoxFit.cover : BoxFit.contain, child: v);
     if (c.hasColor) v = ColorFiltered(colorFilter: ColorFilter.matrix(flutterMatrix(clipMat(c))), child: v);
-    final local = _t - _p.clipStart(i);
+    return v;
+  }
+
+  double _fade(EClip c, int local) {
     var k = 1.0;
     if (c.fadeInMs > 0) k = math.min(k, local / c.fadeInMs);
     if (c.fadeOutMs > 0) k = math.min(k, (c.outMs - local) / c.fadeOutMs);
-    k = k.clamp(0.0, 1.0);
-    if (k < 1) v = Opacity(opacity: k, child: v);
-    return v;
+    return k.clamp(0.0, 1.0);
   }
 
   Widget _transport() {
@@ -736,15 +875,20 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         onTap: _deselect,
         onScaleStart: (_) {
           _zoomStart = _pps;
-          if (_playing) _pause();
+          _scrubGesture++;
+          unawaited(_pause());
+        },
+        onScaleEnd: (_) {
+          if (!_scrubbing) return;
+          // Keep the thumbnail on screen until the exact seek is queued.
+          _finishScrub();
         },
         onScaleUpdate: (d) {
           if (d.pointerCount > 1) {
             setState(() => _pps = (_zoomStart * d.horizontalScale).clamp(8.0, 400.0));
           } else {
             _t = _t - (d.focalPointDelta.dx * 1000 / _pps).round();
-            _scrubTo(_t);
-            setState(() {});
+            _showScrubFrame();
           }
         },
         child: ValueListenableBuilder<int>(
@@ -753,6 +897,21 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         ),
       );
     });
+  }
+
+  void _showScrubFrame() {
+    if (_p.clips.isEmpty) return;
+    if (!_scrubbing) setState(() => _scrubbing = true);
+    _previewClip.value = _p.clipAt(_t);
+  }
+
+  void _finishScrub() {
+    final gesture = _scrubGesture;
+    unawaited(_show(_t).whenComplete(() {
+      if (mounted && _scrubGesture == gesture && _scrubbing) {
+        setState(() => _scrubbing = false);
+      }
+    }));
   }
 
   double _x(int ms, int t, double width) => width / 2 + (ms - t) * _pps / 1000;
@@ -927,11 +1086,23 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   List<Widget> _handles(double left, double w, double top, double h, void Function(double dx, bool left) drag) {
     Widget handle(bool l) => GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onHorizontalDragStart: (_) => _checkpoint(),
-          onHorizontalDragUpdate: (d) => drag(d.delta.dx, l),
+          onHorizontalDragStart: (_) {
+            _checkpoint();
+            _scrubGesture++;
+            unawaited(_pause());
+          },
+          onHorizontalDragUpdate: (d) {
+            drag(d.delta.dx, l);
+            _t = _t;
+            _showScrubFrame();
+          },
           onHorizontalDragEnd: (_) {
             _changed();
-            _show(_t);
+            _finishScrub();
+          },
+          onHorizontalDragCancel: () {
+            _changed();
+            _finishScrub();
           },
           child: Container(
             width: 18,
@@ -1157,11 +1328,23 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   void _speedSheet(EClip c) => _sheet('Speed', (up) => Column(children: [
         Wrap(spacing: 8, children: [
           for (final s in const [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0])
-            ChoiceChip(label: Text('${s}x'), selected: c.speed == s, onSelected: (_) => up(() => c.speed = s)),
+            ChoiceChip(label: Text('${s}x'), selected: c.speed == s, onSelected: (_) => up(() => _setClipSpeed(c, s))),
         ]),
-        _slider('Speed', c.speed, 0.25, 4, (v) => up(() => c.speed = (v * 20).round() / 20),
+        _slider('Speed', c.speed, 0.25, 4, (v) => up(() => _setClipSpeed(c, (v * 20).round() / 20)),
             fmt: (v) => '${v.toStringAsFixed(2)}x'),
       ]));
+
+  void _setClipSpeed(EClip clip, double speed) {
+    final i = _p.clips.indexOf(clip);
+    final active = _p.clipAt(_t);
+    final local = _t - _p.clipStart(active);
+    final source = active == i ? clip.sourceAt(local) : null;
+    clip.speed = speed;
+    if (i <= active) {
+      _t = _p.clipStart(active) + (source == null ? local : clip.outputAtSource(source));
+    }
+    if (_scrubbing) _previewClip.value = _p.clipAt(_t);
+  }
 
   void _volumeSheet(EClip c) => _sheet('Volume', (up) => Column(children: [
         _slider('Volume', c.volume, 0, 2, (v) => up(() => c.volume = (v * 20).round() / 20),
@@ -1305,7 +1488,6 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   void _musicVolumeSheet(EMusic m) => _sheet('Music volume', (up) => Column(children: [
         _slider('Music', m.volume, 0, 2, (v) {
           up(() => m.volume = (v * 20).round() / 20);
-          _mp.setVolume(math.min(m.volume, 1.3) * 100);
         }, fmt: (v) => '${(v * 100).round()}%'),
         Align(
           alignment: Alignment.centerRight,
@@ -1321,7 +1503,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       ]));
 
   void _musicStartSheet(EMusic m) => _sheet('Start the song from', (up) => _slider(
-      'Start', m.startMs / 1000, 0, math.max(1, (m.srcDurMs - 1000) / 1000),
+      'Start', m.startMs / 1000, 0, math.max(0, (m.srcDurMs - 100) / 1000),
       (v) => up(() => m.startMs = (v * 1000).round()),
       fmt: (v) => fmtMs((v * 1000).round())));
 }
@@ -1364,11 +1546,13 @@ class _Swatches extends StatelessWidget {
 class _TextsPainter extends CustomPainter {
   final List<EText> texts;
   final EText? selected;
-  _TextsPainter(this.texts, this.selected);
+  final ValueNotifier<int> time;
+  _TextsPainter(this.texts, this.selected, this.time) : super(repaint: time);
 
   @override
   void paint(Canvas canvas, Size size) {
     for (final t in texts) {
+      if (time.value < t.startMs || time.value >= t.endMs) continue;
       paintText(canvas, size, t);
       if (identical(t, selected)) {
         canvas.drawRRect(
@@ -1384,6 +1568,30 @@ class _TextsPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TextsPainter old) => true;
+}
+
+/// Low-resolution cached frames during a drag. Release returns to the exact seek.
+class _ScrubFrames extends StatelessWidget {
+  final EClip clip;
+  final int clipStart;
+  final ValueNotifier<int> time;
+  final Widget fallback;
+  const _ScrubFrames({required this.clip, required this.clipStart,
+    required this.time, required this.fallback});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<FrameStrip>(
+    future: frameStrip(clip.path, clip.srcDurMs),
+    builder: (_, snapshot) => ValueListenableBuilder<int>(
+      valueListenable: time,
+      builder: (_, t, __) {
+        final frame = snapshot.data?.at(clip.sourceAt(t - clipStart)) ?? '';
+        return frame.isEmpty ? fallback : Image.file(File(frame),
+            fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.low,
+            errorBuilder: (_, __, ___) => fallback);
+      },
+    ),
+  );
 }
 
 /// A clip on the timeline: a row of frames from the part that is used.

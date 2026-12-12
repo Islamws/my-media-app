@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'editor_timing.dart';
 
 /// One piece of the video track: a video (trimmed) or a photo.
 class EClip {
@@ -54,7 +55,13 @@ class EClip {
   });
 
   /// How long the clip lasts in the finished video.
-  int get outMs => image ? endMs - startMs : ((endMs - startMs) / speed).round();
+  double get _timeScale => image ? 1 : speed;
+  int get outMs => clipDurationMs(startMs, endMs, _timeScale);
+
+  /// Map from edited timeline time to source time, using the exact trim bounds.
+  int sourceAt(int localMs) => clipSourceMs(startMs, endMs, _timeScale, localMs);
+
+  int outputAtSource(int sourceMs) => clipLocalMs(startMs, outMs, _timeScale, sourceMs);
 
   /// Source size after the clip's own rotation.
   double get shownAspect {
@@ -141,6 +148,9 @@ class EMusic {
     this.startMs = 0,
     this.volume = 0.8,
   });
+
+  int get loopMs => musicLoopMs(startMs, srcDurMs);
+  int sourceAt(int timelineMs) => musicSourceMs(startMs, srcDurMs, timelineMs);
 
   Map<String, dynamic> toJson() =>
       {'p': path, 't': title, 'd': srcDurMs, 's': startMs, 'v': volume};
