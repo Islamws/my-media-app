@@ -543,6 +543,9 @@ __OPEN_WITH_MIMES__
                         try { bytes = iconPng(pkg) } catch (e: Exception) { }
                         main.post { result.success(bytes) }
                     }.start()
+                    "folderIcon" -> background(result) {
+                        folderIcon(call.argument<String>("role") ?: "")
+                    }
                     "launch" -> {
                         val i = packageManager.getLaunchIntentForPackage(pkg)
                         if (i != null) startActivity(i)
@@ -993,6 +996,39 @@ __OPEN_WITH_MIMES__
         return out
     }
 
+    private fun folderIcon(role: String): ByteArray? {
+        val candidates = when (role) {
+            "whatsapp" -> listOf("com.whatsapp")
+            "whatsapp-business" -> listOf("com.whatsapp.w4b")
+            "telegram" -> listOf("org.telegram.messenger", "org.telegram.messenger.web")
+            "instagram" -> listOf("com.instagram.android")
+            "tiktok" -> listOf("com.zhiliaoapp.musically", "com.ss.android.ugc.trill")
+            "snapchat" -> listOf("com.snapchat.android")
+            "snaptube" -> listOf("com.snaptube.premium")
+            "camera" -> listOf("com.sec.android.app.camera", "com.google.android.GoogleCamera", "com.android.camera2", "com.android.camera")
+            "downloads" -> listOf("com.android.providers.downloads.ui", "com.google.android.documentsui", "com.android.documentsui")
+            "movies", "video" -> listOf("com.samsung.android.video", "com.miui.video", "org.videolan.vlc", "com.google.android.apps.photos")
+            "music" -> listOf("com.sec.android.app.music", "com.miui.player", "com.google.android.apps.youtube.music")
+            "photos" -> listOf("com.google.android.apps.photos", "com.sec.android.gallery3d", "com.miui.gallery")
+            else -> emptyList()
+        }
+        val intent = when (role) {
+            "camera" -> Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)
+            "downloads" -> Intent("android.intent.action.VIEW_DOWNLOADS")
+            "movies", "video" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.mp4"), "video/mp4")
+            "music" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.mp3"), "audio/mpeg")
+            "photos" -> Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://video-folder/icon.jpg"), "image/jpeg")
+            else -> null
+        }
+        val pm = packageManager
+        val resolved = intent?.let { pm.resolveActivity(it, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName }
+        for (candidate in (listOfNotNull(resolved) + candidates).distinct()) {
+            if (candidate == "android" || candidate == packageName) continue
+            try { return iconPng(candidate) } catch (_: Exception) { }
+        }
+        return null
+    }
+
     private fun iconPng(pkg: String): ByteArray {
         val d = packageManager.getApplicationIcon(pkg)
         val size = 144
@@ -1001,6 +1037,7 @@ __OPEN_WITH_MIMES__
         d.draw(Canvas(bmp))
         val bos = ByteArrayOutputStream()
         bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
+        bmp.recycle()
         return bos.toByteArray()
     }
 }

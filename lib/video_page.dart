@@ -8,6 +8,8 @@ import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
+import 'video_folder_icon_role.dart';
+import 'video_folder_icons.dart';
 import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
@@ -203,7 +205,13 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && !granted) _check();
+    if (state != AppLifecycleState.resumed) return;
+    resetVideoFolderIcons();
+    if (!granted) {
+      _check();
+    } else if (widget.isActive) {
+      setState(() {});
+    }
   }
 
   Future<void> _check() async {
@@ -239,8 +247,22 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   }
 
   Widget _folderIcon(String dir, double width, double height, bool hasNew) {
+    final color = appLook.folderColorFor(baseName(dir));
+    final role = videoFolderIconRole(dir);
+    final size = (width < height ? width : height) * 0.55;
+    final fallback = Icon(Icons.folder, color: color, size: size * (0.62 / 0.55));
     final icon = ShapedIcon(videoView, width: width, height: height, icon: Icons.folder,
-        color: appLook.folderColorFor(baseName(dir)));
+      color: color, glyph: role == null ? null : FutureBuilder(
+        future: videoFolderIcon(role),
+        builder: (_, snapshot) {
+          final bytes = snapshot.data;
+          return bytes == null ? fallback : ClipRRect(
+            borderRadius: BorderRadius.circular(size * 0.18),
+            child: Image.memory(bytes, width: size, height: size, fit: BoxFit.contain,
+              excludeFromSemantics: true, errorBuilder: (_, __, ___) => fallback),
+          );
+        },
+      ));
     if (!hasNew) return icon;
     return Stack(children: [
       icon,
