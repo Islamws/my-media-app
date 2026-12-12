@@ -12,6 +12,7 @@ import '../video_player_page.dart';
 import 'editor_home.dart';
 import 'editor_model.dart';
 import 'editor_native.dart';
+import 'editor_preview_start.dart';
 
 const _accent = Color(0xFF00E5CC);
 
@@ -47,6 +48,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   int _request = 0;
   int _lastMusicCheck = 0;
   int _lastUiUpdate = 0;
+  int? _startupSource;
+  int _startupUntil = 0;
+  bool _startupCorrected = false;
   Future<void> _transportWork = Future<void>.value();
   bool _musicCorrecting = false;
   int _scrubGesture = 0;
@@ -162,20 +166,18 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   Future<void> _waitForSource(mk.Player player, int request) async {
     final clock = Stopwatch()..start();
     while (_current(request) && player.state.duration == Duration.zero) {
-      if (clock.elapsedMilliseconds > 1500) throw TimeoutException('Loading preview');
+      if (clock.elapsedMilliseconds > 5000) throw TimeoutException('Loading preview');
       await Future<void>.delayed(const Duration(milliseconds: 12));
     }
   }
 
-  Future<void> _seekExact(mk.Player player, int ms, int request) async {
+  Future<void> _seekExact(mk.Player player, int ms, int request, {bool awaitFrame = false}) async {
     final native = player.platform;
-    if (native is! mk.NativePlayer) {
-      await player.seek(Duration(milliseconds: ms));
-      return;
-    }
-    await native.setProperty('hr-seek', 'yes');
+    if (native is mk.NativePlayer) await native.setProperty('hr-seek', 'yes');
+    if (!_current(request)) return;
     // Player.seek also resets media_kit's completed flag after EOF.
     await player.seek(Duration(milliseconds: ms));
+    if (!awaitFrame || native is! mk.NativePlayer) return;
     final clock = Stopwatch()..start();
     while (_current(request)) {
       final seeking = await native.getProperty('seeking');
@@ -183,7 +185,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       final source = (double.tryParse(position) ?? -1) * 1000;
       // Video timestamps can land on the next available source frame.
       if (seeking == 'no' && (source - ms).abs() <= 160) return;
-      if (clock.elapsedMilliseconds > 1200) throw TimeoutException('Seeking preview');
+      if (clock.elapsedMilliseconds > 350) return;
       await Future<void>.delayed(const Duration(milliseconds: 12));
     }
   }
@@ -199,56 +201,59 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     return _queueTransport((request) async {
       await Future.wait<void>([_vp.pause(), _mp.pause()]);
       if (!_current(request)) return;
-      if (!clip.image) {
-        // Native end prevents source audio from leaking past the trim while
-        // the timeline switches clips. Changing the trim reopens the item.
-        final key = (clip.path, clip.endMs);
-        if (_loadedVideo != key) {
-          _loadedVideo = null;
-          await _vp.open(mk.Media(clip.path, start: Duration(milliseconds: source),
-              end: Duration(milliseconds: key.$2)), play: false);
-          await _waitForSource(_vp, request);
-          if (!_current(request)) return;
-          _loadedVideo = key;
-        }
-        if (!await _configureVideo(clip, source, request)) return;
-      }
-      if (!_current(request)) return;
-      if (play && music != null && music.loopMs > 0) {
-        if (_loadedMusic != music.path) {
-          _loadedMusic = null;
-          await _mp.open(mk.Media(music.path), play: false);
-          await _waitForSource(_mp, request);
-          if (!_current(request)) return;
-          _loadedMusic = music.path;
-        }
-        final native = _mp.platform;
-        if (native is mk.NativePlayer) {
-          await native.setProperty('ab-loop-a', (music.startMs / 1000).toStringAsFixed(3));
-          await native.setProperty('ab-loop-b', (music.srcDurMs / 1000).toStringAsFixed(3));
-        }
-        await _setPreviewVolume(_mp, music.volume);
-        await _seekExact(_mp, music.sourceAt(time), request);
-      }
-      if (!_current(request)) return;
-      _clipShown = i;
-      _previewClip.value = i;
-      if (!play || !_playing) return;
-      await Future.wait<void>([
-        if (!clip.image) _vp.play(),
-        if (music != null && music.loopMs > 0) _mp.play(),
-      ]);
-      if (_current(request) && _playing) _clockReady = true;
+      await startEditedPreview(
+        current: () => _current(request),
+        prepare: () async {
+          if (!clip.image) {
+            // Native end bounds source audio at the trim edge.
+            final key = (clip.path, clip.endMs);
+            if (_loadedVideo != key) {
+              _loadedVideo = null;
+              await _vp.open(mk.Media(clip.path, start: Duration(milliseconds: source),
+                  end: Duration(milliseconds: key.$2)), play: false);
+              await _waitForSource(_vp, request);
+              if (!_current(request)) return;
+              _loadedVideo = key;
+            }
+            if (_vp.state.rate != clip.speed) await _vp.setRate(clip.speed);
+            await _setPreviewVolume(_vp, clip.mute ? 0 : clip.volume);
+          }
+          if (!_current(request) || !play || music == null || music.loopMs <= 0) return;
+          if (_loadedMusic != music.path) {
+            _loadedMusic = null;
+            await _mp.open(mk.Media(music.path), play: false);
+            await _waitForSource(_mp, request);
+            if (!_current(request)) return;
+            _loadedMusic = music.path;
+          }
+          final native = _mp.platform;
+          if (native is mk.NativePlayer) {
+            await native.setProperty('ab-loop-a', (music.startMs / 1000).toStringAsFixed(3));
+            await native.setProperty('ab-loop-b', (music.srcDurMs / 1000).toStringAsFixed(3));
+          }
+          await _setPreviewVolume(_mp, music.volume);
+        },
+        playing: play,
+        seek: ({required awaitFrame}) async {
+          if (!clip.image) await _seekExact(_vp, source, request, awaitFrame: awaitFrame);
+          if (!_current(request) || !play || music == null || music.loopMs <= 0) return;
+          await _seekExact(_mp, music.sourceAt(time), request);
+        },
+        play: () async {
+          _clipShown = i;
+          _previewClip.value = i;
+          if (!play || !_playing) return;
+          _startupSource = clip.image ? null : source;
+          _startupUntil = _lastTick.inMilliseconds + 1200;
+          _startupCorrected = false;
+          await Future.wait<void>([
+            if (!clip.image) _vp.play(),
+            if (music != null && music.loopMs > 0) _mp.play(),
+          ]);
+          if (_current(request) && _playing) _clockReady = true;
+        },
+      );
     });
-  }
-
-  Future<bool> _configureVideo(EClip clip, int source, int request) async {
-    if (!_current(request)) return false;
-    if (_vp.state.rate != clip.speed) await _vp.setRate(clip.speed);
-    await _setPreviewVolume(_vp, clip.mute ? 0 : clip.volume);
-    if (!_current(request)) return false;
-    await _seekExact(_vp, source, request);
-    return _current(request);
   }
 
   Future<void> _setPreviewVolume(mk.Player player, double gain) async {
@@ -316,6 +321,27 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     } else {
       if (_vp.state.buffering && !_vp.state.completed) return;
       final source = _vp.state.position.inMilliseconds;
+      final startSource = _startupSource;
+      if (startSource != null && !_vp.state.completed) {
+        final wall = elapsed.inMilliseconds;
+        if (source + 160 >= startSource) {
+          if (wall >= _startupUntil) _startupSource = null;
+        } else if (wall < _startupUntil) {
+          if (!_startupCorrected && wall >= _startupUntil - 950) {
+            _startupCorrected = true;
+            final request = _request;
+            _transportWork = _transportWork.then((_) async {
+              if (_current(request) && _playing) await _seekExact(_vp, startSource, request);
+            }).catchError((Object _) {});
+          }
+          return;
+        } else {
+          _startupSource = null;
+          // If the native surface reset and couldn't reach the seek point,
+          // let the timeline follow what is actually playing.
+          _t = start + clip.outputAtSource(source);
+        }
+      }
       next = source >= clip.endMs || _vp.state.completed ? end
           : math.max(_t, start + clip.outputAtSource(source));
     }

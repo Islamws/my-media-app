@@ -49,6 +49,8 @@ jobs:
       - run: flutter pub get
       - name: Verify editor timing
         run: dart run test/editor_timing_test.dart
+      - name: Verify editor preview startup
+        run: dart run test/editor_preview_start_test.dart
       - name: Verify video watch markers
         run: dart run test/video_watch_index_test.dart
       - name: Verify folder icon mapping
