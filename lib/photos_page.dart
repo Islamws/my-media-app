@@ -18,6 +18,7 @@ import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'trash.dart';
+import 'collage_page.dart';
 import 'photo_tools.dart';
 import 'about_page.dart';
 
@@ -728,6 +729,24 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
   }
 
+  /// Collage maker: every photo he can see, so locked and hidden albums stay
+  /// out of it the same way they stay out of the album list.
+  void _openCollage() {
+    final paths = <String>[
+      for (final f in photoLibrary.folders)
+        if (!albumPrefs.isLocked(f.path) && !albumPrefs.isHidden(f.path))
+          for (final p in f.photos) p.path
+    ];
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => CollagePage(
+          photos: paths,
+          onSaved: (p) => photoLibrary.add(p),
+        ),
+      ),
+    );
+  }
+
   List<PhotoFolder> _sorted(List<PhotoFolder> folders) {
     final pins = albumPrefs.pinned;
     final pinned = [
@@ -1043,6 +1062,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           icon: const Icon(Icons.tune),
           tooltip: 'View & sort',
           onPressed: () => showMediaViewSettings(context, photoView),
+        ),
+        IconButton(
+          icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+          tooltip: 'Collage',
+          onPressed: _openCollage,
         ),
         IconButton(
           icon: const Icon(Icons.delete_sweep_outlined),
