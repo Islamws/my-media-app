@@ -110,13 +110,6 @@ class NowPlayingPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Now playing'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.battery_charging_full),
-            tooltip: 'Keep music playing in the background',
-            onPressed: () => openBackgroundHelp(context),
-          ),
-        ],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -448,13 +441,8 @@ class _NotificationWarningState extends State<_NotificationWarning> {
         leading: Icon(Icons.notifications_off_outlined, color: scheme.onErrorContainer),
         title: Text("The music notification isn't showing",
             style: TextStyle(color: scheme.onErrorContainer)),
-        subtitle: Text('Tap to fix it (and to keep the music playing in the background)',
+        subtitle: Text('Open Settings → Keep music playing for help',
             style: TextStyle(color: scheme.onErrorContainer)),
-        onTap: () async {
-          await Navigator.of(context)
-              .push(MaterialPageRoute(builder: (_) => const BackgroundHelpPage()));
-          _check();
-        },
       ),
     );
   }

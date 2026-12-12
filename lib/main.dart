@@ -147,7 +147,7 @@ class _HomeShellState extends State<HomeShell> {
     musicSelection.addListener(_refresh);
     startKeepAwake();
     _playing = player.playingStream.listen((on) {
-      if (on) _askBatteryOnce();
+      if (on) _askNotificationPermissionOnce();
     });
     TabOrder.load().then((order) {
       if (!mounted) return;
@@ -160,15 +160,13 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   StreamSubscription<bool>? _playing;
-  bool _batteryChecked = false;
+  bool _notificationPermissionChecked = false;
 
-  /// Phones like Honor, Huawei and Xiaomi pause apps in the background,
-  /// which cuts the music off. The first time music plays, show the steps
-  /// to stop that (only once).
-  Future<void> _askBatteryOnce() async {
-    if (_batteryChecked) return;
-    _batteryChecked = true;
-    await maybeShowBackgroundHelp(context);
+  /// Ask for music notifications once on first playback, without opening Help.
+  Future<void> _askNotificationPermissionOnce() async {
+    if (_notificationPermissionChecked) return;
+    _notificationPermissionChecked = true;
+    if (!await notificationsOn()) await Permission.notification.request();
   }
 
   @override

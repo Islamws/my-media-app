@@ -1,8 +1,6 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show player;
 
@@ -61,28 +59,6 @@ Future<bool> ignoringBattery() async {
   } catch (_) {
     return await Permission.ignoreBatteryOptimizations.isGranted;
   }
-}
-
-/// Phones whose own battery manager stops background apps.
-bool strictBrand(String b) =>
-    const ['honor', 'huawei', 'xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'oneplus', 'vivo', 'infinix', 'tecno', 'itel']
-        .any(b.contains);
-
-/// The first time music plays on this version, if the phone is one that
-/// freezes background apps, explain and offer the settings.
-Future<void> maybeShowBackgroundHelp(BuildContext context) async {
-  try {
-    if (!await notificationsOn()) await Permission.notification.request();
-    final flag = File('${(await getApplicationSupportDirectory()).path}/asked_background_v3');
-    if (await flag.exists()) return;
-    final brand = await phoneBrand();
-    final batteryOk = await ignoringBattery();
-    final notifOk = await notificationsOn();
-    if (!strictBrand(brand) && batteryOk && notifOk) return;
-    await flag.writeAsString('1');
-    if (!context.mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BackgroundHelpPage()));
-  } catch (_) {}
 }
 
 void openBackgroundHelp(BuildContext context) =>
