@@ -154,7 +154,7 @@ class ActivityProfilePage extends StatelessWidget {
                     ListTile(
                         leading: const Icon(Icons.local_fire_department),
                         title: const Text('Activity streak'),
-                        trailing: Text('${p.streak} days')),
+                        trailing: Text('${p.streak} ${p.streak == 1 ? 'day' : 'days'}')),
                     ListTile(
                         leading: const Icon(Icons.folder_open),
                         title: const Text('Video folders opened'),
@@ -183,7 +183,7 @@ class ActivityProfilePage extends StatelessWidget {
                     ListTile(
                         title: Text(item.key.split('\n').last),
                         subtitle: Text(item.key.split('\n').first),
-                        trailing: Text('${item.value} plays')),
+                        trailing: Text('${item.value} ${item.value == 1 ? 'play' : 'plays'}')),
                   const SizedBox(height: 12),
                   Text('Recent activity',
                       style: Theme.of(context).textTheme.titleLarge),

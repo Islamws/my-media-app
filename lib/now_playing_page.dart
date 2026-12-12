@@ -8,6 +8,7 @@ import 'app_look.dart';
 import 'background_play.dart';
 import 'cover_picker.dart';
 import 'library.dart';
+import 'nav_bar.dart' show GlassPill;
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
 Future<void> openNowPlaying(BuildContext context) =>
@@ -132,12 +133,18 @@ Future<void> _showFolderSongs(BuildContext context) async {
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    barrierColor: const Color(0x35000000),
+    elevation: 0,
     builder: (sheet) => DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.70,
       minChildSize: 0.25,
       maxChildSize: 0.92,
-      builder: (_, controller) => SafeArea(
+      builder: (_, controller) => GlassPill(
+        radius: 0,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: SafeArea(
         top: false,
         child: CustomScrollView(
           controller: controller,
@@ -192,6 +199,7 @@ Future<void> _showFolderSongs(BuildContext context) async {
             ),
           ],
         ),
+      ),
       ),
     ),
   );

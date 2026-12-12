@@ -168,7 +168,8 @@ class FloatingActionPill extends StatelessWidget {
 class GlassPill extends StatelessWidget {
   final double radius;
   final Widget child;
-  const GlassPill({super.key, required this.radius, required this.child});
+  final BorderRadius? borderRadius;
+  const GlassPill({super.key, required this.radius, required this.child, this.borderRadius});
 
   static final _blur = ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8);
 
@@ -176,7 +177,7 @@ class GlassPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final dark = theme.brightness == Brightness.dark;
-    final shape = BorderRadius.circular(radius);
+    final shape = borderRadius ?? BorderRadius.circular(radius);
     // Don't paint a box shadow behind the glass: its fill dims the part of
     // the backdrop we want to see, even inside the rounded clip.
     return ClipRRect(
