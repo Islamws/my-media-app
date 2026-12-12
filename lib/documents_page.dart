@@ -423,7 +423,7 @@ class _DocumentsPageState extends State<DocumentsPage>
     ];
   }
 
-  Widget _appBar() {
+  PreferredSizeWidget _appBar() {
     return AppBar(
       title: _searching
           ? TextField(
