@@ -15,7 +15,6 @@ import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'video_folder_actions.dart';
-import 'selection_bar.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -525,12 +524,16 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       automaticallyImplyLeading: false,
       leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: _clearSelection),
       title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.more_horiz),
+          tooltip: 'Actions',
+          onPressed: picked.isEmpty ? null : () => _openVideoActions(picked),
+        ),
+        const SizedBox(width: 4),
+      ],
     );
   }
-
-  List<SelAction> _selActions() => [
-    SelAction(Icons.more_horiz, 'Actions', () => _openVideoActions(_picked)),
-  ];
 
   void _open(String? dir) {
     if (dir != null && dir != openFolder) activityProfile.record('Video folder', baseName(dir), opened: true);
@@ -622,7 +625,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           groups.putIfAbsent(_dirOf(f.path), () => []).add(f);
         }
         final inFolder = openFolder != null;
-        selectionBars.set('video', inFolder && _sel.isNotEmpty ? _selActions() : null);
         return PopScope(
           canPop: (!inFolder && _sel.isEmpty) || !widget.isActive,
           onPopInvokedWithResult: (didPop, _) {

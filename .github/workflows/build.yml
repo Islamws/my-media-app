@@ -55,6 +55,8 @@ jobs:
         run: dart run test/editor_play_guard_test.dart
       - name: Verify free crop geometry
         run: dart run test/crop_box_test.dart
+      - name: Verify pinch zoom gestures
+        run: dart run test/zoom_gesture_test.dart
       - name: Verify video watch markers
         run: dart run test/video_watch_index_test.dart
       - name: Verify folder icon mapping

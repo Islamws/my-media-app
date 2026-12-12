@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
+import 'zoom_gesture.dart';
 import 'library.dart' show player, baseName, titleOf;
 import 'resume_store.dart';
 import 'video_watch_store.dart';
@@ -65,14 +66,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _vertRight = false;
   double _brightness = 0.5; // 0..1, the phone's own value until the first swipe
   IconData? _toastIcon;
-  // Two-finger zoom: screen = picture * _zoom + _zoomOffset.
-  double _zoom = 1;
-  Offset _zoomOffset = Offset.zero;
-  final Map<int, Offset> _fingers = {};
-  double _pinchStartDistance = 0;
-  double _pinchStartZoom = 1;
-  Offset _pinchStartFocal = Offset.zero;
-  Offset _pinchStartOffset = Offset.zero;
+  // Two-finger zoom: screen = picture * zoom + offset.
+  final ZoomGesture _zoomState = ZoomGesture();
     double _prevRate = 1.0;
     Timer? _saveTimer;
   Timer? _volTimer;
@@ -673,56 +668,37 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   void _fingerDown(PointerDownEvent e) {
     if (_locked) return;
-    _fingers[e.pointer] = e.localPosition;
-    if (_fingers.length == 2) {
-      final pts = _fingers.values.toList();
-      _pinchStartDistance = (pts[0] - pts[1]).distance;
-      _pinchStartFocal = (pts[0] + pts[1]) / 2;
-      _pinchStartZoom = _zoom;
-      _pinchStartOffset = _zoomOffset;
+    _zoomState.down(e.pointer, e.localPosition.dx, e.localPosition.dy);
+    if (_zoomState.fingers.length > 1) {
+      // A second finger cancels whatever drag was running.
+      _dragTarget = null;
+      _dragVolume = false;
     }
   }
 
   void _fingerMove(PointerMoveEvent e, Size size) {
-    if (!_fingers.containsKey(e.pointer)) return;
-    _fingers[e.pointer] = e.localPosition;
-    if (_fingers.length != 2 || _pinchStartDistance < 8) return;
-    final pts = _fingers.values.toList();
-    final distance = (pts[0] - pts[1]).distance;
-    final focal = (pts[0] + pts[1]) / 2;
-    final zoom = (_pinchStartZoom * distance / _pinchStartDistance).clamp(1.0, 4.0);
-    // Keep the picture under the fingers where it was when the pinch began.
-    final anchor = (_pinchStartFocal - _pinchStartOffset) / _pinchStartZoom;
-    var offset = focal - anchor * zoom;
-    offset = Offset(
-      offset.dx.clamp(size.width * (1 - zoom), 0.0),
-      offset.dy.clamp(size.height * (1 - zoom), 0.0),
-    );
-    setState(() {
-      _zoom = zoom;
-      _zoomOffset = offset;
-    });
+    if (!_zoomState.fingers.contains(e.pointer)) return;
+    final zoom = _zoomState.zoom;
+    final x = _zoomState.offsetX;
+    final y = _zoomState.offsetY;
+    _zoomState.move(e.pointer, e.localPosition.dx, e.localPosition.dy, size.width, size.height);
+    if (zoom == _zoomState.zoom && x == _zoomState.offsetX && y == _zoomState.offsetY) return;
+    setState(() {});
   }
 
   void _fingerUp(int pointer) {
-    if (_fingers.remove(pointer) == null) return;
-    if (_fingers.isNotEmpty) return;
-    if (_zoom > 1.01) {
-      _flash('Zoom ${(_zoom * 100).round()}%', icon: Icons.zoom_in_rounded);
-    } else if (_zoom < 0.99) {
-      setState(() {
-        _zoom = 1;
-        _zoomOffset = Offset.zero;
-      });
+    _zoomState.up(pointer);
+    if (_zoomState.fingers.isNotEmpty) return;
+    if (_zoomState.zoom > 1.01) {
+      _flash('Zoom ${(_zoomState.zoom * 100).round()}%', icon: Icons.zoom_in_rounded);
+    } else if (_zoomState.zoom != 1 || _zoomState.offsetX != 0 || _zoomState.offsetY != 0) {
+      setState(_zoomState.reset);
     }
   }
 
   void _resetZoom() {
-    if (_zoom == 1 && _zoomOffset == Offset.zero) return;
-    setState(() {
-      _zoom = 1;
-      _zoomOffset = Offset.zero;
-    });
+    if (_zoomState.zoom == 1 && _zoomState.offsetX == 0 && _zoomState.offsetY == 0) return;
+    setState(_zoomState.reset);
     _flash('Zoom 100%', icon: Icons.zoom_out_rounded);
   }
 
@@ -737,23 +713,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           return Stack(
             children: [
               Positioned.fill(
-                child: Listener(
-                  onPointerDown: _fingerDown,
-                  onPointerMove: (e) => _fingerMove(e, Size(w, h)),
-                  onPointerUp: (e) => _fingerUp(e.pointer),
-                  onPointerCancel: (e) => _fingerUp(e.pointer),
-                  child: Transform(
-                    alignment: Alignment.topLeft,
-                    transform: Matrix4.identity()
-                      ..translateByDouble(_zoomOffset.dx, _zoomOffset.dy, 0, 1)
-                      ..scaleByDouble(_zoom, _zoom, 1, 1),
-                    child: Video(
-                      controller: _controller,
-                      controls: NoVideoControls,
-                      subtitleViewConfiguration:
-                          const SubtitleViewConfiguration(visible: false),
-                      fit: _fit,
-                    ),
+                child: Transform(
+                  alignment: Alignment.topLeft,
+                  transform: Matrix4.identity()
+                    ..translateByDouble(_zoomState.offsetX, _zoomState.offsetY, 0, 1)
+                    ..scaleByDouble(_zoomState.zoom, _zoomState.zoom, 1, 1),
+                  child: Video(
+                    controller: _controller,
+                    controls: NoVideoControls,
+                    subtitleViewConfiguration:
+                        const SubtitleViewConfiguration(visible: false),
+                    fit: _fit,
                   ),
                 ),
               ),
@@ -767,7 +737,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   ),
                 ),
               Positioned.fill(
-                child: GestureDetector(
+                child: Listener(
+                  onPointerDown: _fingerDown,
+                  onPointerMove: (e) => _fingerMove(e, Size(w, h)),
+                  onPointerUp: (e) => _fingerUp(e.pointer),
+                  onPointerCancel: (e) => _fingerUp(e.pointer),
+                  child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggleControls,
                                     onLongPressStart: _locked
@@ -788,7 +763,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onDoubleTap: _locked
                       ? null
                       : () {
-                          if (_zoom > 1.01) {
+                          if (_zoomState.zoom > 1.01) {
                             _resetZoom();
                           } else if (_tapX < w / 3) {
                             _seekBy(-10);
@@ -801,6 +776,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onHorizontalDragStart: _locked
                       ? null
                       : (_) {
+                          if (!_zoomState.dragAllowed) return;
                           _dragBase = _vp.state.position;
                           _dragDx = 0;
                           _dragTarget = _dragBase;
@@ -808,7 +784,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onHorizontalDragUpdate: _locked
                       ? null
                       : (d) {
-                          if (_fingers.length > 1) return;
+                          if (!_zoomState.dragAllowed) return;
                           final dur = _vp.state.duration;
                           if (dur <= Duration.zero) return;
                           _dragDx += d.delta.dx;
@@ -821,7 +797,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onHorizontalDragEnd: _locked
                       ? null
                       : (_) {
-                          if (_fingers.length > 1) {
+                          if (!_zoomState.dragAllowed) {
                             _dragTarget = null;
                             return;
                           }
@@ -832,13 +808,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onVerticalDragStart: _locked
                       ? null
                       : (d) {
+                          if (!_zoomState.dragAllowed) return;
                           _vertRight = d.localPosition.dx > w / 2;
                           _dragVolume = _vertRight;
                         },
                   onVerticalDragUpdate: _locked
                       ? null
                       : (d) {
-                          if (_fingers.length > 1) return;
+                          if (!_zoomState.dragAllowed) return;
                           if (_vertRight) {
                             _volume = (_volume - d.delta.dy / h * 120)
                                 .clamp(0.0, 100.0)
@@ -866,6 +843,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       : (_) => _dragVolume = false,
                   onVerticalDragCancel:
                       _locked ? null : () => _dragVolume = false,
+                ),
                 ),
               ),
               if (_dragTarget != null || _toast != null)
