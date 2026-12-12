@@ -65,6 +65,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _vertRight = false;
   double _brightness = 0.5; // 0..1, the phone's own value until the first swipe
   IconData? _toastIcon;
+  // Two-finger zoom: screen = picture * _zoom + _zoomOffset.
+  double _zoom = 1;
+  Offset _zoomOffset = Offset.zero;
+  final Map<int, Offset> _fingers = {};
+  double _pinchStartDistance = 0;
+  double _pinchStartZoom = 1;
+  Offset _pinchStartFocal = Offset.zero;
+  Offset _pinchStartOffset = Offset.zero;
     double _prevRate = 1.0;
     Timer? _saveTimer;
   Timer? _volTimer;
@@ -661,6 +669,63 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  // ---------------------------------------------------- pinch to zoom
+
+  void _fingerDown(PointerDownEvent e) {
+    if (_locked) return;
+    _fingers[e.pointer] = e.localPosition;
+    if (_fingers.length == 2) {
+      final pts = _fingers.values.toList();
+      _pinchStartDistance = (pts[0] - pts[1]).distance;
+      _pinchStartFocal = (pts[0] + pts[1]) / 2;
+      _pinchStartZoom = _zoom;
+      _pinchStartOffset = _zoomOffset;
+    }
+  }
+
+  void _fingerMove(PointerMoveEvent e, Size size) {
+    if (!_fingers.containsKey(e.pointer)) return;
+    _fingers[e.pointer] = e.localPosition;
+    if (_fingers.length != 2 || _pinchStartDistance < 8) return;
+    final pts = _fingers.values.toList();
+    final distance = (pts[0] - pts[1]).distance;
+    final focal = (pts[0] + pts[1]) / 2;
+    final zoom = (_pinchStartZoom * distance / _pinchStartDistance).clamp(1.0, 4.0);
+    // Keep the picture under the fingers where it was when the pinch began.
+    final anchor = (_pinchStartFocal - _pinchStartOffset) / _pinchStartZoom;
+    var offset = focal - anchor * zoom;
+    offset = Offset(
+      offset.dx.clamp(size.width * (1 - zoom), 0.0),
+      offset.dy.clamp(size.height * (1 - zoom), 0.0),
+    );
+    setState(() {
+      _zoom = zoom;
+      _zoomOffset = offset;
+    });
+  }
+
+  void _fingerUp(int pointer) {
+    if (_fingers.remove(pointer) == null) return;
+    if (_fingers.isNotEmpty) return;
+    if (_zoom > 1.01) {
+      _flash('Zoom ${(_zoom * 100).round()}%', icon: Icons.zoom_in_rounded);
+    } else if (_zoom < 0.99) {
+      setState(() {
+        _zoom = 1;
+        _zoomOffset = Offset.zero;
+      });
+    }
+  }
+
+  void _resetZoom() {
+    if (_zoom == 1 && _zoomOffset == Offset.zero) return;
+    setState(() {
+      _zoom = 1;
+      _zoomOffset = Offset.zero;
+    });
+    _flash('Zoom 100%', icon: Icons.zoom_out_rounded);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -672,11 +737,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           return Stack(
             children: [
               Positioned.fill(
-                child: Video(
-                  controller: _controller,
-                  controls: NoVideoControls,
-                  subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
-                  fit: _fit,
+                child: Listener(
+                  onPointerDown: _fingerDown,
+                  onPointerMove: (e) => _fingerMove(e, Size(w, h)),
+                  onPointerUp: (e) => _fingerUp(e.pointer),
+                  onPointerCancel: (e) => _fingerUp(e.pointer),
+                  child: Transform(
+                    alignment: Alignment.topLeft,
+                    transform: Matrix4.identity()
+                      ..translateByDouble(_zoomOffset.dx, _zoomOffset.dy, 0, 1)
+                      ..scaleByDouble(_zoom, _zoom, 1, 1),
+                    child: Video(
+                      controller: _controller,
+                      controls: NoVideoControls,
+                      subtitleViewConfiguration:
+                          const SubtitleViewConfiguration(visible: false),
+                      fit: _fit,
+                    ),
+                  ),
                 ),
               ),
               _captions(),
@@ -710,7 +788,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onDoubleTap: _locked
                       ? null
                       : () {
-                          if (_tapX < w / 3) {
+                          if (_zoom > 1.01) {
+                            _resetZoom();
+                          } else if (_tapX < w / 3) {
                             _seekBy(-10);
                           } else if (_tapX > 2 * w / 3) {
                             _seekBy(10);
@@ -728,6 +808,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onHorizontalDragUpdate: _locked
                       ? null
                       : (d) {
+                          if (_fingers.length > 1) return;
                           final dur = _vp.state.duration;
                           if (dur <= Duration.zero) return;
                           _dragDx += d.delta.dx;
@@ -740,6 +821,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onHorizontalDragEnd: _locked
                       ? null
                       : (_) {
+                          if (_fingers.length > 1) {
+                            _dragTarget = null;
+                            return;
+                          }
                           final t = _dragTarget;
                           if (t != null) _userSeek(t);
                           setState(() => _dragTarget = null);
@@ -753,6 +838,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onVerticalDragUpdate: _locked
                       ? null
                       : (d) {
+                          if (_fingers.length > 1) return;
                           if (_vertRight) {
                             _volume = (_volume - d.delta.dy / h * 120)
                                 .clamp(0.0, 100.0)
