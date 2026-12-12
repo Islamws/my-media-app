@@ -61,7 +61,7 @@ jobs:
           test -x "$apk_signer"
           report=$("$apk_signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
           printf '%s\n' "$report"
-          digest=$(printf '%s\n' "$report" | sed -nE 's/^[[:space:]]*Signer #1 certificate SHA-256 digest[[:space:]]*:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\1/p' | tr -d ':' | tr '[:upper:]' '[:lower:]')
+          digest=$(printf '%s\n' "$report" | sed -nE 's/^[[:space:]]*(Signer #[0-9]+ certificate|V[0-9]+(\.[0-9]+)? Signer: certificate) SHA-256 digest[[:space:]]*:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\3/p' | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)
           if [ "$digest" != fdcd15f33d69b8574f053d70d875b1eab4384bdc9d3765d896a253bf58a8aec4 ]; then
             echo 'The built APK does not have the expected release signer.' >&2
             exit 1
