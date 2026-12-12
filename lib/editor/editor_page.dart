@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:share_plus/share_plus.dart';
@@ -56,6 +57,75 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   bool _musicCorrecting = false;
   int _scrubGesture = 0;
   final ValueNotifier<int> _previewClip = ValueNotifier(0);
+  final _diag = <String>[];
+  final _diagClock = Stopwatch()..start();
+  final _diagSubs = <StreamSubscription<dynamic>>[];
+  Timer? _diagTimer;
+  bool _diagAttached = false;
+
+  void _trace(String phase) {
+    if (_closed) return;
+    _diag.add('${_diagClock.elapsedMilliseconds}	${_request}	$phase');
+    if (_diag.length > 180) _diag.removeAt(0);
+  }
+
+  String _diagState() {
+    final v = _vp.state;
+    final m = _mp.state;
+    return 'timeline=$_t wanted=$_playing ready=$_clockReady scrub=$_scrubbing '
+        'video pos=${v.position.inMilliseconds} dur=${v.duration.inMilliseconds} '
+        'playing=${v.playing} buffer=${v.buffering} eof=${v.completed} rate=${v.rate} '
+        'music pos=${m.position.inMilliseconds} playing=${m.playing} buffer=${m.buffering}';
+  }
+
+  void _diagTexture() {
+    final size = _vc.rect.value;
+    _trace('texture id=${_vc.id.value} width=${size?.width} height=${size?.height}');
+  }
+
+  void _startDiagnostic() {
+    if (_diagAttached) return;
+    _diagAttached = true;
+    _vc.id.addListener(_diagTexture);
+    _vc.rect.addListener(_diagTexture);
+    _diagTexture();
+    for (final (name, player) in [('video', _vp), ('music', _mp)]) {
+      _diagSubs.add(player.stream.playing.listen((on) => _trace('$name playing=$on')));
+      _diagSubs.add(player.stream.buffering.listen((on) => _trace('$name buffering=$on')));
+      _diagSubs.add(player.stream.completed.listen((on) => _trace('$name completed=$on')));
+      _diagSubs.add(player.stream.duration.listen((d) => _trace('$name durationMs=${d.inMilliseconds}')));
+      // Error strings may contain personal paths. Keep only normalized labels.
+      _diagSubs.add(player.stream.error.listen((e) => _trace('$name error=${_errorClass(e)}')));
+      _diagSubs.add(player.stream.log.listen((entry) {
+        if (entry.level == 'error' || entry.level == 'fatal') {
+          _trace('$name native ${entry.level}=${_errorClass(entry.text)}');
+        }
+      }));
+    }
+    unawaited(_vc.waitUntilFirstFrameRendered.then((_) => _trace('controller first frame ready'))
+        .catchError((Object e) => _trace('controller first frame error=${_errorClass(e)}')));
+  }
+
+  String _errorClass(Object error) {
+    final text = error.toString().toLowerCase();
+    for (final (key, label) in [('permission', 'permission'), ('no such file', 'missing-file'),
+        ('codec', 'codec'), ('surface', 'surface'), ('seek', 'seek'), ('loading', 'load'),
+        ('initialize', 'initialization'), ('end of file', 'eof')]) {
+      if (text.contains(key)) return label;
+    }
+    return error is String ? 'other' : error.runtimeType.toString();
+  }
+
+  Future<void> _previewDiagnostics() async {
+    final text = ['Preview diagnostic 1 (no file names or media)', _diagState(), ..._diag].join('\n');
+    await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Preview diagnostics'),
+      content: SingleChildScrollView(child: SelectableText(text)),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        TextButton(onPressed: () async { await Clipboard.setData(ClipboardData(text: text));
+          if (ctx.mounted) Navigator.pop(ctx); }, child: const Text('Copy report'))],
+    ));
+  }
 
   _Sel _sel = _Sel.none;
   int _selIndex = -1;
@@ -74,13 +144,19 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     super.initState();
     player.pause();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_show(0));
+      if (mounted) { _startDiagnostic(); unawaited(_show(0)); }
     });
   }
 
   @override
   void dispose() {
     _closed = true;
+    _diagTimer?.cancel();
+    if (_diagAttached) {
+      _vc.id.removeListener(_diagTexture);
+      _vc.rect.removeListener(_diagTexture);
+    }
+    for (final sub in _diagSubs) { unawaited(sub.cancel()); }
     _request++;
     _ticker.dispose();
     _saveTimer?.cancel();
@@ -142,18 +218,23 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   /// Cancel obsolete commands before they reach either native player.
   Future<void> _queueTransport(Future<void> Function(int) action) {
     final request = ++_request;
+    _trace('transport queued');
     _clockReady = false;
     return _transportWork = _transportWork.then((_) async {
-      if (!_current(request)) return;
+      if (!_current(request)) { _trace('transport $request superseded'); return; }
+      _trace('transport executing');
       try {
         await action(request);
-      } catch (_) {
+        _trace('transport $request finished ${_diagState()}');
+      } catch (e) {
+        _trace('transport $request exception=${_errorClass(e)} ${_diagState()}');
         if (!_current(request)) return;
         _loadedVideo = null;
         _loadedMusic = null;
         _ticker.stop();
         setState(() => _playing = false);
         try {
+          _trace('calling native Play');
           await Future.wait<void>([_vp.pause(), _mp.pause()]);
         } catch (_) {}
         if (!_current(request)) return;
@@ -177,7 +258,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     if (native is mk.NativePlayer) await native.setProperty('hr-seek', 'yes');
     if (!_current(request)) return;
     // Player.seek also resets media_kit's completed flag after EOF.
+    _trace('seek ${identical(player, _vp) ? "video" : "music"} targetMs=$ms wait=$awaitFrame');
     await player.seek(Duration(milliseconds: ms));
+    _trace('seek call returned');
     if (!awaitFrame || native is! mk.NativePlayer) return;
     final clock = Stopwatch()..start();
     while (_current(request)) {
@@ -186,7 +269,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       final source = (double.tryParse(position) ?? -1) * 1000;
       // Video timestamps can land on the next available source frame.
       if (seeking == 'no' && (source - ms).abs() <= 160) return;
-      if (clock.elapsedMilliseconds > 350) return;
+      if (clock.elapsedMilliseconds > 350) { _trace('paused seek confirmation timed out'); return; }
       await Future<void>.delayed(const Duration(milliseconds: 12));
     }
   }
@@ -199,8 +282,12 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final source = clip.sourceAt(time - _p.clipStart(i));
     final currentMusic = _p.music;
     final music = currentMusic == null ? null : EMusic.fromJson(currentMusic.toJson());
+    _trace('show clip=$i play=$play image=${clip.image} timelineMs=$time sourceMs=$source '
+        'trim=${clip.startMs}..${clip.endMs} speed=${clip.speed} color=${clip.hasColor} '
+        'rotation=${clip.rotate} music=${music != null}');
     return _queueTransport((request) async {
       await Future.wait<void>([_vp.pause(), _mp.pause()]);
+      _trace('both pause calls returned');
       if (!_current(request)) return;
       await startEditedPreview(
         current: () => _current(request),
@@ -210,9 +297,12 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             final key = (clip.path, clip.endMs);
             if (_loadedVideo != key) {
               _loadedVideo = null;
+              _trace('open video requested');
               await _vp.open(mk.Media(clip.path, start: Duration(milliseconds: source),
                   end: Duration(milliseconds: key.$2)), play: false);
+              _trace('open video returned');
               await _waitForSource(_vp, request);
+              _trace('video duration available');
               if (!_current(request)) return;
               _loadedVideo = key;
             }
@@ -222,8 +312,10 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           if (!_current(request) || !play || music == null || music.loopMs <= 0) return;
           if (_loadedMusic != music.path) {
             _loadedMusic = null;
+            _trace('open music requested');
             await _mp.open(mk.Media(music.path), play: false);
             await _waitForSource(_mp, request);
+            _trace('music duration available');
             if (!_current(request)) return;
             _loadedMusic = music.path;
           }
@@ -252,6 +344,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             if (music != null && music.loopMs > 0) _mp.play(),
           ]);
           if (_current(request) && _playing) _clockReady = true;
+          _trace('Play returned ${_diagState()}');
         },
       );
     });
@@ -269,6 +362,12 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
 
   Future<void> _play() async {
     if (_p.clips.isEmpty || _closed) return;
+    _trace('Play pressed ${_diagState()}');
+    _diagTimer?.cancel();
+    _diagTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
+      _trace('sample ${_diagState()}');
+      if (timer.tick >= 14) timer.cancel();
+    });
     if (_t >= _p.durationMs - 1) _t = 0;
     setState(() {
       _playing = true;
@@ -282,6 +381,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   }
 
   Future<void> _pause() {
+    _trace('Pause requested ${_diagState()}');
     _ticker.stop();
     if (mounted && _playing) setState(() => _playing = false);
     return _queueTransport((_) async {
@@ -330,6 +430,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         } else if (wall < _startupUntil) {
           if (!_startupCorrected && wall >= _startupUntil - 950) {
             _startupCorrected = true;
+            _trace('correcting startup source reset');
             final request = _request;
             _transportWork = _transportWork.then((_) async {
               if (_current(request) && _playing) await _seekExact(_vp, startSource, request);
@@ -347,11 +448,13 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           : math.max(_t, start + clip.outputAtSource(source));
     }
     if (next >= _p.durationMs) {
+      _trace('timeline reached end ${_diagState()}');
       _t = _p.durationMs - 1;
       unawaited(_pause());
       return;
     }
     if (next >= end) {
+      _trace('timeline reached clip boundary ${_diagState()}');
       _t = end;
       unawaited(_show(end, play: true));
       return;
@@ -703,6 +806,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
               leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.maybePop(context)),
               title: Text(_p.name, style: const TextStyle(fontSize: 16)),
               actions: [
+                IconButton(icon: const Icon(Icons.bug_report_outlined), tooltip: 'Preview diagnostics', onPressed: _previewDiagnostics),
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: FilledButton(
