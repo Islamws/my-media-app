@@ -78,6 +78,24 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         'music pos=${m.position.inMilliseconds} playing=${m.playing} buffer=${m.buffering}';
   }
 
+  bool _diagSamplingNative = false;
+  Future<void> _sampleNative() async {
+    final native = _vp.platform;
+    if (_diagSamplingNative || native is! mk.NativePlayer || _closed) return;
+    _diagSamplingNative = true;
+    try {
+      final values = <String>[];
+      for (final key in ['time-pos/full', 'pause', 'core-idle', 'paused-for-cache', 'seeking', 'eof-reached']) {
+        if (_closed) return;
+        final raw = await native.getProperty(key).timeout(const Duration(milliseconds: 300));
+        values.add('$key=${RegExp(r"^(yes|no|-?\d+(\.\d+)?)$").hasMatch(raw) ? raw : "unavailable"}');
+      }
+      _trace('native ${values.join(" ")}');
+    } catch (e) {
+      _trace('native sample unavailable ${_errorClass(e)}');
+    } finally { _diagSamplingNative = false; }
+  }
+
   void _diagTexture() {
     final size = _vc.rect.value;
     _trace('texture id=${_vc.id.value} width=${size?.width} height=${size?.height}');
@@ -366,6 +384,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     _diagTimer?.cancel();
     _diagTimer = Timer.periodic(const Duration(milliseconds: 500), (timer) {
       _trace('sample ${_diagState()}');
+      unawaited(_sampleNative());
       if (timer.tick >= 14) timer.cancel();
     });
     if (_t >= _p.durationMs - 1) _t = 0;
