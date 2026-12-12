@@ -135,7 +135,7 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   }
 
   Future<void> _previewDiagnostics() async {
-    final text = ['Preview diagnostic 1 (no file names or media)', _diagState(), ..._diag].join('\n');
+    final text = ['Preview diagnostic (diagnostic build, no file names or media)', _diagState(), ..._diag].join('\n');
     await showDialog<void>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Preview diagnostics'),
       content: SingleChildScrollView(child: SelectableText(text)),

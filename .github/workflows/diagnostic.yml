@@ -1,0 +1,87 @@
+name: Diagnostic APK
+
+# Branch-only workflow. Publishes a separately named diagnostic build so the
+# normal "apk" release (#141 and later) stays the official download.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/diagnose/editor-preview-after-edit'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android project
+        run: flutter create . --platforms=android --org com.islamws --project-name all_in_one
+      - name: Patch Android project
+        run: python3 tools/patch_android.py
+      - name: Use the saved signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          : "${KEYSTORE_B64:?Missing Android release keystore}"
+          : "${STORE_PASS:?Missing Android keystore password}"
+          : "${KEY_ALIAS:?Missing Android key alias}"
+          : "${KEY_PASS:?Missing Android key password}"
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 -d > android/app/release.jks
+          {
+            echo "storeFile=release.jks"
+            echo "storePassword=$STORE_PASS"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASS"
+          } > android/key.properties
+          echo "Diagnostic APK will be signed with the saved key."
+
+      - run: flutter pub get
+      - name: Verify editor timing
+        run: dart run test/editor_timing_test.dart
+      - name: Verify editor preview startup
+        run: dart run test/editor_preview_start_test.dart
+      - name: Build diagnostic APK (with retries)
+        run: |
+          for i in 1 2 3; do
+            flutter build apk --release --target-platform android-arm64 --no-shrink --build-number=${{ github.run_number }} && exit 0
+            echo "Attempt $i failed, retrying in 60s..."
+            sleep 60
+          done
+          exit 1
+      - name: Verify APK signing certificate
+        run: |
+          apk_signer=$(find "${ANDROID_HOME:?Android SDK not found}/build-tools" -type f -name apksigner | sort -V | tail -n 1)
+          test -x "$apk_signer"
+          report=$("$apk_signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk)
+          printf '%s\n' "$report"
+          digest=$(printf '%s\n' "$report" | sed -nE 's/^[[:space:]]*(Signer #[0-9]+ certificate|V[0-9]+(\.[0-9]+)? Signer: certificate) SHA-256 digest[[:space:]]*:[[:space:]]*([[:xdigit:]:]+)[[:space:]]*$/\3/p' | tr -d ':' | tr '[:upper:]' '[:lower:]' | sort -u)
+          if [ "$digest" != fdcd15f33d69b8574f053d70d875b1eab4384bdc9d3765d896a253bf58a8aec4 ]; then
+            echo 'The diagnostic APK does not have the expected release signer.' >&2
+            exit 1
+          fi
+      - name: Remove temporary signing files
+        if: always()
+        run: rm -f android/app/release.jks android/key.properties
+      - name: Publish diagnostic APK under its own tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cp build/app/outputs/flutter-apk/app-release.apk All-in-One-diagnostic.apk
+          gh release view editor-diagnostic >/dev/null 2>&1 || \
+            gh release create editor-diagnostic --title "Editor preview diagnostic" --prerelease --notes "Diagnostic build. Not the official download."
+          gh release upload editor-diagnostic All-in-One-diagnostic.apk --clobber
+          gh release edit editor-diagnostic --prerelease \
+            --notes "Diagnostic build for the editor preview stall (run #${{ github.run_number }}, ${GITHUB_SHA::7}). Not the official download; the official build stays on the apk release."
