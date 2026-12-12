@@ -31,7 +31,8 @@ class VideoPlayerPage extends StatefulWidget {
   final List<String> paths;
   final int index;
   final List<VideoVersion>? watchVersions;
-  const VideoPlayerPage({super.key, required this.paths, required this.index, this.watchVersions});
+  final int? resumeAtMs;
+  const VideoPlayerPage({super.key, required this.paths, required this.index, this.watchVersions, this.resumeAtMs});
 
   @override
   State<VideoPlayerPage> createState() => _VideoPlayerPageState();
@@ -67,6 +68,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Timer? _volTimer;
   bool _ready = false;
   int _expectedStart = 0;
+  bool _preciseResume = false;
   int _openGen = 0;
   VideoVersion? _watchVersion;
   bool _openedForWatch = false;
@@ -112,7 +114,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       if (mounted) setState(() => _error = '$e');
     }));
     _saveTimer =
-        Timer.periodic(const Duration(seconds: 3), (_) => _savePosition());
+        Timer.periodic(const Duration(seconds: 3), (_) {
+          _savePosition();
+          _rememberWatchPosition(notify: false);
+        });
     _readBrightness();
     _readVolume();
     // Follow the phone's volume buttons too, so a swipe carries on from the
@@ -123,7 +128,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       if (!mounted) return;
       await Future.wait([ResumeStore.load(), videoWatch.load()]);
       if (!mounted) return;
-      _openAt(widget.index);
+      _openAt(widget.index, resumeAtMs: widget.resumeAtMs);
     });
     _scheduleHide();
   } 
@@ -151,7 +156,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   // Each video is opened on its own (not as an mpv playlist). With a
   // playlist, mpv briefly loads the first file before jumping to the chosen
   // one, which mixed up which video a saved position belonged to.
-  Future<void> _openAt(int i) async {
+  Future<void> _openAt(int i, {int? resumeAtMs}) async {
     if (i < 0 || i >= widget.paths.length) return;
     _savePosition();
     _saveWatchProgress();
@@ -159,7 +164,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _watchVersion = widget.watchVersions?[i];
     _openedForWatch = false;
     _watchSourceHasDuration = false;
-    final saved = ResumeStore.get(widget.paths[i]) ?? 0;
+    final saved = resumeAtMs ?? ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
     _lastPos = saved;
     DebugLog.add('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
@@ -169,6 +174,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _ready = false;
     });
     _expectedStart = saved;
+    _preciseResume = resumeAtMs != null;
     _fallbackTimer?.cancel();
     if (_watchVersion == null) {
       try {
@@ -182,6 +188,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }
     if (!mounted || gen != _openGen) return;
     await _vp.setVolume(0); // unmuted again in _markReady()
+    if (!mounted || gen != _openGen) return;
+    final platform = _vp.platform;
+    if (_preciseResume && platform is mk.NativePlayer) {
+      await platform.setProperty('hr-seek', 'yes');
+    }
     if (!mounted || gen != _openGen) return;
     await _vp.open(
       mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
@@ -213,8 +224,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   // so the 0:00 shown while a file loads never overwrites the saved spot.
   void _checkResumed(Duration pos) {
     if (_ready || !mounted) return;
-    if (_vp.state.duration <= Duration.zero) return;
-    if ((pos.inMilliseconds - _expectedStart).abs() > 5000) return;
+    if (!_watchSourceHasDuration || _vp.state.duration <= Duration.zero) return;
+    final tolerance = _preciseResume ? 250 : 5000;
+    if ((pos.inMilliseconds - _expectedStart).abs() > tolerance) return;
     _markReady();
     if (_expectedStart > 0) {
       _flash('Resumed at ${_fmt(Duration(milliseconds: _expectedStart))}');
@@ -230,6 +242,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (version != null && _watchSourceHasDuration && _error == null) {
       _openedForWatch = true;
       videoWatch.played(version);
+      videoWatch.remember(version, _vp.state.position.inMilliseconds.clamp(0,
+        _vp.state.duration.inMilliseconds));
     }
     // The phone's own media volume does the work; the player's own gain stays
     // at full (it is only turned down to cover the jump to the saved spot).
@@ -277,11 +291,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final duration = _vp.state.duration.inMilliseconds;
     if (!_openedForWatch || version == null || duration <= 0) return;
     final position = _lastPos.clamp(0, duration);
+    _rememberWatchPosition(completed: completed);
     if (completed || _vp.state.completed) {
       videoWatch.played(version, percent: 100);
     } else {
       videoWatch.played(version, percent: (100 * position / duration).round());
     }
+  }
+
+  void _rememberWatchPosition({bool completed = false, bool notify = true}) {
+    final version = _watchVersion;
+    final duration = _vp.state.duration.inMilliseconds;
+    if (!_openedForWatch || version == null || duration <= 0) return;
+    final position = _lastPos.clamp(0, duration);
+    videoWatch.remember(version, position, notify: notify,
+      completed: completed || _vp.state.completed || position >= duration);
   }
 
   void _scheduleHide() {

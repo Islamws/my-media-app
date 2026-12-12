@@ -71,5 +71,29 @@ void main() {
     next.watchedPercent(replacement) == 100,
     'opening does not erase completion',
   );
-  print('16 video-watch cases passed');
+  final short = v('/short.mp4', 21);
+  final last = VideoWatchIndex()..discover([short], full: true);
+  check(last.lastPath == null, 'no resume before playback');
+  last.played(short, percent: 11);
+  last.remember(short, 371);
+  check(last.resumePosition(short) == 371,
+      'short playback resumes at exact milliseconds');
+  final renamedShort = v('/short-rename.mp4', 21);
+  last.relocate(short, renamedShort);
+  check(last.resumePosition(renamedShort) == 371,
+      'rename carries the resume point');
+  final persisted = VideoWatchIndex()
+    ..read(jsonDecode(jsonEncode(last.toJson())));
+  check(
+      persisted.resumePosition(renamedShort) == 371, 'resume survives restart');
+  persisted.remember(renamedShort, 999, completed: true);
+  check(persisted.resumePosition(renamedShort) == null,
+      'finished video hides the button');
+  last.discover([v(renamedShort.path, 25)]);
+  check(last.lastPath == null, 'replacement does not inherit resume');
+  last.played(short);
+  last.remember(short, 100);
+  last.forget([short.path]);
+  check(last.lastPath == null, 'deleting the last video clears the button');
+  print('23 video-watch cases passed');
 }

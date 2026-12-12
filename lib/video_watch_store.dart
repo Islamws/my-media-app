@@ -55,9 +55,17 @@ class VideoWatchStore extends ChangeNotifier {
   void played(VideoVersion video, {int? percent}) =>
       _changed(_index.played(video, percent: percent));
 
-  void _changed(bool changed) {
+  String? get lastPath => _index.lastPath;
+  int? resumePosition(VideoVersion video) => _index.resumePosition(video);
+
+  void remember(VideoVersion video, int position,
+          {bool completed = false, bool notify = true}) =>
+      _changed(_index.remember(video, position, completed: completed),
+          notify: notify);
+
+  void _changed(bool changed, {bool notify = true}) {
     if (!changed) return;
-    notifyListeners();
+    if (notify) notifyListeners();
     _dirty = true;
     if (_writing) return;
     _writing = true;

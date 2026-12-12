@@ -4,6 +4,15 @@ typedef VideoVersion = ({String path, int modified, int size});
 
 class VideoWatchIndex {
   bool seeded = false;
+  String? _lastPath;
+  int _lastPosition = 0;
+
+  String? get lastPath => _lastPath;
+
+  int? resumePosition(VideoVersion video) =>
+      video.path == _lastPath && entry(video) != null && _lastPosition > 0
+          ? _lastPosition
+          : null;
   final _entries = <String, VideoWatchEntry>{};
 
   VideoWatchEntry? entry(VideoVersion video) {
@@ -49,13 +58,16 @@ class VideoWatchIndex {
             added[key] == 1 &&
             old?.length == 1 &&
             (isNew(v) || !_entries.containsKey(v.path))) {
-          _entries[v.path] = _entries.remove(old!.single)!;
+          final oldPath = old!.single;
+          _entries[v.path] = _entries.remove(oldPath)!;
+          if (_lastPath == oldPath) _lastPath = v.path;
           changed = true;
         }
       }
     }
     for (final v in incoming) {
       if (entry(v) != null) continue;
+      if (_lastPath == v.path) _clearLast();
       _entries[v.path] = VideoWatchEntry(v.modified, v.size, !isInitial, null);
       changed = true;
     }
@@ -66,6 +78,7 @@ class VideoWatchIndex {
     final saved = entry(before);
     if (saved == null) return discover([after]);
     _entries.remove(before.path);
+    if (_lastPath == before.path) _lastPath = after.path;
     _entries[after.path] = VideoWatchEntry(
       after.modified,
       after.size,
@@ -79,6 +92,7 @@ class VideoWatchIndex {
     var changed = false;
     for (final path in paths) {
       if (_entries.remove(path) != null) changed = true;
+      if (_lastPath == path) _clearLast();
     }
     return changed;
   }
@@ -110,8 +124,23 @@ class VideoWatchIndex {
     return true;
   }
 
+  bool remember(VideoVersion video, int position, {bool completed = false}) {
+    if (entry(video)?.watchedPercent == null) return false;
+    final resumable = completed ? 0 : position;
+    if (_lastPath == video.path && _lastPosition == resumable) return false;
+    _lastPath = video.path;
+    _lastPosition = resumable;
+    return true;
+  }
+
+  void _clearLast() {
+    _lastPath = null;
+    _lastPosition = 0;
+  }
+
   Map<String, Object> toJson() => {
         'seeded': seeded,
+        if (_lastPath != null) 'last': [_lastPath!, _lastPosition],
         'videos': _entries.map(
           (path, e) =>
               MapEntry(path, [e.modified, e.size, e.isNew, e.watchedPercent]),
@@ -120,6 +149,14 @@ class VideoWatchIndex {
 
   void read(Map<String, dynamic> json) {
     seeded = json['seeded'] == true;
+    final last = json['last'];
+    if (last is List &&
+        last.length == 2 &&
+        last[0] is String &&
+        last[1] is int) {
+      _lastPath = last[0];
+      _lastPosition = last[1];
+    }
     for (final item in (json['videos'] as Map? ?? const {}).entries) {
       final value = item.value;
       if (item.key is String &&

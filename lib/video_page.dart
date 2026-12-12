@@ -254,6 +254,21 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     ]);
   }
 
+  void _resumeLast(List<VideoFile> list, VideoFile file) {
+    final ms = videoWatch.resumePosition(file.version);
+    if (ms == null) return;
+    final sorted = _sortedVideos(list);
+    final index = sorted.indexWhere((f) => f.path == file.path);
+    if (index < 0) return;
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(
+      paths: [for (final f in sorted) f.path], index: index,
+      watchVersions: [for (final f in sorted) f.version], resumeAtMs: ms,
+    )));
+  }
+
+  List<VideoFile> _sortedVideos(List<VideoFile> list) => [...list]..sort((a, b) =>
+      baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
+
   Widget _folders(Map<String, List<VideoFile>> groups) {
     final v = videoView;
     final dirs = _sortedDirs(groups);
@@ -262,9 +277,15 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     }
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
+    final accent = Theme.of(context).colorScheme.primary;
+    Color? folderColor(String dir) => groups[dir]!.any((f) =>
+        videoWatch.watchedPercent(f.version) != null) ? accent : null;
     if (v.layout == MediaLayout.grid) {
-      return GridView.builder(
-        padding: EdgeInsets.fromLTRB(12, 8, 12, bottom),
+      final last = videoWatch.lastPath;
+      final resume = last == null ? null : groups[_dirOf(last)]?.where((f) =>
+          f.path == last && videoWatch.resumePosition(f.version) != null).firstOrNull;
+      final grid = GridView.builder(
+        padding: EdgeInsets.fromLTRB(12, 8, 12, bottom + (resume == null ? 0 : 72)),
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: v.gridTile,
           mainAxisSpacing: 12,
@@ -288,13 +309,24 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   ),
                 ),
                 const SizedBox(height: 6),
-                Text(folderLabel(d), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleSmall),
+                Text(folderLabel(d), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: t.titleSmall?.copyWith(color: folderColor(d))),
                 Text('${groups[d]!.length} videos', style: t.bodySmall),
               ],
             ),
           );
         },
       );
+      if (resume == null) return grid;
+      return Stack(fit: StackFit.expand, children: [
+        grid,
+        Positioned(right: 16, bottom: bottom, child: FloatingActionButton(
+          heroTag: null,
+          tooltip: 'Resume ${titleOf(resume.path)}',
+          onPressed: () => _resumeLast(groups[_dirOf(resume.path)]!, resume),
+          child: const Icon(Icons.play_arrow),
+        )),
+      ]);
     }
     return ListView.builder(
       padding: EdgeInsets.only(bottom: bottom),
@@ -304,7 +336,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         return ListTile(
           leading: _folderIcon(d, v.listIcon, v.listIcon,
               groups[d]!.any((f) => videoWatch.isNew(f.version))),
-          title: Text(folderLabel(d)),
+          title: Text(folderLabel(d), style: TextStyle(color: folderColor(d))),
           subtitle: Text(
             '${groups[d]!.length} videos • $d',
             maxLines: 1,
@@ -341,8 +373,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   Widget _files(List<VideoFile> list) {
     final v = videoView;
-    final sorted = [...list]..sort((a, b) =>
-        baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
+    final sorted = _sortedVideos(list);
     final paths = [for (final f in sorted) f.path];
     _shown = paths;
     _sel.removeWhere((p) => !paths.contains(p));
