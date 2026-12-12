@@ -100,20 +100,33 @@ class PhotoLibrary extends ChangeNotifier {
   }
 
   /// Add a photo back (after it was restored from the bin).
-  Future<void> add(String path) async {
-    try {
-      final s = await File(path).stat();
-      final p = PhotoFile(path, s.size, s.modified);
-      final dir = _dirOf(path);
-      final f = folders.where((f) => f.path == dir).toList();
-      if (f.isEmpty) {
-        folders.add(PhotoFolder(dir, [p]));
-      } else {
-        f.first.photos.add(p);
-      }
-      _sortAll();
-      notifyListeners();
-    } catch (_) {}
+  Future<void> add(String path) => addIndexed([path]);
+
+  Future<void> addIndexed(Iterable<String> paths) async {
+    final fresh = <PhotoFile>[];
+    for (final path in paths.toSet()) {
+      if (!_isPhoto(path)) continue;
+      try {
+        final stat = await File(path).stat();
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          fresh.add(PhotoFile(path, stat.size, stat.modified));
+        }
+      } on FileSystemException { /* The file can disappear after indexing. */ }
+    }
+    if (fresh.isEmpty) return;
+    final groups = {for (final f in folders) f.path: {for (final p in f.photos) p.path: p}};
+    var changed = false;
+    for (final p in fresh) {
+      final group = groups.putIfAbsent(_dirOf(p.path), () => <String, PhotoFile>{});
+      final previous = group[p.path];
+      if (previous?.modified == p.modified && previous?.size == p.size) continue;
+      group[p.path] = p;
+      changed = true;
+    }
+    if (!changed) return;
+    folders = [for (final e in groups.entries) PhotoFolder(e.key, e.value.values.toList())];
+    _sortAll();
+    notifyListeners();
   }
 
   /// Forgets the album [dir] and every album inside it.

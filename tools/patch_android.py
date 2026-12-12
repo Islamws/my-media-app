@@ -129,6 +129,7 @@ open(gp, 'w', encoding='utf-8').write(g)
 kt = r'''package com.islamws.all_in_one
 
 import android.content.Intent
+import android.database.ContentObserver
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
@@ -191,6 +192,80 @@ class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var pdf: PdfRenderer? = null
     private var wakeLock: PowerManager.WakeLock? = null
+
+    private var mediaChanges: MethodChannel? = null
+    private var mediaObserver: ContentObserver? = null
+    private val mediaWorker = Executors.newSingleThreadExecutor()
+
+    private fun watchMedia(engine: FlutterEngine) {
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "allinone/media-changes")
+        mediaChanges = channel
+        val observer = object : ContentObserver(main) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                mediaChanges?.invokeMethod("changed", null)
+            }
+        }
+        mediaObserver?.let { contentResolver.unregisterContentObserver(it) }
+        mediaObserver = observer
+        for (uri in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI)) {
+            contentResolver.registerContentObserver(uri, true, observer)
+        }
+        channel.setMethodCallHandler { call, result ->
+            if (call.method != "recent") {
+                result.notImplemented()
+            } else {
+                val since = call.argument<Number>("since")?.toLong() ?: 0L
+                mediaWorker.execute {
+                    try {
+                        val paths = recentMedia(since)
+                        main.post { result.success(paths) }
+                    } catch (_: Exception) {
+                        main.post { result.error("media_query_failed", "Media index unavailable", null) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun recentMedia(since: Long): List<String> {
+        val paths = linkedSetOf<String>()
+        val volumes = if (Build.VERSION.SDK_INT >= 29) MediaStore.getExternalVolumeNames(this)
+            else setOf("external")
+        for (volume in volumes) {
+            val filter = "(${MediaStore.MediaColumns.DATE_ADDED} >= ? OR ${MediaStore.MediaColumns.DATE_MODIFIED} >= ?)" +
+                if (Build.VERSION.SDK_INT >= 30) " AND is_pending = 0 AND is_trashed = 0"
+                else if (Build.VERSION.SDK_INT >= 29) " AND is_pending = 0" else ""
+            val kinds = listOf(MediaStore.Images.Media.getContentUri(volume),
+                MediaStore.Video.Media.getContentUri(volume), MediaStore.Audio.Media.getContentUri(volume))
+            for (uri in kinds) {
+                val cursor = contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA),
+                    filter, arrayOf(since.toString(), since.toString()), null)
+                    ?: throw java.io.IOException("No media index")
+                cursor.use { rows ->
+                    while (rows.moveToNext()) {
+                        if (!rows.isNull(0)) paths.add(rows.getString(0))
+                    }
+                }
+            }
+        }
+        return paths.toList()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        mediaObserver?.let { contentResolver.unregisterContentObserver(it) }
+        mediaObserver = null
+        mediaChanges?.setMethodCallHandler(null)
+        mediaChanges = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        mediaWorker.shutdown()
+        super.onDestroy()
+    }
 
     private val pendingOpen = ArrayDeque<Pair<Uri, String?>>()
     private var openChannel: MethodChannel? = null
@@ -431,6 +506,7 @@ __OPEN_WITH_MIMES__
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         createMusicChannel()
+        watchMedia(flutterEngine)
         openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
         openChannel?.setMethodCallHandler { call, result ->
             if (call.method != "next") {

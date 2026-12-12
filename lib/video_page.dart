@@ -97,6 +97,31 @@ class VideoLibrary extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> addIndexed(Iterable<String> paths) async {
+    final fresh = <VideoFile>[];
+    for (final path in paths.toSet()) {
+      if (!_isVideo(path)) continue;
+      try {
+        final stat = await File(path).stat();
+        if (stat.type == FileSystemEntityType.file && stat.size > 0) {
+          fresh.add(VideoFile(path, stat.size, stat.modified.millisecondsSinceEpoch));
+        }
+      } on FileSystemException { /* The file can disappear after indexing. */ }
+    }
+    if (fresh.isEmpty) return;
+    final byPath = {for (final f in files) f.path: f};
+    var changed = false;
+    for (final f in fresh) {
+      final previous = byPath[f.path];
+      if (previous?.modified == f.modified && previous?.size == f.size) continue;
+      byPath[f.path] = f;
+      changed = true;
+    }
+    if (!changed) return;
+    files = byPath.values.toList();
+    notifyListeners();
+  }
+
   /// Forgets every video in [dir] and below (after delete).
   void removeFolder(String dir) {
     files = [for (final f in files) if (!f.path.startsWith('$dir/')) f];

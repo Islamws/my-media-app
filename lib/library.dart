@@ -195,8 +195,11 @@ class MusicLibrary extends ChangeNotifier {
   Track trackFor(String path) =>
       _byPath[path] ?? Track(path: path, title: titleOf(path));
 
-  Future<void> load() async {
-    if (_loaded) return;
+  Future<void>? _loadTask;
+
+  Future<void> load() => _loaded ? Future<void>.value() : (_loadTask ??= _load());
+
+  Future<void> _load() async {
     final base = await getApplicationSupportDirectory();
     _dir = Directory('${base.path}/library');
     Directory('${_dir.path}/covers').createSync(recursive: true);
@@ -333,6 +336,23 @@ class MusicLibrary extends ChangeNotifier {
       if (!placed.contains(e.key) && e.value != null) list.add(e.value!);
     }
     _commit(list);
+  }
+
+  /// Refresh only indexed tracks whose file has changed or is new.
+  Future<void> addIndexed(Iterable<String> paths) async {
+    await load();
+    final changes = <(String, String?)>[];
+    for (final path in paths.toSet()) {
+      if (!isAudio(path)) continue;
+      try {
+        final stat = await File(path).stat();
+        if (stat.type != FileSystemEntityType.file || stat.size == 0) continue;
+        final previous = _byPath[path];
+        if (previous?.size == stat.size && previous?.modified == stat.modified.millisecondsSinceEpoch) continue;
+        changes.add((path, null));
+      } on FileSystemException { /* The file can disappear after indexing. */ }
+    }
+    if (changes.isNotEmpty) await refreshFiles(changes);
   }
 
   /// A folder was renamed or moved: point its songs at the new place.

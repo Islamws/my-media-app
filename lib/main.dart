@@ -19,6 +19,7 @@ import 'yt_music_page.dart';
 import 'app_look.dart';
 import 'background_play.dart';
 import 'open_with.dart';
+import 'media_refresh.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -140,6 +141,7 @@ class _HomeShellState extends State<HomeShell> {
   String _current = _allTabs.first.id;
   bool _restored = false;
   bool _collapsed = false;
+  final _mediaRefresh = MediaRefresh();
 
   @override
   void initState() {
@@ -147,6 +149,7 @@ class _HomeShellState extends State<HomeShell> {
     musicNav.addListener(_refresh);
     musicSelection.addListener(_refresh);
     startKeepAwake();
+    _mediaRefresh.start();
     _playing = player.playingStream.listen((on) {
       if (on) _askNotificationPermissionOnce();
     });
@@ -173,6 +176,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _playing?.cancel();
+    _mediaRefresh.dispose();
     musicNav.removeListener(_refresh);
     musicSelection.removeListener(_refresh);
     super.dispose();
