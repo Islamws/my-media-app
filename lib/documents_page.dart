@@ -166,7 +166,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
         content: Text(t),
-        duration: brief ? const Duration(seconds: 2) : const Duration(seconds: 4),
+        duration: brief ? const Duration(milliseconds: 500) : const Duration(seconds: 4),
       ));
   }
 
