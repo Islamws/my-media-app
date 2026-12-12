@@ -44,6 +44,7 @@ class VideoFile {
 class VideoLibrary extends ChangeNotifier {
   List<VideoFile> files = [];
   bool scanning = false;
+  bool hasScanned = false;
 
   Future<void> scan() async {
     if (scanning) return;
@@ -54,6 +55,7 @@ class VideoLibrary extends ChangeNotifier {
       await _walk(Directory(root), out);
     }
     files = out;
+    hasScanned = true;
     scanning = false;
     notifyListeners();
   }
@@ -213,7 +215,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   void _maybeScan() {
     if (granted &&
         widget.isActive &&
-        videoLibrary.files.isEmpty &&
+        !videoLibrary.hasScanned &&
         !videoLibrary.scanning) {
       videoLibrary.scan();
     }

@@ -61,6 +61,7 @@ class PhotoFolder {
 class PhotoLibrary extends ChangeNotifier {
   List<PhotoFolder> folders = []; // folder with the newest photo first
   bool scanning = false;
+  bool hasScanned = false;
 
   Future<void> scan() async {
     if (scanning) return;
@@ -78,6 +79,7 @@ class PhotoLibrary extends ChangeNotifier {
       for (final e in groups.entries) PhotoFolder(e.key, e.value),
     ];
     _sortAll();
+    hasScanned = true;
     scanning = false;
     notifyListeners();
   }
@@ -411,7 +413,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   void _maybeScan() {
     if (granted &&
         widget.isActive &&
-        photoLibrary.folders.isEmpty &&
+        !photoLibrary.hasScanned &&
         !photoLibrary.scanning) {
       photoLibrary.scan();
     }
