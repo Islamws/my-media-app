@@ -122,7 +122,12 @@ class BottomSelectionPill extends StatelessWidget {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        // heightFactor 1 keeps the bar only as tall as the pill. Without it
+        // Center fills the whole height it is given, and as a Scaffold
+        // bottomNavigationBar that is the whole screen, which squeezes the
+        // list behind it down to nothing.
         child: Center(
+          heightFactor: 1,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
             child: SelectionPill(actions: actions),
