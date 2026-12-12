@@ -13,6 +13,11 @@ String _fmt(Duration d) {
   return h > 0 ? '$h:$m:$s' : '${d.inMinutes}:$s';
 }
 
+// The phone's screen brightness for the video player's left-side swipe. It
+// sets the brightness of this app's window only, so the phone's own setting
+// is untouched and comes back when the player closes.
+const _device = MethodChannel('allinone/audio');
+
 class _Opt {
   final String id;
   final String label;
@@ -50,6 +55,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   double _dragDx = 0;
   Duration? _dragTarget;
   bool _vertRight = false;
+  double _brightness = 0.5; // 0..1, the phone's own value until the first swipe
+  IconData? _toastIcon;
     double _prevRate = 1.0;
     Timer? _saveTimer;
   bool _ready = false;
@@ -93,6 +100,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }));
     _saveTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _savePosition());
+    _readBrightness();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       await ResumeStore.load();
@@ -111,6 +119,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _saveTimer?.cancel();
     _fallbackTimer?.cancel();
     _savePosition();
+    _resetBrightness();
     for (final s in _subs) {
       s.cancel();
     }
@@ -232,12 +241,42 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (_showControls) _scheduleHide();
   }
 
-  void _flash(String text) {
+  void _flash(String text, {IconData? icon}) {
     _toastTimer?.cancel();
-    setState(() => _toast = text);
-    _toastTimer = Timer(const Duration(milliseconds: 900), () {
-      if (mounted) setState(() => _toast = null);
+    setState(() {
+      _toast = text;
+      _toastIcon = icon;
     });
+    _toastTimer = Timer(const Duration(milliseconds: 900), () {
+      if (mounted) {
+        setState(() {
+          _toast = null;
+          _toastIcon = null;
+        });
+      }
+    });
+  }
+
+  // Screen brightness for the left side of the video. The value belongs to
+  // this app's window only; resetBrightness gives the screen back to the
+  // phone's own setting when the player closes.
+  Future<void> _readBrightness() async {
+    try {
+      final v = await _device.invokeMethod<double>('getBrightness');
+      if (v != null) _brightness = v.clamp(0.02, 1.0).toDouble();
+    } catch (_) {}
+  }
+
+  Future<void> _setBrightness(double v) async {
+    try {
+      await _device.invokeMethod('setBrightness', {'value': v});
+    } catch (_) {}
+  }
+
+  Future<void> _resetBrightness() async {
+    try {
+      await _device.invokeMethod('resetBrightness');
+    } catch (_) {}
   }
 
   void _seekBy(int seconds) {
@@ -428,12 +467,27 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onVerticalDragUpdate: _locked
                       ? null
                       : (d) {
-                          if (!_vertRight) return;
-                          _volume = (_volume - d.delta.dy / h * 120)
-                              .clamp(0.0, 100.0)
-                              .toDouble();
-                          _vp.setVolume(_volume);
-                          _flash('Volume ${_volume.round()}%');
+                          if (_vertRight) {
+                            _volume = (_volume - d.delta.dy / h * 120)
+                                .clamp(0.0, 100.0)
+                                .toDouble();
+                            _vp.setVolume(_volume);
+                            _flash('Volume ${_volume.round()}%',
+                                icon: Icons.volume_up_rounded);
+                          } else {
+                            // Left half: screen brightness, same feel as the
+                            // volume swipe on the right.
+                            _brightness = (_brightness - d.delta.dy / h * 1.2)
+                                .clamp(0.02, 1.0)
+                                .toDouble();
+                            _setBrightness(_brightness);
+                            _flash('Brightness ${(_brightness * 100).round()}%',
+                                icon: _brightness < 0.34
+                                    ? Icons.brightness_low_rounded
+                                    : (_brightness < 0.67
+                                        ? Icons.brightness_medium_rounded
+                                        : Icons.brightness_high_rounded));
+                          }
                         },
                 ),
               ),
@@ -447,11 +501,27 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         color: Colors.black54,
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Text(
-                        _dragTarget != null ? _fmt(_dragTarget!) : _toast!,
-                        style: const TextStyle(
-                            color: Colors.white, fontSize: 28),
-                      ),
+                      child: _dragTarget != null
+                          ? Text(
+                              _fmt(_dragTarget!),
+                              style: const TextStyle(
+                                  color: Colors.white, fontSize: 28),
+                            )
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (_toastIcon != null) ...[
+                                  Icon(_toastIcon,
+                                      color: Colors.white, size: 26),
+                                  const SizedBox(width: 10),
+                                ],
+                                Text(
+                                  _toast!,
+                                  style: const TextStyle(
+                                      color: Colors.white, fontSize: 28),
+                                ),
+                              ],
+                            ),
                     ),
                   ),
                 ),
