@@ -445,3 +445,71 @@ Future<void> _delete(BuildContext context, Track t) async {
     if (context.mounted) _snack(context, "Couldn't delete");
   }
 }
+
+// ------------------------------------------------- many songs at once ---
+
+/// Deletes several songs to the Recycle Bin, like the single delete does.
+Future<void> deleteSongs(BuildContext context, List<Track> tracks) async {
+  if (tracks.isEmpty) return;
+  final many = tracks.length > 1;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(many ? 'Delete ${tracks.length} songs?' : 'Delete song?'),
+      content: Text(many
+          ? 'They will go to the Recycle Bin for ${Trash.keepDays} days. '
+              'You can restore them from Files ▸ ⋮ ▸ Recycle Bin.'
+          : '"${baseName(tracks.first.path)}" will go to the Recycle Bin '
+              'for ${Trash.keepDays} days. '
+              'You can restore it from Files ▸ ⋮ ▸ Recycle Bin.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+      ],
+    ),
+  );
+  if (ok != true || !context.mounted) return;
+  final done = <String>[];
+  for (final t in tracks) {
+    try {
+      await Trash.moveToTrash(t.path);
+      done.add(t.path);
+    } catch (_) {}
+  }
+  musicLibrary.removePaths(done);
+  if (!context.mounted) return;
+  _snack(
+      context,
+      done.length == tracks.length
+          ? (many ? '${done.length} songs moved to the Recycle Bin' : 'Moved to the Recycle Bin')
+          : "${tracks.length - done.length} song(s) couldn't be deleted");
+}
+
+/// Copies or moves several songs into a folder the user picks.
+Future<void> copyOrMoveSongs(BuildContext context, List<Track> tracks,
+    {required bool move}) async {
+  if (tracks.isEmpty) return;
+  final from = tracks.first.path.substring(0, tracks.first.path.lastIndexOf('/'));
+  final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
+    builder: (_) => FolderPickerPage(start: from, action: move ? 'Move here' : 'Copy here'),
+  ));
+  if (dest == null || !context.mounted) return;
+  var done = 0;
+  for (final t in tracks) {
+    try {
+      final to = move ? await moveInto(t.path, dest) : await copyInto(t.path, dest);
+      await musicLibrary.refreshFile(to, oldPath: move ? t.path : null);
+      done++;
+    } catch (_) {}
+  }
+  if (!context.mounted) return;
+  final verb = move ? 'moved' : 'copied';
+  _snack(
+      context,
+      done == tracks.length
+          ? '${done == 1 ? '1 song' : '$done songs'} $verb to ${baseName(dest)}'
+          : '${tracks.length - done} song(s) not $verb');
+}
+
+/// The same Details sheet the ⋮ menu shows.
+Future<void> showSongDetails(BuildContext context, Track t) => _details(context, t);

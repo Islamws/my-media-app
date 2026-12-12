@@ -10,9 +10,11 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 import 'library.dart';
 import 'app_look.dart';
 import 'nav_bar.dart' show GlassPill, FloatingNavBar;
+import 'selection_bar.dart';
 import 'music_folder_actions.dart';
 import 'song_actions.dart';
 import 'now_playing_page.dart';
@@ -222,6 +224,32 @@ class MusicNav extends ChangeNotifier {
 
 final MusicNav musicNav = MusicNav();
 
+/// Songs ticked for a multi-select action, shared by the top bar, the list
+/// and the bar of buttons at the bottom.
+class MusicSelection extends ChangeNotifier {
+  final Set<String> paths = {};
+  bool get selecting => paths.isNotEmpty;
+  int get count => paths.length;
+
+  void toggle(String path) {
+    if (!paths.remove(path)) paths.add(path);
+    notifyListeners();
+  }
+
+  void addAll(Iterable<String> list) {
+    paths.addAll(list);
+    notifyListeners();
+  }
+
+  void clear() {
+    if (paths.isEmpty) return;
+    paths.clear();
+    notifyListeners();
+  }
+}
+
+final musicSelection = MusicSelection();
+
 /// The path shown in the top bar, e.g. "main/Music/" over "Tamer Hosny".
 class MusicBarTitle extends StatelessWidget {
   const MusicBarTitle({super.key});
@@ -229,9 +257,12 @@ class MusicBarTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([musicNav, musicLibrary]),
+      listenable: Listenable.merge([musicNav, musicLibrary, musicSelection]),
       builder: (context, _) {
         final t = Theme.of(context).textTheme;
+        if (musicSelection.selecting) {
+          return Text('${musicSelection.count} selected', style: t.titleLarge);
+        }
         if (musicNav.searching) {
           return SizedBox(
             height: 40,
@@ -284,7 +315,10 @@ class MusicBarTitle extends StatelessWidget {
 }
 
 /// Search, view settings and rescan, shown in the top bar.
-List<Widget> musicBarActions(BuildContext context) => [
+List<Widget> musicBarActions(BuildContext context) {
+  // While songs are ticked the top bar only carries the count and the X.
+  if (musicSelection.selecting) return const [];
+  return [
       if (musicNav.searching)
         IconButton(
           icon: const Icon(Icons.close),
@@ -318,6 +352,7 @@ List<Widget> musicBarActions(BuildContext context) => [
         onPressed: () => showMusicTabsSheet(context),
       ),
     ];
+}
 
 /// View settings for the folder being shown.
 void showMusicViewSettings(BuildContext context) {
@@ -481,6 +516,8 @@ class MusicPage extends StatefulWidget {
 }
 
 class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
+  /// The songs on screen right now, so Select all means "all of these".
+  List<Track> _visible = const [];
   bool granted = false;
 
   @override
@@ -547,6 +584,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final bottom = MediaQuery.of(context).padding.bottom;
     final folders = [...node.folders]..sort(compareFolders);
     final songs = [...node.songs]..sort(compareSongs);
+    _visible = songs;
     final entries = <Object>[...folders, ...songs];
     if (entries.isEmpty) {
       return Center(
@@ -662,11 +700,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   /// One song, as a list row or a grid tile depending on the view.
   Widget _songTile(Track t, VoidCallback onTap) {
     final v = musicView;
+    final selecting = musicSelection.selecting;
+    final ticked = musicSelection.paths.contains(t.path);
     if (v.layout == ViewLayout.grid) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
-        onTap: onTap,
-        onLongPress: () => showSongActions(context, t),
+        onTap: () => selecting ? musicSelection.toggle(t.path) : onTap(),
+        onLongPress: () => musicSelection.toggle(t.path),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -677,6 +717,20 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                   return Stack(
                     children: [
                       Cover(path: t.cover, size: s, radius: v.radiusFor(s)),
+                      if (ticked)
+                        Positioned(
+                          left: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.6),
+                                shape: BoxShape.circle),
+                            child: Icon(Icons.check_circle,
+                                size: 16,
+                                color: Theme.of(context).colorScheme.primary),
+                          ),
+                        ),
                       Positioned(
                         right: 6,
                         bottom: 6,
@@ -725,14 +779,24 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 
   Widget _songRow(Track t, VoidCallback onTap, double s, String sub, bool current, bool playing) {
     final v = musicView;
-    final accent = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
+    final selecting = musicSelection.selecting;
+    final ticked = musicSelection.paths.contains(t.path);
     return InkWell(
-      onTap: onTap,
-      onLongPress: () => showSongActions(context, t),
-      child: Padding(
+      onTap: () => selecting ? musicSelection.toggle(t.path) : onTap(),
+      onLongPress: () => musicSelection.toggle(t.path),
+      child: ColoredBox(
+        color: ticked ? accent.withValues(alpha: 0.14) : Colors.transparent,
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 0, 8),
         child: Row(
           children: [
+            if (selecting) ...[
+              Icon(ticked ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: ticked ? accent : scheme.onSurfaceVariant, size: 22),
+              const SizedBox(width: 10),
+            ],
             Cover(path: t.cover, size: s, radius: v.radiusFor(s)),
             const SizedBox(width: 14),
             Expanded(
@@ -760,20 +824,25 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             Text(fmtDuration(t.durationMs),
                 style: Theme.of(context).textTheme.bodySmall
                     ?.copyWith(color: current ? accent : null)),
-            IconButton(
-              tooltip: 'More',
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.more_vert, size: 20),
-              onPressed: () => showSongActions(context, t),
-            ),
+            if (!selecting)
+              IconButton(
+                tooltip: 'More',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.more_vert, size: 20),
+                onPressed: () => showSongActions(context, t),
+              )
+            else
+              const SizedBox(width: 12),
           ],
         ),
+      ),
       ),
     );
   }
 
   /// A flat list of songs (All songs, or search results).
   Widget _flatSongs(List<Track> list) {
+    _visible = list;
     final v = musicView;
     final bottom = MediaQuery.of(context).padding.bottom;
     if (list.isEmpty) {
@@ -924,6 +993,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 
   /// The songs of one album or artist, with a small header to go back.
   Widget _songDetail(String title, String subtitle, List<Track> songs) {
+    _visible = songs;
     final bottom = MediaQuery.of(context).padding.bottom;
     return Column(
       children: [
@@ -1105,6 +1175,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final p = playlistStore.byName(name);
     if (p == null) return _playlistsTab();
     final songs = playlistStore.tracksOf(p);
+    _visible = songs;
     final bottom = MediaQuery.of(context).padding.bottom;
     return Column(
       children: [
@@ -1198,6 +1269,32 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     );
   }
 
+  /// The buttons above the song bar while songs are ticked.
+  List<SelAction>? _selActions() {
+    if (!musicSelection.selecting) return null;
+    final byPath = {for (final t in musicLibrary.tracks) t.path: t};
+    final tracks = [
+      for (final p in musicSelection.paths)
+        if (byPath[p] != null) byPath[p]!
+    ];
+    final visible = _visible.map((t) => t.path).toList();
+    final all = visible.isNotEmpty && musicSelection.paths.containsAll(visible);
+    return [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () {
+        all ? musicSelection.clear() : musicSelection.addAll(visible);
+      }),
+      SelAction(Icons.playlist_add, 'Playlist', () => showAddToPlaylistMany(context, tracks)),
+      SelAction(Icons.share_outlined, 'Share',
+          () => SharePlus.instance.share(ShareParams(files: [for (final t in tracks) XFile(t.path)]))),
+      SelAction(Icons.copy, 'Copy', () => copyOrMoveSongs(context, tracks, move: false)),
+      SelAction(Icons.content_cut, 'Cut', () => copyOrMoveSongs(context, tracks, move: true)),
+      SelAction(Icons.delete_outline, 'Delete', () => deleteSongs(context, tracks),
+          danger: true),
+      if (tracks.length == 1)
+        SelAction(Icons.info_outline, 'Details', () => showSongDetails(context, tracks.first)),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!granted) {
@@ -1225,11 +1322,19 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     }
 
     return ListenableBuilder(
-      listenable: Listenable.merge(
-          [musicLibrary, musicView, musicNav, musicTabs, musicDetail, playlistStore]),
+      listenable: Listenable.merge([
+        musicLibrary,
+        musicView,
+        musicNav,
+        musicTabs,
+        musicDetail,
+        playlistStore,
+        musicSelection
+      ]),
       builder: (context, _) {
         final tree = musicTree();
         final nav = musicNav;
+        selectionBars.set('music', _selActions());
         Widget body;
         if (nav.searching && nav.query.isNotEmpty) {
           final q = nav.query;
@@ -1267,10 +1372,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           body = _levelView(node);
         }
         return PopScope(
-          canPop: (nav.atRoot && !musicDetail.isOpen) || !widget.isActive,
+          canPop: (!musicSelection.selecting && nav.atRoot && !musicDetail.isOpen) ||
+              !widget.isActive,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
-            if (musicDetail.isOpen) {
+            if (musicSelection.selecting) {
+              musicSelection.clear();
+            } else if (musicDetail.isOpen) {
               musicDetail.close();
             } else {
               nav.back();

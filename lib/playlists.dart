@@ -201,3 +201,58 @@ Future<void> showAddToPlaylist(BuildContext context, Track t) async {
           : 'Already in "${target.name}"'),
     ));
 }
+
+/// "Add to playlist" for several songs at once.
+Future<void> showAddToPlaylistMany(BuildContext context, List<Track> tracks) async {
+  if (tracks.isEmpty) return;
+  final pick = await showModalBottomSheet<Object>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.playlist_add),
+              title: const Text('New playlist...'),
+              onTap: () => Navigator.pop(ctx, 'new'),
+            ),
+            if (playlistStore.items.isEmpty)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
+                child: Text('No playlists yet.'),
+              ),
+            for (final p in playlistStore.items)
+              ListTile(
+                leading: const Icon(Icons.queue_music),
+                title: Text(p.name),
+                subtitle: Text('${p.paths.length} songs'),
+                onTap: () => Navigator.pop(ctx, p),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (!context.mounted || pick == null) return;
+  final target = pick == 'new'
+      ? await newPlaylistDialog(context)
+      : (pick is Playlist ? pick : null);
+  if (target == null || !context.mounted) return;
+  var added = 0;
+  for (final t in tracks) {
+    if (playlistStore.addSong(target, t.path)) added++;
+  }
+  final skipped = tracks.length - added;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text(added == 0
+          ? 'All of them are already in "${target.name}"'
+          : skipped == 0
+              ? 'Added $added song(s) to "${target.name}"'
+              : 'Added $added song(s), $skipped already there'),
+    ));
+}
