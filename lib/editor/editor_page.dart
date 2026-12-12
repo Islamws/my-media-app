@@ -13,6 +13,7 @@ import '../video_player_page.dart';
 import 'editor_home.dart';
 import 'editor_model.dart';
 import 'editor_native.dart';
+import 'editor_play_guard.dart';
 import 'editor_preview_start.dart';
 
 const _accent = Color(0xFF00E5CC);
@@ -27,7 +28,8 @@ class EditorPage extends StatefulWidget {
   State<EditorPage> createState() => _EditorPageState();
 }
 
-class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateMixin {
+class _EditorPageState extends State<EditorPage>
+    with SingleTickerProviderStateMixin {
   late EProject _p = widget.project;
   final _undo = <String>[];
   final _redo = <String>[];
@@ -109,7 +111,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     _t = _t;
     setState(() {});
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(milliseconds: 700), () => saveProject(_p));
+    _saveTimer =
+        Timer(const Duration(milliseconds: 700), () => saveProject(_p));
   }
 
   /// Changes the project as one step that Undo can take back.
@@ -134,7 +137,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   void _toast(String s) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(s), duration: const Duration(seconds: 2)));
+      ..showSnackBar(
+          SnackBar(content: Text(s), duration: const Duration(seconds: 2)));
   }
 
   // ------------------------------------------------------------ preview
@@ -164,15 +168,57 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
 
   bool _current(int request) => !_closed && mounted && request == _request;
 
+  /// Play must move the picture, not only the app's own flags.
+  Future<void> _ensurePreviewPlaying(
+      int request, EClip clip, int source) async {
+    final native = _vp.platform;
+    if (clip.image || native is! mk.NativePlayer) return;
+    final running = await ensureEnginePlaying(
+      current: () => _current(request) && _playing,
+      readPause: () => native
+          .getProperty('pause')
+          .timeout(const Duration(milliseconds: 400)),
+      unpause: () => native
+          .setProperty('pause', 'no')
+          .timeout(const Duration(milliseconds: 400)),
+      reload: () async {
+        if (!_current(request) || !_playing) return false;
+        try {
+          _loadedVideo = null;
+          await _vp.open(
+              mk.Media(clip.path,
+                  start: Duration(milliseconds: source),
+                  end: Duration(milliseconds: clip.endMs)),
+              play: true);
+          if (!_current(request)) return false;
+          _loadedVideo = (clip.path, clip.endMs);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      },
+    );
+    if (!_current(request) || !_playing) return;
+    if (running) {
+      _clockReady = true;
+      return;
+    }
+    // Never show a running preview that is not running.
+    _ticker.stop();
+    setState(() => _playing = false);
+  }
+
   Future<void> _waitForSource(mk.Player player, int request) async {
     final clock = Stopwatch()..start();
     while (_current(request) && player.state.duration == Duration.zero) {
-      if (clock.elapsedMilliseconds > 5000) throw TimeoutException('Loading preview');
+      if (clock.elapsedMilliseconds > 5000)
+        throw TimeoutException('Loading preview');
       await Future<void>.delayed(const Duration(milliseconds: 12));
     }
   }
 
-  Future<void> _seekExact(mk.Player player, int ms, int request, {bool awaitFrame = false}) async {
+  Future<void> _seekExact(mk.Player player, int ms, int request,
+      {bool awaitFrame = false}) async {
     final native = player.platform;
     if (native is mk.NativePlayer) await native.setProperty('hr-seek', 'yes');
     if (!_current(request)) return;
@@ -198,7 +244,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final clip = _p.clips[i].copy();
     final source = clip.sourceAt(time - _p.clipStart(i));
     final currentMusic = _p.music;
-    final music = currentMusic == null ? null : EMusic.fromJson(currentMusic.toJson());
+    final music =
+        currentMusic == null ? null : EMusic.fromJson(currentMusic.toJson());
     return _queueTransport((request) async {
       await Future.wait<void>([_vp.pause(), _mp.pause()]);
       if (!_current(request)) return;
@@ -210,8 +257,11 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             final key = (clip.path, clip.endMs);
             if (_loadedVideo != key) {
               _loadedVideo = null;
-              await _vp.open(mk.Media(clip.path, start: Duration(milliseconds: source),
-                  end: Duration(milliseconds: key.$2)), play: false);
+              await _vp.open(
+                  mk.Media(clip.path,
+                      start: Duration(milliseconds: source),
+                      end: Duration(milliseconds: key.$2)),
+                  play: false);
               await _waitForSource(_vp, request);
               if (!_current(request)) return;
               _loadedVideo = key;
@@ -219,7 +269,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             if (_vp.state.rate != clip.speed) await _vp.setRate(clip.speed);
             await _setPreviewVolume(_vp, clip.mute ? 0 : clip.volume);
           }
-          if (!_current(request) || !play || music == null || music.loopMs <= 0) return;
+          if (!_current(request) || !play || music == null || music.loopMs <= 0)
+            return;
           if (_loadedMusic != music.path) {
             _loadedMusic = null;
             await _mp.open(mk.Media(music.path), play: false);
@@ -229,15 +280,19 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           }
           final native = _mp.platform;
           if (native is mk.NativePlayer) {
-            await native.setProperty('ab-loop-a', (music.startMs / 1000).toStringAsFixed(3));
-            await native.setProperty('ab-loop-b', (music.srcDurMs / 1000).toStringAsFixed(3));
+            await native.setProperty(
+                'ab-loop-a', (music.startMs / 1000).toStringAsFixed(3));
+            await native.setProperty(
+                'ab-loop-b', (music.srcDurMs / 1000).toStringAsFixed(3));
           }
           await _setPreviewVolume(_mp, music.volume);
         },
         playing: play,
         seek: ({required awaitFrame}) async {
-          if (!clip.image) await _seekExact(_vp, source, request, awaitFrame: awaitFrame);
-          if (!_current(request) || !play || music == null || music.loopMs <= 0) return;
+          if (!clip.image)
+            await _seekExact(_vp, source, request, awaitFrame: awaitFrame);
+          if (!_current(request) || !play || music == null || music.loopMs <= 0)
+            return;
           await _seekExact(_mp, music.sourceAt(time), request);
         },
         play: () async {
@@ -251,7 +306,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             if (!clip.image) _vp.play(),
             if (music != null && music.loopMs > 0) _mp.play(),
           ]);
-          if (_current(request) && _playing) _clockReady = true;
+          if (!_current(request) || !_playing) return;
+          // The engine can stay paused while media_kit reports playing.
+          unawaited(_ensurePreviewPlaying(request, clip, source));
         },
       );
     });
@@ -296,22 +353,28 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final actual = _mp.state.position.inMilliseconds;
     final delta = (actual - target).abs();
     // A small clock offset can straddle the loop boundary.
-    final wrappedDelta = delta <= music.loopMs ? math.min(delta, music.loopMs - delta) : delta;
+    final wrappedDelta =
+        delta <= music.loopMs ? math.min(delta, music.loopMs - delta) : delta;
     if (!_mp.state.completed && wrappedDelta <= 160) return;
     final request = _request;
     _musicCorrecting = true;
-    _transportWork = _transportWork.then((_) async {
-      if (!_current(request) || !_playing) return;
-      await _seekExact(_mp, music.sourceAt(_t), request);
-      if (_current(request) && _playing) await _mp.play();
-    }).catchError((Object _) {}).whenComplete(() => _musicCorrecting = false);
+    _transportWork = _transportWork
+        .then((_) async {
+          if (!_current(request) || !_playing) return;
+          await _seekExact(_mp, music.sourceAt(_t), request);
+          if (_current(request) && _playing) await _mp.play();
+        })
+        .catchError((Object _) {})
+        .whenComplete(() => _musicCorrecting = false);
   }
 
   void _tick(Duration elapsed) {
     final dt = (elapsed - _lastTick).inMilliseconds;
     if (dt <= 0) return;
     _lastTick += Duration(milliseconds: dt);
-    if (!_playing || !_clockReady || _clipShown < 0 ||
+    if (!_playing ||
+        !_clockReady ||
+        _clipShown < 0 ||
         _clipShown >= _p.clips.length) return;
     final clip = _p.clips[_clipShown];
     final start = _p.clipStart(_clipShown);
@@ -332,7 +395,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             _startupCorrected = true;
             final request = _request;
             _transportWork = _transportWork.then((_) async {
-              if (_current(request) && _playing) await _seekExact(_vp, startSource, request);
+              if (_current(request) && _playing)
+                await _seekExact(_vp, startSource, request);
             }).catchError((Object _) {});
           }
           return;
@@ -343,7 +407,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           _t = start + clip.outputAtSource(source);
         }
       }
-      next = source >= clip.endMs || _vp.state.completed ? end
+      next = source >= clip.endMs || _vp.state.completed
+          ? end
           : math.max(_t, start + clip.outputAtSource(source));
     }
     if (next >= _p.durationMs) {
@@ -384,7 +449,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     if (!mounted) return;
     final picked = await pickEditorMedia(context);
     if (picked == null || picked.isEmpty || !mounted) return;
-    showDialog(context: context, barrierDismissible: false,
+    showDialog(
+        context: context,
+        barrierDismissible: false,
         builder: (_) => const Center(child: CircularProgressIndicator()));
     final clips = await clipsFor(picked);
     if (!mounted) return;
@@ -452,7 +519,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   Future<void> _addText() async {
     await _pause();
     final start = _t;
-    final t = EText(text: '', startMs: start, endMs: math.min(_p.durationMs, start + 3000));
+    final t = EText(
+        text: '', startMs: start, endMs: math.min(_p.durationMs, start + 3000));
     if (t.endMs - t.startMs < 500) t.startMs = math.max(0, t.endMs - 3000);
     // Show it on the video while typing; drop it if left empty.
     _checkpoint();
@@ -490,58 +558,83 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         }
 
         const colors = [
-          0xFFFFFFFF, 0xFF000000, 0xFFFFEB3B, 0xFFFF5252, 0xFFFF4081, 0xFFE040FB,
-          0xFF7C4DFF, 0xFF448AFF, 0xFF18FFFF, 0xFF69F0AE, 0xFFFFAB40, 0xFF8D6E63,
+          0xFFFFFFFF,
+          0xFF000000,
+          0xFFFFEB3B,
+          0xFFFF5252,
+          0xFFFF4081,
+          0xFFE040FB,
+          0xFF7C4DFF,
+          0xFF448AFF,
+          0xFF18FFFF,
+          0xFF69F0AE,
+          0xFFFFAB40,
+          0xFF8D6E63,
         ];
         return Padding(
-          padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            TextField(
-              controller: ctrl,
-              autofocus: isNew,
-              minLines: 1,
-              maxLines: 4,
-              decoration: const InputDecoration(hintText: 'Type your text', border: OutlineInputBorder()),
-              onChanged: (v) => up(() => t.text = v),
-            ),
-            const SizedBox(height: 12),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('Plain')),
-                ButtonSegment(value: 1, label: Text('Box')),
-                ButtonSegment(value: 2, label: Text('Outline')),
-              ],
-              selected: {t.style},
-              onSelectionChanged: (s) => up(() => t.style = s.first),
-            ),
-            const SizedBox(height: 10),
-            const Text('Text colour'),
-            const SizedBox(height: 6),
-            _Swatches(colors: colors, value: t.color, onPick: (c) => up(() => t.color = c)),
-            if (t.style != 0) ...[
-              const SizedBox(height: 10),
-              Text(t.style == 1 ? 'Box colour' : 'Outline colour'),
-              const SizedBox(height: 6),
-              _Swatches(
-                colors: [for (final c in colors) (c & 0x00FFFFFF) | 0xCC000000],
-                value: t.boxColor,
-                onPick: (c) => up(() => t.boxColor = c),
-              ),
-            ],
-            Row(children: [
-              const Text('Size'),
-              Expanded(
-                child: Slider(value: t.size.clamp(0.03, 0.2), min: 0.03, max: 0.2,
-                    onChanged: (v) => up(() => t.size = v)),
-              ),
-              const Text('Bold'),
-              Switch(value: t.bold, onChanged: (v) => up(() => t.bold = v)),
-            ]),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Done')),
-            ),
-          ]),
+          padding: EdgeInsets.fromLTRB(
+              16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: ctrl,
+                  autofocus: isNew,
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: const InputDecoration(
+                      hintText: 'Type your text', border: OutlineInputBorder()),
+                  onChanged: (v) => up(() => t.text = v),
+                ),
+                const SizedBox(height: 12),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('Plain')),
+                    ButtonSegment(value: 1, label: Text('Box')),
+                    ButtonSegment(value: 2, label: Text('Outline')),
+                  ],
+                  selected: {t.style},
+                  onSelectionChanged: (s) => up(() => t.style = s.first),
+                ),
+                const SizedBox(height: 10),
+                const Text('Text colour'),
+                const SizedBox(height: 6),
+                _Swatches(
+                    colors: colors,
+                    value: t.color,
+                    onPick: (c) => up(() => t.color = c)),
+                if (t.style != 0) ...[
+                  const SizedBox(height: 10),
+                  Text(t.style == 1 ? 'Box colour' : 'Outline colour'),
+                  const SizedBox(height: 6),
+                  _Swatches(
+                    colors: [
+                      for (final c in colors) (c & 0x00FFFFFF) | 0xCC000000
+                    ],
+                    value: t.boxColor,
+                    onPick: (c) => up(() => t.boxColor = c),
+                  ),
+                ],
+                Row(children: [
+                  const Text('Size'),
+                  Expanded(
+                    child: Slider(
+                        value: t.size.clamp(0.03, 0.2),
+                        min: 0.03,
+                        max: 0.2,
+                        onChanged: (v) => up(() => t.size = v)),
+                  ),
+                  const Text('Bold'),
+                  Switch(value: t.bold, onChanged: (v) => up(() => t.bold = v)),
+                ]),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Done')),
+                ),
+              ]),
         );
       }),
     );
@@ -552,7 +645,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   Future<void> _pickMusic() async {
     await _pause();
     if (!mounted) return;
-    final t = await Navigator.of(context).push<Track>(MaterialPageRoute(builder: (_) => const _SongPicker()));
+    final t = await Navigator.of(context)
+        .push<Track>(MaterialPageRoute(builder: (_) => const _SongPicker()));
     if (t == null || !mounted) return;
     var dur = t.durationMs;
     if (dur <= 0) dur = (await mediaInfo(t.path)).durationMs;
@@ -574,12 +668,19 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text('Export video', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            child: Text('Export video',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           ),
-          ListTile(leading: const Icon(Icons.hd), title: const Text('1080p'),
-              subtitle: const Text('Best quality (recommended)'), onTap: () => Navigator.pop(context, 1080)),
-          ListTile(leading: const Icon(Icons.sd), title: const Text('720p'),
-              subtitle: const Text('Smaller file, faster'), onTap: () => Navigator.pop(context, 720)),
+          ListTile(
+              leading: const Icon(Icons.hd),
+              title: const Text('1080p'),
+              subtitle: const Text('Best quality (recommended)'),
+              onTap: () => Navigator.pop(context, 1080)),
+          ListTile(
+              leading: const Icon(Icons.sd),
+              title: const Text('720p'),
+              subtitle: const Text('Smaller file, faster'),
+              onTap: () => Navigator.pop(context, 720)),
         ]),
       ),
     );
@@ -623,17 +724,31 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       'clips': [
         for (final c in _p.clips)
           {
-            'path': c.path, 'image': c.image, 'durationMs': c.outMs, 'startMs': c.startMs,
-            'endMs': c.endMs, 'speed': c.speed, 'volume': c.volume, 'mute': c.mute,
-            'rotate': c.rotate, 'flipH': c.flipH, 'flipV': c.flipV,
+            'path': c.path,
+            'image': c.image,
+            'durationMs': c.outMs,
+            'startMs': c.startMs,
+            'endMs': c.endMs,
+            'speed': c.speed,
+            'volume': c.volume,
+            'mute': c.mute,
+            'rotate': c.rotate,
+            'flipH': c.flipH,
+            'flipV': c.flipV,
             'matrix': c.hasColor ? exportMatrix(clipMat(c)) : null,
-            'fadeInMs': c.fadeInMs, 'fadeOutMs': c.fadeOutMs, 'outMs': c.outMs,
+            'fadeInMs': c.fadeInMs,
+            'fadeOutMs': c.fadeOutMs,
+            'outMs': c.outMs,
           },
       ],
       'overlays': overlays,
       if (_p.music case final music? when music.loopMs > 0)
-        'music': {'path': music.path, 'startMs': music.startMs,
-          'endMs': music.srcDurMs, 'volume': music.volume},
+        'music': {
+          'path': music.path,
+          'startMs': music.startMs,
+          'endMs': music.srcDurMs,
+          'volume': music.volume
+        },
     };
     if (!mounted) return;
     final err = await showDialog<String?>(
@@ -649,7 +764,11 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         builder: (context) => AlertDialog(
           title: const Text("Couldn't export"),
           content: Text(err),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'))
+          ],
         ),
       );
       return;
@@ -665,7 +784,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         content: Text('Movies/All in One/${out.split('/').last}'),
         actions: [
           TextButton(
-            onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(out)])),
+            onPressed: () =>
+                SharePlus.instance.share(ShareParams(files: [XFile(out)])),
             child: const Text('Share'),
           ),
           FilledButton(
@@ -687,8 +807,11 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     return Theme(
       data: Theme.of(context).copyWith(
-        colorScheme: Theme.of(context).colorScheme.copyWith(primary: _accent, onPrimary: Colors.black),
-        sliderTheme: const SliderThemeData(showValueIndicator: ShowValueIndicator.onDrag),
+        colorScheme: Theme.of(context)
+            .colorScheme
+            .copyWith(primary: _accent, onPrimary: Colors.black),
+        sliderTheme: const SliderThemeData(
+            showValueIndicator: ShowValueIndicator.onDrag),
       ),
       child: Builder(builder: (context) {
         return PopScope(
@@ -700,17 +823,21 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             backgroundColor: const Color(0xFF0E0E10),
             appBar: AppBar(
               backgroundColor: const Color(0xFF0E0E10),
-              leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.maybePop(context)),
+              leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.maybePop(context)),
               title: Text(_p.name, style: const TextStyle(fontSize: 16)),
               actions: [
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: FilledButton(
                     style: FilledButton.styleFrom(
-                        backgroundColor: _accent, foregroundColor: Colors.black,
+                        backgroundColor: _accent,
+                        foregroundColor: Colors.black,
                         visualDensity: VisualDensity.compact),
                     onPressed: _p.clips.isEmpty ? null : _export,
-                    child: const Text('Export', style: TextStyle(fontWeight: FontWeight.w700)),
+                    child: const Text('Export',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
                   ),
                 ),
               ],
@@ -776,7 +903,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             final t = _p.texts[i];
             t.x = (t.x + d.focalPointDelta.dx / w).clamp(0.0, 1.0);
             t.y = (t.y + d.focalPointDelta.dy / h).clamp(0.0, 1.0);
-            if (d.pointerCount > 1) t.size = (_textSizeStart * d.scale).clamp(0.03, 0.25);
+            if (d.pointerCount > 1)
+              t.size = (_textSizeStart * d.scale).clamp(0.03, 0.25);
             setState(() {});
           },
           onScaleEnd: (_) {
@@ -791,20 +919,27 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
                 color: Colors.black,
                 child: Stack(fit: StackFit.expand, children: [
                   if (_p.clips.isNotEmpty)
-                    ValueListenableBuilder<int>(valueListenable: _previewClip,
-                      builder: (_, index, __) {
-                        final i = index.clamp(0, _p.clips.length - 1).toInt();
-                        final clip = _p.clips[i];
-                        final visual = _clipView(i, scrub: _scrubbing);
-                        return ValueListenableBuilder<int>(valueListenable: _time,
-                          child: visual,
-                          builder: (_, time, child) => Opacity(
-                              opacity: _fade(clip, time - _p.clipStart(i)), child: child));
-                      }),
-                  RepaintBoundary(child: CustomPaint(
-                    painter: _TextsPainter(_p.texts,
-                      _sel == _Sel.text && _selIndex < _p.texts.length ? _p.texts[_selIndex] : null,
-                      _time),
+                    ValueListenableBuilder<int>(
+                        valueListenable: _previewClip,
+                        builder: (_, index, __) {
+                          final i = index.clamp(0, _p.clips.length - 1).toInt();
+                          final clip = _p.clips[i];
+                          final visual = _clipView(i, scrub: _scrubbing);
+                          return ValueListenableBuilder<int>(
+                              valueListenable: _time,
+                              child: visual,
+                              builder: (_, time, child) => Opacity(
+                                  opacity: _fade(clip, time - _p.clipStart(i)),
+                                  child: child));
+                        }),
+                  RepaintBoundary(
+                      child: CustomPaint(
+                    painter: _TextsPainter(
+                        _p.texts,
+                        _sel == _Sel.text && _selIndex < _p.texts.length
+                            ? _p.texts[_selIndex]
+                            : null,
+                        _time),
                   )),
                 ]),
               ),
@@ -829,24 +964,35 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final w = c.width > 0 ? c.width.toDouble() : 1920.0;
     final h = c.height > 0 ? c.height.toDouble() : 1080.0;
     Widget v = c.image
-        ? Image.file(File(c.path), fit: BoxFit.fill, cacheWidth: 1280, gaplessPlayback: true)
+        ? Image.file(File(c.path),
+            fit: BoxFit.fill, cacheWidth: 1280, gaplessPlayback: true)
         : scrub
-            ? _ScrubFrames(clip: c, clipStart: _p.clipStart(i), time: _time,
+            ? _ScrubFrames(
+                clip: c,
+                clipStart: _p.clipStart(i),
+                time: _time,
                 fallback: _loadedVideo?.$1 == c.path
-                    ? Video(controller: _vc, controls: NoVideoControls, fit: BoxFit.fill)
+                    ? Video(
+                        controller: _vc,
+                        controls: NoVideoControls,
+                        fit: BoxFit.fill)
                     : const SizedBox.expand())
-            : Video(controller: _vc, controls: NoVideoControls, fit: BoxFit.fill);
+            : Video(
+                controller: _vc, controls: NoVideoControls, fit: BoxFit.fill);
     v = SizedBox(width: w, height: h, child: v);
     if (c.flipH || c.flipV) {
       v = Transform(
         alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(c.flipH ? -1 : 1, c.flipV ? -1 : 1, 1),
+        transform:
+            Matrix4.diagonal3Values(c.flipH ? -1 : 1, c.flipV ? -1 : 1, 1),
         child: v,
       );
     }
     if (c.rotate != 0) v = RotatedBox(quarterTurns: c.rotate ~/ 90, child: v);
     v = FittedBox(fit: _p.fill ? BoxFit.cover : BoxFit.contain, child: v);
-    if (c.hasColor) v = ColorFiltered(colorFilter: ColorFilter.matrix(flutterMatrix(clipMat(c))), child: v);
+    if (c.hasColor)
+      v = ColorFiltered(
+          colorFilter: ColorFilter.matrix(flutterMatrix(clipMat(c))), child: v);
     return v;
   }
 
@@ -864,8 +1010,10 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         const SizedBox(width: 12),
         ValueListenableBuilder<int>(
           valueListenable: _time,
-          builder: (_, t, __) => Text('${fmtMs(t, tenths: true)} / ${fmtMs(_p.durationMs)}',
-              style: const TextStyle(fontFeatures: [FontFeature.tabularFigures()], fontSize: 13)),
+          builder: (_, t, __) => Text(
+              '${fmtMs(t, tenths: true)} / ${fmtMs(_p.durationMs)}',
+              style: const TextStyle(
+                  fontFeatures: [FontFeature.tabularFigures()], fontSize: 13)),
         ),
         const Spacer(),
         IconButton(
@@ -913,7 +1061,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         },
         onScaleUpdate: (d) {
           if (d.pointerCount > 1) {
-            setState(() => _pps = (_zoomStart * d.horizontalScale).clamp(8.0, 400.0));
+            setState(() =>
+                _pps = (_zoomStart * d.horizontalScale).clamp(8.0, 400.0));
           } else {
             _t = _t - (d.focalPointDelta.dx * 1000 / _pps).round();
             _showScrubFrame();
@@ -949,15 +1098,24 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final children = <Widget>[];
 
     // Ruler
-    final stepS = _pps >= 120 ? 1 : _pps >= 40 ? 2 : _pps >= 18 ? 5 : 10;
+    final stepS = _pps >= 120
+        ? 1
+        : _pps >= 40
+            ? 2
+            : _pps >= 18
+                ? 5
+                : 10;
     final firstS = math.max(0, ((t - width / 2 * 1000 / _pps) / 1000).floor());
     final lastS = ((t + width / 2 * 1000 / _pps) / 1000).ceil();
-    for (var s = firstS - firstS % stepS; s <= math.min(lastS, total ~/ 1000 + 1); s += stepS) {
+    for (var s = firstS - firstS % stepS;
+        s <= math.min(lastS, total ~/ 1000 + 1);
+        s += stepS) {
       children.add(Positioned(
         left: _x(s * 1000, t, width) - 20,
         top: 2,
         width: 40,
-        child: Text(fmtMs(s * 1000), textAlign: TextAlign.center,
+        child: Text(fmtMs(s * 1000),
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 10, color: Colors.white54)),
       ));
     }
@@ -978,7 +1136,11 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         height: _videoH,
         child: GestureDetector(
           onTap: () => sel ? _deselect() : _selectClip(i),
-          child: _ClipStrip(clip: c, width: w, visibleFrom: math.max(0, -left), visibleTo: math.min(w, width - left)),
+          child: _ClipStrip(
+              clip: c,
+              width: w,
+              visibleFrom: math.max(0, -left),
+              visibleTo: math.min(w, width - left)),
         ),
       ));
       if (c.fadeInMs > 0 || c.fadeOutMs > 0 || c.speed != 1 || c.mute) {
@@ -994,7 +1156,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           ),
         ));
       }
-      if (sel) children.addAll(_handles(left, w, _rulerH, _videoH, (dx, leftSide) => _trimClip(i, dx, leftSide)));
+      if (sel)
+        children.addAll(_handles(left, w, _rulerH, _videoH,
+            (dx, leftSide) => _trimClip(i, dx, leftSide)));
     }
     // Add button after the last clip
     children.add(Positioned(
@@ -1006,7 +1170,10 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         child: InkWell(
           borderRadius: BorderRadius.circular(8),
           onTap: _addClips,
-          child: const SizedBox(width: 36, height: 36, child: Icon(Icons.add, color: Colors.black)),
+          child: const SizedBox(
+              width: 36,
+              height: 36,
+              child: Icon(Icons.add, color: Colors.black)),
         ),
       ),
     ));
@@ -1034,7 +1201,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           child: _bar(const Color(0xFFFFA726), Icons.title, tx.text, sel),
         ),
       ));
-      if (sel) children.addAll(_handles(left, w, textTop, _barH, (dx, l) => _trimText(i, dx, l)));
+      if (sel)
+        children.addAll(
+            _handles(left, w, textTop, _barH, (dx, l) => _trimText(i, dx, l)));
     }
 
     // Music track
@@ -1062,11 +1231,12 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             decoration: BoxDecoration(
-              color: Colors.white10, borderRadius: BorderRadius.circular(6)),
+                color: Colors.white10, borderRadius: BorderRadius.circular(6)),
             child: const Row(children: [
               Icon(Icons.music_note, size: 15, color: Colors.white70),
               SizedBox(width: 4),
-              Text('Add music', style: TextStyle(fontSize: 12, color: Colors.white70)),
+              Text('Add music',
+                  style: TextStyle(fontSize: 12, color: Colors.white70)),
             ]),
           ),
         ),
@@ -1079,9 +1249,14 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       top: 0,
       bottom: 0,
       child: IgnorePointer(
-        child: Container(width: 2, decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(1),
-          boxShadow: const [BoxShadow(color: Colors.black54, blurRadius: 3)])),
+        child: Container(
+            width: 2,
+            decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(1),
+                boxShadow: const [
+                  BoxShadow(color: Colors.black54, blurRadius: 3)
+                ])),
       ),
     ));
     return Stack(clipBehavior: Clip.none, children: children);
@@ -1090,8 +1265,10 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   Widget _badge(String s) => Container(
         margin: const EdgeInsets.only(right: 4),
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(4)),
-        child: Text(s, style: const TextStyle(fontSize: 10, color: Colors.white)),
+        decoration: BoxDecoration(
+            color: Colors.black54, borderRadius: BorderRadius.circular(4)),
+        child:
+            Text(s, style: const TextStyle(fontSize: 10, color: Colors.white)),
       );
 
   Widget _bar(Color color, IconData icon, String label, bool sel) => Container(
@@ -1105,13 +1282,19 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           Icon(icon, size: 14, color: Colors.black87),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(label, maxLines: 1, overflow: TextOverflow.clip,
-                style: const TextStyle(fontSize: 12, color: Colors.black87, fontWeight: FontWeight.w600)),
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: const TextStyle(
+                    fontSize: 12,
+                    color: Colors.black87,
+                    fontWeight: FontWeight.w600)),
           ),
         ]),
       );
 
-  List<Widget> _handles(double left, double w, double top, double h, void Function(double dx, bool left) drag) {
+  List<Widget> _handles(double left, double w, double top, double h,
+      void Function(double dx, bool left) drag) {
     Widget handle(bool l) => GestureDetector(
           behavior: HitTestBehavior.opaque,
           onHorizontalDragStart: (_) {
@@ -1137,9 +1320,11 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.horizontal(
-                left: Radius.circular(l ? 6 : 0), right: Radius.circular(l ? 0 : 6)),
+                  left: Radius.circular(l ? 6 : 0),
+                  right: Radius.circular(l ? 0 : 6)),
             ),
-            child: Icon(l ? Icons.chevron_left : Icons.chevron_right, size: 18, color: Colors.black),
+            child: Icon(l ? Icons.chevron_left : Icons.chevron_right,
+                size: 18, color: Colors.black),
           ),
         );
     return [
@@ -1192,7 +1377,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     if (leftSide) {
       tx.startMs = (tx.startMs + d).clamp(0, tx.endMs - 300);
     } else {
-      tx.endMs = (tx.endMs + d).clamp(tx.startMs + 300, math.max(tx.startMs + 300, _p.durationMs));
+      tx.endMs = (tx.endMs + d)
+          .clamp(tx.startMs + 300, math.max(tx.startMs + 300, _p.durationMs));
     }
     setState(() {});
   }
@@ -1200,7 +1386,9 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   void _moveText(int i, double dx) {
     final tx = _p.texts[i];
     final len = tx.endMs - tx.startMs;
-    final int s = (tx.startMs + (dx * 1000 / _pps).round()).clamp(0, math.max(0, _p.durationMs - len)).toInt();
+    final int s = (tx.startMs + (dx * 1000 / _pps).round())
+        .clamp(0, math.max(0, _p.durationMs - len))
+        .toInt();
     tx.startMs = s;
     tx.endMs = s + len;
     setState(() {});
@@ -1215,7 +1403,12 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         items.addAll([
           _Tool(Icons.content_cut, 'Edit', () => _selectClip(_p.clipAt(_t))),
           _Tool(Icons.add_photo_alternate_outlined, 'Add clip', _addClips),
-          _Tool(Icons.music_note_outlined, 'Music', _p.music == null ? _pickMusic : () => setState(() => _sel = _Sel.music)),
+          _Tool(
+              Icons.music_note_outlined,
+              'Music',
+              _p.music == null
+                  ? _pickMusic
+                  : () => setState(() => _sel = _Sel.music)),
           _Tool(Icons.title, 'Text', _addText),
           _Tool(Icons.auto_awesome_outlined, 'Filters', () {
             _selectClip(_p.clipAt(_t));
@@ -1233,14 +1426,19 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         items.addAll([
           _Tool(Icons.vertical_split_outlined, 'Split', _split),
           if (!c.image) _Tool(Icons.speed, 'Speed', () => _speedSheet(c)),
-          if (!c.image) _Tool(c.mute ? Icons.volume_off : Icons.volume_up_outlined, 'Volume', () => _volumeSheet(c)),
-          if (c.image) _Tool(Icons.timer_outlined, 'Duration', () => _durationSheet(c)),
+          if (!c.image)
+            _Tool(c.mute ? Icons.volume_off : Icons.volume_up_outlined,
+                'Volume', () => _volumeSheet(c)),
+          if (c.image)
+            _Tool(Icons.timer_outlined, 'Duration', () => _durationSheet(c)),
           _Tool(Icons.auto_awesome_outlined, 'Filters', _filtersSheet),
           _Tool(Icons.tune, 'Adjust', _adjustSheet),
           _Tool(Icons.gradient, 'Fade', () => _fadeSheet(c)),
-          _Tool(Icons.rotate_right, 'Rotate', () => _edit(() => c.rotate = (c.rotate + 90) % 360)),
+          _Tool(Icons.rotate_right, 'Rotate',
+              () => _edit(() => c.rotate = (c.rotate + 90) % 360)),
           _Tool(Icons.flip, 'Mirror', () => _edit(() => c.flipH = !c.flipH)),
-          _Tool(Icons.copy, 'Duplicate', () => _edit(() => _p.clips.insert(i + 1, c.copy()))),
+          _Tool(Icons.copy, 'Duplicate',
+              () => _edit(() => _p.clips.insert(i + 1, c.copy()))),
           _Tool(Icons.arrow_back, 'Move left', () => _moveClip(i, -1)),
           _Tool(Icons.arrow_forward, 'Move right', () => _moveClip(i, 1)),
           _Tool(Icons.delete_outline, 'Delete', () => _deleteClip(i)),
@@ -1256,8 +1454,13 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
           _Tool(Icons.last_page, 'End here', () {
             if (_t > tx.startMs + 200) _edit(() => tx.endMs = _t);
           }),
-          _Tool(Icons.copy, 'Duplicate', () => _edit(() => _p.texts.add(EText.fromJson(tx.toJson())..y = (tx.y - 0.1).clamp(0.05, 0.95)))),
-          _Tool(Icons.delete_outline, 'Delete', () => _edit(() => _p.texts.removeAt(i))),
+          _Tool(
+              Icons.copy,
+              'Duplicate',
+              () => _edit(() => _p.texts.add(EText.fromJson(tx.toJson())
+                ..y = (tx.y - 0.1).clamp(0.05, 0.95)))),
+          _Tool(Icons.delete_outline, 'Delete',
+              () => _edit(() => _p.texts.removeAt(i))),
         ]);
       case _Sel.music:
         final m = _p.music!;
@@ -1280,7 +1483,10 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
       ),
       child: Row(children: [
         if (_sel != _Sel.none)
-          IconButton(icon: const Icon(Icons.keyboard_arrow_down), onPressed: _deselect, tooltip: 'Back'),
+          IconButton(
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: _deselect,
+              tooltip: 'Back'),
         Expanded(
           child: ListView(
             scrollDirection: Axis.horizontal,
@@ -1292,12 +1498,16 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
                   onTap: it.onTap,
                   child: SizedBox(
                     width: 66,
-                    child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                      Icon(it.icon, size: 24),
-                      const SizedBox(height: 5),
-                      Text(it.label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 11)),
-                    ]),
+                    child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(it.icon, size: 24),
+                          const SizedBox(height: 5),
+                          Text(it.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11)),
+                        ]),
                   ),
                 ),
             ],
@@ -1310,7 +1520,8 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
   // ------------------------------------------------------------ sheets
 
   /// A small panel at the bottom; the preview stays visible above it.
-  Future<void> _sheet(String title, Widget Function(void Function(VoidCallback) up) body) async {
+  Future<void> _sheet(String title,
+      Widget Function(void Function(VoidCallback) up) body) async {
     await _pause();
     _checkpoint();
     if (!mounted) return;
@@ -1329,38 +1540,60 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
-              body(up),
-            ]),
+            child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      style: const TextStyle(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  body(up),
+                ]),
           ),
         );
       }),
     );
     // Drop the undo step if nothing changed.
-    if (_undo.isNotEmpty && _undo.last == jsonEncode(_p.toJson())) _undo.removeLast();
+    if (_undo.isNotEmpty && _undo.last == jsonEncode(_p.toJson()))
+      _undo.removeLast();
     _show(_t);
     if (mounted) setState(() {});
   }
 
-  Widget _slider(String label, double v, double min, double max, ValueChanged<double> on,
+  Widget _slider(String label, double v, double min, double max,
+          ValueChanged<double> on,
           {String Function(double)? fmt, int? divisions}) =>
       Row(children: [
         SizedBox(width: 84, child: Text(label)),
-        Expanded(child: Slider(value: v.clamp(min, max), min: min, max: max, divisions: divisions,
-            label: fmt?.call(v) ?? v.toStringAsFixed(2), onChanged: on)),
-        SizedBox(width: 48, child: Text(fmt?.call(v) ?? v.toStringAsFixed(2), textAlign: TextAlign.end)),
+        Expanded(
+            child: Slider(
+                value: v.clamp(min, max),
+                min: min,
+                max: max,
+                divisions: divisions,
+                label: fmt?.call(v) ?? v.toStringAsFixed(2),
+                onChanged: on)),
+        SizedBox(
+            width: 48,
+            child: Text(fmt?.call(v) ?? v.toStringAsFixed(2),
+                textAlign: TextAlign.end)),
       ]);
 
-  void _speedSheet(EClip c) => _sheet('Speed', (up) => Column(children: [
-        Wrap(spacing: 8, children: [
-          for (final s in const [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0])
-            ChoiceChip(label: Text('${s}x'), selected: c.speed == s, onSelected: (_) => up(() => _setClipSpeed(c, s))),
-        ]),
-        _slider('Speed', c.speed, 0.25, 4, (v) => up(() => _setClipSpeed(c, (v * 20).round() / 20)),
-            fmt: (v) => '${v.toStringAsFixed(2)}x'),
-      ]));
+  void _speedSheet(EClip c) => _sheet(
+      'Speed',
+      (up) => Column(children: [
+            Wrap(spacing: 8, children: [
+              for (final s in const [0.25, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0])
+                ChoiceChip(
+                    label: Text('${s}x'),
+                    selected: c.speed == s,
+                    onSelected: (_) => up(() => _setClipSpeed(c, s))),
+            ]),
+            _slider('Speed', c.speed, 0.25, 4,
+                (v) => up(() => _setClipSpeed(c, (v * 20).round() / 20)),
+                fmt: (v) => '${v.toStringAsFixed(2)}x'),
+          ]));
 
   void _setClipSpeed(EClip clip, double speed) {
     final i = _p.clips.indexOf(clip);
@@ -1369,171 +1602,215 @@ class _EditorPageState extends State<EditorPage> with SingleTickerProviderStateM
     final source = active == i ? clip.sourceAt(local) : null;
     clip.speed = speed;
     if (i <= active) {
-      _t = _p.clipStart(active) + (source == null ? local : clip.outputAtSource(source));
+      _t = _p.clipStart(active) +
+          (source == null ? local : clip.outputAtSource(source));
     }
     if (_scrubbing) _previewClip.value = _p.clipAt(_t);
   }
 
-  void _volumeSheet(EClip c) => _sheet('Volume', (up) => Column(children: [
-        _slider('Volume', c.volume, 0, 2, (v) => up(() => c.volume = (v * 20).round() / 20),
-            fmt: (v) => '${(v * 100).round()}%'),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Mute this clip'),
-          value: c.mute,
-          onChanged: (v) => up(() => c.mute = v),
-        ),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton.icon(
-            icon: const Icon(Icons.done_all),
-            label: const Text('Apply to all clips'),
-            onPressed: () => up(() {
-              for (final o in _p.clips) {
-                o.volume = c.volume;
-                o.mute = c.mute;
-              }
-            }),
-          ),
-        ),
-      ]));
+  void _volumeSheet(EClip c) => _sheet(
+      'Volume',
+      (up) => Column(children: [
+            _slider('Volume', c.volume, 0, 2,
+                (v) => up(() => c.volume = (v * 20).round() / 20),
+                fmt: (v) => '${(v * 100).round()}%'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mute this clip'),
+              value: c.mute,
+              onChanged: (v) => up(() => c.mute = v),
+            ),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                icon: const Icon(Icons.done_all),
+                label: const Text('Apply to all clips'),
+                onPressed: () => up(() {
+                  for (final o in _p.clips) {
+                    o.volume = c.volume;
+                    o.mute = c.mute;
+                  }
+                }),
+              ),
+            ),
+          ]));
 
-  void _durationSheet(EClip c) => _sheet('Photo duration', (up) => _slider(
-      'Duration', c.endMs / 1000, 0.5, 15, (v) => up(() => c.endMs = (v * 10).round() * 100),
-      fmt: (v) => '${v.toStringAsFixed(1)}s'));
+  void _durationSheet(EClip c) => _sheet(
+      'Photo duration',
+      (up) => _slider('Duration', c.endMs / 1000, 0.5, 15,
+          (v) => up(() => c.endMs = (v * 10).round() * 100),
+          fmt: (v) => '${v.toStringAsFixed(1)}s'));
 
-  void _fadeSheet(EClip c) => _sheet('Fade (from / to black)', (up) => Column(children: [
-        _slider('Fade in', c.fadeInMs / 1000, 0, 3, (v) => up(() => c.fadeInMs = (v * 10).round() * 100),
-            fmt: (v) => '${v.toStringAsFixed(1)}s'),
-        _slider('Fade out', c.fadeOutMs / 1000, 0, 3, (v) => up(() => c.fadeOutMs = (v * 10).round() * 100),
-            fmt: (v) => '${v.toStringAsFixed(1)}s'),
-      ]));
+  void _fadeSheet(EClip c) => _sheet(
+      'Fade (from / to black)',
+      (up) => Column(children: [
+            _slider('Fade in', c.fadeInMs / 1000, 0, 3,
+                (v) => up(() => c.fadeInMs = (v * 10).round() * 100),
+                fmt: (v) => '${v.toStringAsFixed(1)}s'),
+            _slider('Fade out', c.fadeOutMs / 1000, 0, 3,
+                (v) => up(() => c.fadeOutMs = (v * 10).round() * 100),
+                fmt: (v) => '${v.toStringAsFixed(1)}s'),
+          ]));
 
   void _filtersSheet() {
     final c = _p.clips[_curClip];
-    _sheet('Filters', (up) => Column(children: [
-          SizedBox(
-            height: 96,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final name in filterPresets.keys)
-                  GestureDetector(
-                    onTap: () => up(() => c.filter = name),
-                    child: Container(
-                      width: 68,
-                      margin: const EdgeInsets.only(right: 8),
-                      child: Column(children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(
-                                color: c.filter == name ? _accent : Colors.transparent, width: 2.5),
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: ColorFiltered(
-                              colorFilter: ColorFilter.matrix(flutterMatrix(filterPresets[name]!)),
-                              child: ClipThumb(clip: c),
+    _sheet(
+        'Filters',
+        (up) => Column(children: [
+              SizedBox(
+                height: 96,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final name in filterPresets.keys)
+                      GestureDetector(
+                        onTap: () => up(() => c.filter = name),
+                        child: Container(
+                          width: 68,
+                          margin: const EdgeInsets.only(right: 8),
+                          child: Column(children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: c.filter == name
+                                        ? _accent
+                                        : Colors.transparent,
+                                    width: 2.5),
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: ColorFiltered(
+                                  colorFilter: ColorFilter.matrix(
+                                      flutterMatrix(filterPresets[name]!)),
+                                  child: ClipThumb(clip: c),
+                                ),
+                              ),
                             ),
-                          ),
+                            const SizedBox(height: 4),
+                            Text(name == 'none' ? 'None' : name,
+                                style: const TextStyle(fontSize: 11)),
+                          ]),
                         ),
-                        const SizedBox(height: 4),
-                        Text(name == 'none' ? 'None' : name, style: const TextStyle(fontSize: 11)),
-                      ]),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              icon: const Icon(Icons.done_all),
-              label: const Text('Apply to all clips'),
-              onPressed: () => up(() {
-                for (final o in _p.clips) {
-                  o.filter = c.filter;
-                }
-              }),
-            ),
-          ),
-        ]));
+                      ),
+                  ],
+                ),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Apply to all clips'),
+                  onPressed: () => up(() {
+                    for (final o in _p.clips) {
+                      o.filter = c.filter;
+                    }
+                  }),
+                ),
+              ),
+            ]));
   }
 
   void _adjustSheet() {
     final c = _p.clips[_curClip];
     String pct(double v) => '${(v * 100).round()}';
-    _sheet('Adjust', (up) => Column(children: [
-          _slider('Brightness', c.brightness, -1, 1, (v) => up(() => c.brightness = v), fmt: pct),
-          _slider('Contrast', c.contrast, -1, 1, (v) => up(() => c.contrast = v), fmt: pct),
-          _slider('Saturation', c.saturation, -1, 1, (v) => up(() => c.saturation = v), fmt: pct),
-          _slider('Warmth', c.warmth, -1, 1, (v) => up(() => c.warmth = v), fmt: pct),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            TextButton(
-              onPressed: () => up(() {
-                c.brightness = 0;
-                c.contrast = 0;
-                c.saturation = 0;
-                c.warmth = 0;
-              }),
-              child: const Text('Reset'),
-            ),
-            TextButton.icon(
-              icon: const Icon(Icons.done_all),
-              label: const Text('Apply to all clips'),
-              onPressed: () => up(() {
-                for (final o in _p.clips) {
-                  o.brightness = c.brightness;
-                  o.contrast = c.contrast;
-                  o.saturation = c.saturation;
-                  o.warmth = c.warmth;
-                }
-              }),
-            ),
-          ]),
-        ]));
+    _sheet(
+        'Adjust',
+        (up) => Column(children: [
+              _slider('Brightness', c.brightness, -1, 1,
+                  (v) => up(() => c.brightness = v),
+                  fmt: pct),
+              _slider('Contrast', c.contrast, -1, 1,
+                  (v) => up(() => c.contrast = v),
+                  fmt: pct),
+              _slider('Saturation', c.saturation, -1, 1,
+                  (v) => up(() => c.saturation = v),
+                  fmt: pct),
+              _slider('Warmth', c.warmth, -1, 1, (v) => up(() => c.warmth = v),
+                  fmt: pct),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                TextButton(
+                  onPressed: () => up(() {
+                    c.brightness = 0;
+                    c.contrast = 0;
+                    c.saturation = 0;
+                    c.warmth = 0;
+                  }),
+                  child: const Text('Reset'),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.done_all),
+                  label: const Text('Apply to all clips'),
+                  onPressed: () => up(() {
+                    for (final o in _p.clips) {
+                      o.brightness = c.brightness;
+                      o.contrast = c.contrast;
+                      o.saturation = c.saturation;
+                      o.warmth = c.warmth;
+                    }
+                  }),
+                ),
+              ]),
+            ]));
   }
 
-  void _ratioSheet() => _sheet('Canvas', (up) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Wrap(spacing: 8, runSpacing: 4, children: [
-          for (final r in ratios.keys)
-            ChoiceChip(label: Text(r), selected: _p.ratio == r, onSelected: (_) => up(() => _p.ratio = r)),
-        ]),
-        const SizedBox(height: 8),
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Fit (black bars)'), icon: Icon(Icons.fit_screen)),
-            ButtonSegment(value: true, label: Text('Fill (crop)'), icon: Icon(Icons.crop)),
-          ],
-          selected: {_p.fill},
-          onSelectionChanged: (s) => up(() => _p.fill = s.first),
-        ),
-      ]));
+  void _ratioSheet() => _sheet(
+      'Canvas',
+      (up) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 8, runSpacing: 4, children: [
+              for (final r in ratios.keys)
+                ChoiceChip(
+                    label: Text(r),
+                    selected: _p.ratio == r,
+                    onSelected: (_) => up(() => _p.ratio = r)),
+            ]),
+            const SizedBox(height: 8),
+            SegmentedButton<bool>(
+              segments: const [
+                ButtonSegment(
+                    value: false,
+                    label: Text('Fit (black bars)'),
+                    icon: Icon(Icons.fit_screen)),
+                ButtonSegment(
+                    value: true,
+                    label: Text('Fill (crop)'),
+                    icon: Icon(Icons.crop)),
+              ],
+              selected: {_p.fill},
+              onSelectionChanged: (s) => up(() => _p.fill = s.first),
+            ),
+          ]));
 
-  void _musicVolumeSheet(EMusic m) => _sheet('Music volume', (up) => Column(children: [
-        _slider('Music', m.volume, 0, 2, (v) {
-          up(() => m.volume = (v * 20).round() / 20);
-        }, fmt: (v) => '${(v * 100).round()}%'),
-        Align(
-          alignment: Alignment.centerRight,
-          child: TextButton(
-            onPressed: () => up(() {
-              for (final c in _p.clips) {
-                c.mute = true;
-              }
-            }),
-            child: const Text('Mute the clips (music only)'),
-          ),
-        ),
-      ]));
+  void _musicVolumeSheet(EMusic m) => _sheet(
+      'Music volume',
+      (up) => Column(children: [
+            _slider('Music', m.volume, 0, 2, (v) {
+              up(() => m.volume = (v * 20).round() / 20);
+            }, fmt: (v) => '${(v * 100).round()}%'),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => up(() {
+                  for (final c in _p.clips) {
+                    c.mute = true;
+                  }
+                }),
+                child: const Text('Mute the clips (music only)'),
+              ),
+            ),
+          ]));
 
-  void _musicStartSheet(EMusic m) => _sheet('Start the song from', (up) => _slider(
-      'Start', m.startMs / 1000, 0, math.max(0, (m.srcDurMs - 100) / 1000),
-      (v) => up(() => m.startMs = (v * 1000).round()),
-      fmt: (v) => fmtMs((v * 1000).round())));
+  void _musicStartSheet(EMusic m) => _sheet(
+      'Start the song from',
+      (up) => _slider(
+          'Start',
+          m.startMs / 1000,
+          0,
+          math.max(0, (m.srcDurMs - 100) / 1000),
+          (v) => up(() => m.startMs = (v * 1000).round()),
+          fmt: (v) => fmtMs((v * 1000).round())));
 }
 
 class _Tool {
@@ -1547,7 +1824,8 @@ class _Swatches extends StatelessWidget {
   final List<int> colors;
   final int value;
   final ValueChanged<int> onPick;
-  const _Swatches({required this.colors, required this.value, required this.onPick});
+  const _Swatches(
+      {required this.colors, required this.value, required this.onPick});
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1563,7 +1841,9 @@ class _Swatches extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Color(c),
                   shape: BoxShape.circle,
-                  border: Border.all(color: value == c ? _accent : Colors.white24, width: value == c ? 3 : 1),
+                  border: Border.all(
+                      color: value == c ? _accent : Colors.white24,
+                      width: value == c ? 3 : 1),
                 ),
               ),
             ),
@@ -1584,7 +1864,8 @@ class _TextsPainter extends CustomPainter {
       paintText(canvas, size, t);
       if (identical(t, selected)) {
         canvas.drawRRect(
-          RRect.fromRectAndRadius(textRect(t, size).inflate(4), const Radius.circular(6)),
+          RRect.fromRectAndRadius(
+              textRect(t, size).inflate(4), const Radius.circular(6)),
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = 1.5
@@ -1604,22 +1885,29 @@ class _ScrubFrames extends StatelessWidget {
   final int clipStart;
   final ValueNotifier<int> time;
   final Widget fallback;
-  const _ScrubFrames({required this.clip, required this.clipStart,
-    required this.time, required this.fallback});
+  const _ScrubFrames(
+      {required this.clip,
+      required this.clipStart,
+      required this.time,
+      required this.fallback});
 
   @override
   Widget build(BuildContext context) => FutureBuilder<FrameStrip>(
-    future: frameStrip(clip.path, clip.srcDurMs),
-    builder: (_, snapshot) => ValueListenableBuilder<int>(
-      valueListenable: time,
-      builder: (_, t, __) {
-        final frame = snapshot.data?.at(clip.sourceAt(t - clipStart)) ?? '';
-        return frame.isEmpty ? fallback : Image.file(File(frame),
-            fit: BoxFit.fill, gaplessPlayback: true, filterQuality: FilterQuality.low,
-            errorBuilder: (_, __, ___) => fallback);
-      },
-    ),
-  );
+        future: frameStrip(clip.path, clip.srcDurMs),
+        builder: (_, snapshot) => ValueListenableBuilder<int>(
+          valueListenable: time,
+          builder: (_, t, __) {
+            final frame = snapshot.data?.at(clip.sourceAt(t - clipStart)) ?? '';
+            return frame.isEmpty
+                ? fallback
+                : Image.file(File(frame),
+                    fit: BoxFit.fill,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) => fallback);
+          },
+        ),
+      );
 }
 
 /// A clip on the timeline: a row of frames from the part that is used.
@@ -1628,7 +1916,11 @@ class _ClipStrip extends StatelessWidget {
   final double width;
   final double visibleFrom;
   final double visibleTo;
-  const _ClipStrip({required this.clip, required this.width, required this.visibleFrom, required this.visibleTo});
+  const _ClipStrip(
+      {required this.clip,
+      required this.width,
+      required this.visibleFrom,
+      required this.visibleTo});
 
   static const _tileW = 40.0;
 
@@ -1639,20 +1931,26 @@ class _ClipStrip extends StatelessWidget {
       child: ColoredBox(
         color: const Color(0xFF2A2A30),
         child: clip.image
-            ? _tiles((_) => Image.file(File(clip.path), fit: BoxFit.cover, cacheWidth: 100, gaplessPlayback: true))
+            ? _tiles((_) => Image.file(File(clip.path),
+                fit: BoxFit.cover, cacheWidth: 100, gaplessPlayback: true))
             : FutureBuilder<FrameStrip>(
                 future: frameStrip(clip.path, clip.srcDurMs),
                 builder: (context, s) {
                   final strip = s.data;
                   if (strip == null || strip.paths.isEmpty) {
-                    return const Center(child: Icon(Icons.movie_outlined, size: 18, color: Colors.white38));
+                    return const Center(
+                        child: Icon(Icons.movie_outlined,
+                            size: 18, color: Colors.white38));
                   }
                   return _tiles((x) {
-                    final src = clip.startMs + ((x + _tileW / 2) / width * (clip.endMs - clip.startMs)).round();
+                    final src = clip.startMs +
+                        ((x + _tileW / 2) / width * (clip.endMs - clip.startMs))
+                            .round();
                     final f = strip.at(src);
                     return f.isEmpty
                         ? const SizedBox()
-                        : Image.file(File(f), fit: BoxFit.cover, gaplessPlayback: true);
+                        : Image.file(File(f),
+                            fit: BoxFit.cover, gaplessPlayback: true);
                   });
                 },
               ),
@@ -1665,7 +1963,12 @@ class _ClipStrip extends StatelessWidget {
     final last = (visibleTo / _tileW).ceil();
     return Stack(children: [
       for (var i = first; i <= last && i * _tileW < width; i++)
-        Positioned(left: i * _tileW, top: 0, bottom: 0, width: _tileW, child: tile(i * _tileW)),
+        Positioned(
+            left: i * _tileW,
+            top: 0,
+            bottom: 0,
+            width: _tileW,
+            child: tile(i * _tileW)),
       Positioned(
         right: 0,
         bottom: 2,
@@ -1719,11 +2022,14 @@ class _ExportDialogState extends State<_ExportDialog> {
       child: AlertDialog(
         title: const Text('Exporting…'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('$_pct%', style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
+          Text('$_pct%',
+              style:
+                  const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           LinearProgressIndicator(value: _pct / 100),
           const SizedBox(height: 12),
-          const Text('Keep the app open until it finishes.', textAlign: TextAlign.center),
+          const Text('Keep the app open until it finishes.',
+              textAlign: TextAlign.center),
         ]),
         actions: [
           TextButton(
@@ -1755,26 +2061,34 @@ class _SongPickerState extends State<_SongPicker> {
     final q = _q.toLowerCase();
     final list = [
       for (final t in musicLibrary.tracks)
-        if (q.isEmpty || t.title.toLowerCase().contains(q) || t.artist.toLowerCase().contains(q)) t,
+        if (q.isEmpty ||
+            t.title.toLowerCase().contains(q) ||
+            t.artist.toLowerCase().contains(q))
+          t,
     ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return Scaffold(
       appBar: AppBar(
         title: TextField(
           autofocus: false,
-          decoration: const InputDecoration(hintText: 'Search songs', border: InputBorder.none),
+          decoration: const InputDecoration(
+              hintText: 'Search songs', border: InputBorder.none),
           onChanged: (v) => setState(() => _q = v),
         ),
       ),
       body: list.isEmpty
-          ? const Center(child: Text('No songs. Open the Music tab once to find your songs.'))
+          ? const Center(
+              child:
+                  Text('No songs. Open the Music tab once to find your songs.'))
           : ListView.builder(
               itemCount: list.length,
               itemBuilder: (context, i) {
                 final t = list[i];
                 return ListTile(
                   leading: const Icon(Icons.music_note),
-                  title: Text(t.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(t.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Text(t.title,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text(t.artist,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: Text(fmtMs(t.durationMs)),
                   onTap: () => Navigator.pop(context, t),
                 );
