@@ -170,28 +170,27 @@ class GlassPill extends StatelessWidget {
   final Widget child;
   const GlassPill({super.key, required this.radius, required this.child});
 
+  static final _blur = ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8);
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(radius),
-        boxShadow: const [
-          BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 6)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerHigh.withValues(alpha: 0.75),
-              borderRadius: BorderRadius.circular(radius),
-              border: Border.all(
-                color: scheme.onSurface.withValues(alpha: 0.10),
-              ),
-            ),
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final shape = BorderRadius.circular(radius);
+    // Don't paint a box shadow behind the glass: its fill dims the part of
+    // the backdrop we want to see, even inside the rounded clip.
+    return ClipRRect(
+      borderRadius: shape,
+      child: BackdropFilter(
+        filter: _blur,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: shape,
+            border: Border.all(color: dark ? const Color(0x3DFFFFFF) : const Color(0x29000000)),
+          ),
+          child: ColoredBox(
+            color: dark ? const Color(0xA6070811) : const Color(0xC4FFFFFF),
             child: child,
           ),
         ),
