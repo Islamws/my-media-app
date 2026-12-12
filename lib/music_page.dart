@@ -1476,6 +1476,7 @@ class MiniPlayer extends StatelessWidget {
           ? const SizedBox.shrink()
           : StreamBuilder<SequenceState?>(
       stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
       builder: (context, snap) {
         final tag = snap.data?.currentSource?.tag;
         if (tag is! MediaItem) return const SizedBox.shrink();

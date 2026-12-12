@@ -4,7 +4,7 @@ import 'dart:async';
 import 'tab_home.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'library.dart' show player;
+import 'library.dart' show player, revealMiniPlayerForMusic;
 import 'package:flutter/rendering.dart' show ScrollDirection;
 import 'package:path_provider/path_provider.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -330,8 +330,17 @@ class _HomeShellState extends State<HomeShell> {
               selected: _order.indexOf(cur),
               // Tapping a tab also takes it back to its start screen.
               onSelect: (i) {
-                setState(() => _current = _order[i]);
-                tabHome.go(_order[i]);
+                final next = _order[i];
+                if (next == 'music' && (cur == 'video' || cur == 'files')) {
+                  revealMiniPlayerForMusic();
+                }
+                setState(() {
+                  _current = next;
+                  if (next == 'music' && (cur == 'video' || cur == 'files')) {
+                    _collapsed = false;
+                  }
+                });
+                tabHome.go(next);
               },
               items: [for (final id in _order) _spec(id).item],
               collapsed: _collapsed && sel == null,

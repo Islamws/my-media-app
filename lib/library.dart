@@ -469,6 +469,14 @@ final MusicLibrary musicLibrary = MusicLibrary();
 /// something again shows it.
 final ValueNotifier<bool> miniPlayerClosed = ValueNotifier(false);
 
+/// Returning from another media tab reveals the existing source without
+/// loading it again, moving its position, or starting playback.
+void revealMiniPlayerForMusic() {
+  if (player.sequenceState?.currentSource?.tag is MediaItem) {
+    miniPlayerClosed.value = false;
+  }
+}
+
 /// Stops the music and hides the mini player and the notification.
 Future<void> closePlayer() async {
   miniPlayerClosed.value = true;
