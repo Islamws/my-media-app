@@ -72,13 +72,11 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
               ),
               const Divider(height: 1),
               item(Icons.play_arrow, 'Play all', 'play'),
-              item(Icons.shuffle, 'Shuffle play', 'shuffle'),
-              item(Icons.movie_edit, 'Make a video from this folder', 'edit'),
-              item(Icons.share_outlined, 'Send / share videos', 'share'),
+              item(Icons.share_outlined, 'Share', 'share'),
               item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
-              item(Icons.copy, 'Copy → Paste', 'copy'),
-              item(Icons.content_cut, 'Cut → Paste', 'move'),
-              item(Icons.info_outline, 'Details (size…)', 'info'),
+              item(Icons.copy, 'Copy', 'copy'),
+              item(Icons.content_cut, 'Cut', 'move'),
+              item(Icons.info_outline, 'Details', 'info'),
               item(Icons.delete_outline, 'Delete folder', 'delete',
                   color: Theme.of(ctx).colorScheme.error),
             ],
@@ -90,13 +88,9 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
   if (pick == null || !context.mounted) return;
   switch (pick) {
     case 'play':
-    case 'shuffle':
       if (videos.isEmpty) return;
-      final list = pick == 'shuffle' ? (videos..shuffle()) : videos;
       await Navigator.of(context)
-          .push(MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: list, index: 0)));
-    case 'edit':
-      await _makeVideo(context, dir, videos);
+          .push(MaterialPageRoute(builder: (_) => VideoPlayerPage(paths: videos, index: 0)));
     case 'share':
       if (videos.isEmpty) return;
       await SharePlus.instance.share(ShareParams(files: [for (final p in videos) XFile(p)]));
@@ -275,12 +269,12 @@ Future<void> showVideoFileActions(BuildContext context, String path, {VoidCallba
             if (onPlay != null) item(Icons.play_arrow, 'Play', 'play'),
             item(Icons.handyman_outlined, 'Video tools (cut, compress, crop, MP3...)', 'tools'),
             item(Icons.movie_edit, 'Edit in video editor', 'edit'),
-            item(Icons.share_outlined, 'Send / share', 'share'),
+            item(Icons.share_outlined, 'Share', 'share'),
             item(Icons.open_in_new, 'Open with another app', 'open'),
             item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
-            item(Icons.copy, 'Copy → Paste', 'copy'),
-            item(Icons.content_cut, 'Cut → Paste', 'move'),
-            item(Icons.info_outline, 'Details (size, length…)', 'info'),
+            item(Icons.copy, 'Copy', 'copy'),
+            item(Icons.content_cut, 'Cut', 'move'),
+            item(Icons.info_outline, 'Details', 'info'),
             item(Icons.delete_outline, 'Delete', 'delete', color: Theme.of(ctx).colorScheme.error),
           ]),
         ),

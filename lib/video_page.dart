@@ -436,7 +436,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         SelAction(Icons.drive_file_rename_outline, 'Rename', () async {
           if (await renameVideo(context, picked.first)) done();
         }),
-      SelAction(Icons.info_outline, 'Details (size)', () => videoDetails(context, picked)),
+      SelAction(Icons.info_outline, 'Details', () => videoDetails(context, picked)),
     ];
   }
 
