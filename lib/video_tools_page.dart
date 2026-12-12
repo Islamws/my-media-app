@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'editor/editor_home.dart' show pickEditorMedia, isPhotoPath;
 import 'editor/editor_model.dart' show EText, paintText, fmtMs, editorDir;
 import 'editor/editor_native.dart';
+import 'crop_box.dart';
 import 'library.dart' show baseName, musicLibrary;
 import 'storage_roots.dart';
 import 'video_page.dart' show videoLibrary;
@@ -128,7 +129,11 @@ class _VideoToolPageState extends State<VideoToolPage> {
   int _quality = 1; // 0 high, 1 medium, 2 low
   // crop
   double? _ratio = 9 / 16;
-  double _cropPos = 0.5;
+  // Free crop: the kept rect once the user drags it, null while a preset rules.
+  CropBox? _cropRect;
+  int _cropHandle = -1; // 0 tl, 1 tr, 2 bl, 3 br, 4 inside
+  CropBox? _cropGestureBox;
+  Offset _cropGestureFocal = Offset.zero;
   // rotate
   int _turn = 0; // 0, 90, 180, 270 clockwise
   bool _flipH = false, _flipV = false;
@@ -206,19 +211,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
   }
 
   /// The kept part of the picture for Crop, as (l, t, r, b) 0..1.
-  _Box get _cropBox {
-    final a = _srcAspect;
-    final want = _ratio ?? a;
-    if ((want - a).abs() < 0.001) return _Box(0, 0, 1, 1);
-    if (want < a) {
-      final w = want / a;
-      final l = (1 - w) * _cropPos;
-      return _Box(l, 0, l + w, 1);
-    }
-    final h = a / want;
-    final t = (1 - h) * _cropPos;
-    return _Box(0, t, 1, t + h);
-  }
+  CropBox get _cropBox => _cropRect ?? presetCrop(_srcAspect, _ratio ?? _srcAspect);
 
   int _even(num v) => math.max(2, (v / 2).round() * 2);
 
@@ -583,17 +576,63 @@ class _VideoToolPageState extends State<VideoToolPage> {
     return frame;
   }
 
+  Offset _cropFocal(Offset p, Size size) =>
+      Offset((p.dx / size.width).clamp(0.0, 1.0), (p.dy / size.height).clamp(0.0, 1.0));
+
+  void _freeCrop(CropBox box) {
+    _cropRect = box;
+    _ratio = null;
+  }
+
+  int _cropHandleAt(Offset p, Rect r) {
+    const reach = 36.0;
+    bool near(Offset c) => (p - c).distance <= reach;
+    if (near(r.topLeft)) return 0;
+    if (near(r.topRight)) return 1;
+    if (near(r.bottomLeft)) return 2;
+    if (near(r.bottomRight)) return 3;
+    if (r.contains(p)) return 4;
+    return -1;
+  }
+
   Widget _cropOverlay(Size size) {
     final b = _cropBox;
-    final r = Rect.fromLTRB(b.l * size.width, b.t * size.height, b.r * size.width, b.b * size.height);
-    final horizontal = b.r - b.l < 0.999;
+    final rect = Rect.fromLTRB(b.l * size.width, b.t * size.height, b.r * size.width, b.b * size.height);
     return GestureDetector(
-      onPanUpdate: (d) {
-        final free = horizontal ? size.width - r.width : size.height - r.height;
-        if (free <= 0) return;
-        setState(() => _cropPos = (_cropPos + (horizontal ? d.delta.dx : d.delta.dy) / free).clamp(0.0, 1.0));
+      behavior: HitTestBehavior.opaque,
+      onScaleStart: (d) {
+        _cropGestureBox = _cropBox;
+        _cropGestureFocal = _cropFocal(d.localFocalPoint, size);
+        _cropHandle = d.pointerCount >= 2 ? 4 : _cropHandleAt(d.localFocalPoint, rect);
       },
-      child: CustomPaint(painter: _CropPainter(r), size: size),
+      onScaleUpdate: (d) {
+        final start = _cropGestureBox;
+        if (start == null) return;
+        final f1 = _cropFocal(d.localFocalPoint, size);
+        if (d.pointerCount >= 2) {
+          // Pinch: zoom the kept area around the fingers and carry it along.
+          setState(() => _freeCrop(zoomCrop(start,
+              fromX: _cropGestureFocal.dx,
+              fromY: _cropGestureFocal.dy,
+              toX: f1.dx,
+              toY: f1.dy,
+              scale: d.scale)));
+          return;
+        }
+        if (_cropHandle == 4) {
+          setState(() => _freeCrop(moveCrop(
+              start, f1.dx - _cropGestureFocal.dx, f1.dy - _cropGestureFocal.dy)));
+          return;
+        }
+        if (_cropHandle >= 0) {
+          setState(() => _freeCrop(resizeCorner(start, _cropHandle, f1.dx, f1.dy)));
+        }
+      },
+      onScaleEnd: (_) {
+        _cropGestureBox = null;
+        _cropHandle = -1;
+      },
+      child: CustomPaint(painter: CropPainter(rect), size: size),
     );
   }
 
@@ -801,13 +840,36 @@ class _VideoToolPageState extends State<VideoToolPage> {
       SizedBox(
         height: 64,
         child: ListView(scrollDirection: Axis.horizontal, children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: GestureDetector(
+              onTap: () => setState(() {
+                _cropRect = CropBox.full;
+                _ratio = null;
+              }),
+              child: Column(children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: _ratio == null ? accent : Colors.white54, width: 2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Icon(Icons.crop_free,
+                      size: 20, color: _ratio == null ? accent : Colors.white54),
+                ),
+                const Spacer(),
+                Text('Free', style: TextStyle(fontSize: 12, color: _ratio == null ? accent : Colors.white70)),
+              ]),
+            ),
+          ),
           for (final (r, l) in opts)
             Padding(
               padding: const EdgeInsets.only(right: 10),
               child: GestureDetector(
                 onTap: () => setState(() {
                   _ratio = r;
-                  _cropPos = 0.5;
+                  _cropRect = null;
                 }),
                 child: Column(children: [
                   Container(
@@ -827,7 +889,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
         ]),
       ),
       const SizedBox(height: 8),
-      const Text('Drag the bright box on the video to choose what to keep.',
+      const Text('Pull the corners for any shape, drag inside to move it, pinch to zoom.',
           style: TextStyle(fontSize: 12, color: Colors.white60)),
     ]);
   }
@@ -960,9 +1022,11 @@ class _VideoToolPageState extends State<VideoToolPage> {
 }
 
 /// Darkens everything outside the crop box and outlines it.
-class _CropPainter extends CustomPainter {
+/// Dims everything outside the kept rect, draws its outline, thirds grid and
+/// corner grips.
+class CropPainter extends CustomPainter {
   final Rect keep;
-  _CropPainter(this.keep);
+  CropPainter(this.keep);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -981,10 +1045,26 @@ class _CropPainter extends CustomPainter {
       canvas.drawLine(Offset(x, keep.top), Offset(x, keep.bottom), grid);
       canvas.drawLine(Offset(keep.left, y), Offset(keep.right, y), grid);
     }
+    // Corner grips, so it reads as something you can pull.
+    final grip = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..strokeCap = StrokeCap.round
+      ..color = Colors.white;
+    const arm = 16.0;
+    void corner(Offset c, double dx, double dy) {
+      canvas.drawLine(c, c + Offset(dx * arm, 0), grip);
+      canvas.drawLine(c, c + Offset(0, dy * arm), grip);
+    }
+
+    corner(keep.topLeft, 1, 1);
+    corner(keep.topRight, -1, 1);
+    corner(keep.bottomLeft, 1, -1);
+    corner(keep.bottomRight, -1, -1);
   }
 
   @override
-  bool shouldRepaint(_CropPainter old) => old.keep != keep;
+  bool shouldRepaint(CropPainter old) => old.keep != keep;
 }
 
 class _FnPainter extends CustomPainter {
