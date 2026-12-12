@@ -6,7 +6,9 @@ import 'package:share_plus/share_plus.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart' show startConvert;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
+import 'file_ops.dart' show copyInto, moveInto;
 import 'library.dart' show baseName;
+import 'selection_bar.dart' show SelAction, BottomSelectionPill;
 import 'trash.dart';
 
 /// One tab on the Documents screen.
@@ -36,6 +38,13 @@ class DocFile {
   DocFile(this.path, this.size, this.modified, this.cat);
   String get name => baseName(path);
   String get folder => path.substring(0, path.lastIndexOf('/'));
+}
+
+/// Files taken with Copy / Cut, waiting for a folder to go to.
+class _Clip {
+  final List<String> paths;
+  final bool cut;
+  const _Clip(this.paths, this.cut);
 }
 
 /// Walks every storage root (in a background isolate, so the screen stays
@@ -97,17 +106,33 @@ class DocumentsPage extends StatefulWidget {
   State<DocumentsPage> createState() => _DocumentsPageState();
 }
 
-class _DocumentsPageState extends State<DocumentsPage> {
+class _DocumentsPageState extends State<DocumentsPage>
+    with SingleTickerProviderStateMixin {
   List<DocFile>? _docs = _cache;
   bool _scanning = false;
   _DocSort _sort = _DocSort.newest;
   bool _searching = false;
   String _query = '';
+  late final TabController _tabs;
+  final Set<String> _selected = {};
+  _Clip? _clip;
+
+  bool get _selecting => _selected.isNotEmpty;
 
   @override
   void initState() {
     super.initState();
+    _tabs = TabController(length: docCategories.length, vsync: this);
+    _tabs.addListener(() {
+      if (mounted) setState(() {}); // the selection bar follows the tab
+    });
     _scan();
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
   }
 
   Future<void> _scan() async {
@@ -140,6 +165,30 @@ class _DocumentsPageState extends State<DocumentsPage> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(t)));
+  }
+
+  /// A blocking spinner while files are copied or moved.
+  Future<T> _busy<T>(String label, Future<T> Function() job) async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          content: Row(children: [
+            const SizedBox(
+                width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
+            const SizedBox(width: 16),
+            Expanded(child: Text(label)),
+          ]),
+        ),
+      ),
+    );
+    try {
+      return await job();
+    } finally {
+      if (mounted) Navigator.of(context, rootNavigator: true).pop();
+    }
   }
 
   Future<void> _open(DocFile d) async {
@@ -177,6 +226,97 @@ class _DocumentsPageState extends State<DocumentsPage> {
     }
   }
 
+  // ---------------------------------------------------- selecting many
+
+  void _toggle(String path) => setState(() {
+        if (!_selected.remove(path)) _selected.add(path);
+      });
+
+  void _share(List<String> paths) {
+    SharePlus.instance.share(ShareParams(files: [for (final p in paths) XFile(p)]));
+  }
+
+  Future<void> _deleteSelected(List<String> paths) async {
+    final many = paths.length > 1;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(many ? 'Delete ${paths.length} files?' : 'Delete "${baseName(paths.first)}"?'),
+        content: Text('They will go to the Recycle Bin, where you can restore them '
+            'for ${Trash.keepDays} days.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var moved = 0;
+    await _busy('Deleting...', () async {
+      for (final p in paths) {
+        try {
+          await Trash.moveToTrash(p);
+          moved++;
+        } catch (_) {}
+      }
+    });
+    if (!mounted) return;
+    setState(() {
+      _docs = [
+        for (final d in _docs ?? const <DocFile>[])
+          if (!paths.contains(d.path)) d
+      ];
+      _cache = _docs;
+      _selected.clear();
+    });
+    _snack(moved == paths.length
+        ? (many ? '$moved files moved to Recycle Bin' : 'Moved to Recycle Bin')
+        : "${paths.length - moved} file(s) couldn't be deleted");
+  }
+
+  void _copyOrCut(bool cut) {
+    setState(() {
+      _clip = _Clip(_selected.toList(), cut);
+      _selected.clear();
+    });
+    _snack(cut
+        ? 'Now tap Paste and pick the folder to move to'
+        : 'Now tap Paste and pick the folder to copy to');
+  }
+
+  Future<void> _paste() async {
+    final clip = _clip;
+    if (clip == null) return;
+    final dest = await showDialog<String>(
+      context: context,
+      builder: (_) => _FolderPicker(
+        start: widget.roots.isNotEmpty ? widget.roots.first : '/',
+        roots: widget.roots,
+      ),
+    );
+    if (dest == null || !mounted) return;
+    var done = 0;
+    String? problem;
+    await _busy(clip.cut ? 'Moving...' : 'Copying...', () async {
+      for (final p in clip.paths) {
+        try {
+          clip.cut ? await moveInto(p, dest) : await copyInto(p, dest);
+          done++;
+        } on FileSystemException catch (e) {
+          problem = e.message;
+        } catch (_) {}
+      }
+    });
+    if (!mounted) return;
+    setState(() => _clip = null);
+    await _scan();
+    if (!mounted) return;
+    final verb = clip.cut ? 'moved' : 'copied';
+    _snack(done == clip.paths.length
+        ? '$done file(s) $verb to ${baseName(dest)}'
+        : '${clip.paths.length - done} file(s) not $verb${problem != null ? ': $problem' : ''}');
+  }
+
   void _menu(DocFile d) {
     showModalBottomSheet(
       context: context,
@@ -204,8 +344,15 @@ class _DocumentsPageState extends State<DocumentsPage> {
               if (sourceTypeOf(d.path) != null)
                 item(Icons.transform, 'Convert to images',
                     () => startConvert(context, d.path, onShowFolder: (f) => Navigator.of(context).pop(f))),
-              item(Icons.share, 'Share',
-                  () => SharePlus.instance.share(ShareParams(files: [XFile(d.path)]))),
+              item(Icons.share, 'Share', () => _share([d.path])),
+              item(Icons.copy, 'Copy', () {
+                setState(() => _clip = _Clip([d.path], false));
+                _snack('Now tap Paste and pick the folder to copy to');
+              }),
+              item(Icons.content_cut, 'Cut', () {
+                setState(() => _clip = _Clip([d.path], true));
+                _snack('Now tap Paste and pick the folder to move to');
+              }),
               item(Icons.folder_open, 'Show in folder', () => Navigator.of(context).pop(d.folder)),
               item(Icons.delete_outline, 'Delete', () => _delete(d)),
             ],
@@ -224,24 +371,94 @@ class _DocumentsPageState extends State<DocumentsPage> {
             : Text(_query.isEmpty ? 'No ${docCategories[cat].label} files' : 'No matches'),
       );
     }
+    final scheme = Theme.of(context).colorScheme;
     return ListView.builder(
       padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),
       itemCount: list.length,
       itemBuilder: (_, i) {
         final d = list[i];
+        final sel = _selected.contains(d.path);
         return ListTile(
-          leading: _DocIcon(docCategories[d.cat].kind),
+          selected: sel,
+          selectedTileColor: scheme.primary.withValues(alpha: 0.15),
+          leading: _selecting
+              ? Icon(sel ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: sel ? scheme.primary : scheme.onSurfaceVariant)
+              : _DocIcon(docCategories[d.cat].kind),
           title: Text(d.name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text(
             '${fmSize(d.size)}  ·  ${fmDate(d.modified)}  ·  ${baseName(d.folder)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
-          trailing: IconButton(icon: const Icon(Icons.more_vert), onPressed: () => _menu(d)),
-          onTap: () => _open(d),
-          onLongPress: () => _menu(d),
+          trailing: _selecting
+              ? null
+              : IconButton(icon: const Icon(Icons.more_vert), onPressed: () => _menu(d)),
+          onTap: () => _selecting ? _toggle(d.path) : _open(d),
+          onLongPress: () => _toggle(d.path),
         );
       },
+    );
+  }
+
+  /// The buttons shown while selecting, matching the Files screen.
+  List<SelAction> _selActions() {
+    final visible = _inCat(_tabs.index).map((d) => d.path).toList();
+    final all = visible.isNotEmpty && _selected.containsAll(visible);
+    final one = _selected.length == 1 ? _selected.first : null;
+    return [
+      SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () {
+        setState(() {
+          all ? _selected.clear() : _selected.addAll(visible);
+        });
+      }),
+      SelAction(Icons.copy, 'Copy', () => _copyOrCut(false)),
+      SelAction(Icons.content_cut, 'Cut', () => _copyOrCut(true)),
+      SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
+      SelAction(Icons.delete_outline, 'Delete', () => _deleteSelected(_selected.toList()),
+          danger: true),
+      if (one != null)
+        SelAction(Icons.folder_open, 'Show in folder',
+            () => Navigator.of(context).pop(one.substring(0, one.lastIndexOf('/')))),
+    ];
+  }
+
+  Widget _appBar() {
+    return AppBar(
+      title: _searching
+          ? TextField(
+              autofocus: true,
+              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
+              decoration:
+                  const InputDecoration(hintText: 'Search documents', border: InputBorder.none),
+            )
+          : const Text('Documents'),
+      actions: [
+        IconButton(
+          icon: Icon(_searching ? Icons.close : Icons.search),
+          onPressed: () => setState(() {
+            _searching = !_searching;
+            _query = '';
+          }),
+        ),
+        IconButton(
+          icon: const Icon(Icons.refresh),
+          tooltip: 'Scan again',
+          onPressed: _scanning ? null : _scan,
+        ),
+        PopupMenuButton<_DocSort>(
+          icon: const Icon(Icons.sort),
+          onSelected: (s) => setState(() => _sort = s),
+          itemBuilder: (_) => [
+            for (final (s, label) in [
+              (_DocSort.newest, 'Newest first'),
+              (_DocSort.name, 'By name'),
+              (_DocSort.largest, 'Largest first'),
+            ])
+              CheckedPopupMenuItem(value: s, checked: _sort == s, child: Text(label)),
+          ],
+        ),
+      ],
     );
   }
 
@@ -251,65 +468,168 @@ class _DocumentsPageState extends State<DocumentsPage> {
     for (final d in _docs ?? const <DocFile>[]) {
       if (_query.isEmpty || d.name.toLowerCase().contains(_query)) counts[d.cat]++;
     }
-    return DefaultTabController(
-      length: docCategories.length,
+    final clip = _clip;
+    return PopScope(
+      canPop: !_selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _selecting) setState(() => _selected.clear());
+      },
       child: Scaffold(
-        appBar: AppBar(
-          title: _searching
-              ? TextField(
-                  autofocus: true,
-                  onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-                  decoration:
-                      const InputDecoration(hintText: 'Search documents', border: InputBorder.none),
-                )
-              : const Text('Documents'),
-          actions: [
-            IconButton(
-              icon: Icon(_searching ? Icons.close : Icons.search),
-              onPressed: () => setState(() {
-                _searching = !_searching;
-                _query = '';
-              }),
-            ),
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              tooltip: 'Scan again',
-              onPressed: _scanning ? null : _scan,
-            ),
-            PopupMenuButton<_DocSort>(
-              icon: const Icon(Icons.sort),
-              onSelected: (s) => setState(() => _sort = s),
-              itemBuilder: (_) => [
-                for (final (s, label) in [
-                  (_DocSort.newest, 'Newest first'),
-                  (_DocSort.name, 'By name'),
-                  (_DocSort.largest, 'Largest first'),
-                ])
-                  CheckedPopupMenuItem(value: s, checked: _sort == s, child: Text(label)),
+        appBar: _selecting
+            ? AppBar(
+                leading: IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(() => _selected.clear()),
+                ),
+                title: Text('${_selected.length} selected'),
+              )
+            : _appBar(),
+        body: Column(
+          children: [
+            TabBar(
+              controller: _tabs,
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [
+                for (var i = 0; i < docCategories.length; i++)
+                  Tab(
+                      text: _docs == null
+                          ? docCategories[i].label
+                          : '${docCategories[i].label} (${counts[i]})'),
               ],
+            ),
+            SizedBox(height: 2, child: _scanning ? const LinearProgressIndicator() : null),
+            Expanded(
+              child: TabBarView(
+                controller: _tabs,
+                children: [for (var i = 0; i < docCategories.length; i++) _tab(i)],
+              ),
             ),
           ],
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(50),
-            child: Column(
+        ),
+        bottomNavigationBar: _selecting
+            ? BottomSelectionPill(actions: _selActions())
+            : clip == null
+                ? null
+                : SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${clip.paths.length} file(s) ready to ${clip.cut ? 'move' : 'copy'}',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => setState(() => _clip = null),
+                            child: const Text('Cancel'),
+                          ),
+                          FilledButton.icon(
+                            onPressed: _paste,
+                            icon: const Icon(Icons.content_paste, size: 18),
+                            label: const Text('Paste'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+
+/// Picks the folder that pasted files go into.
+class _FolderPicker extends StatefulWidget {
+  final String start;
+  final List<String> roots;
+  const _FolderPicker({required this.start, required this.roots});
+
+  @override
+  State<_FolderPicker> createState() => _FolderPickerState();
+}
+
+class _FolderPickerState extends State<_FolderPicker> {
+  late String _dir = widget.start;
+
+  List<String> _subfolders() {
+    try {
+      final list = Directory(_dir)
+          .listSync(followLinks: false)
+          .whereType<Directory>()
+          .map((d) => d.path)
+          .where((p) {
+            final n = baseName(p);
+            return !n.startsWith('.') &&
+                !p.endsWith('/Android/data') &&
+                !p.endsWith('/Android/obb');
+          })
+          .toList()
+        ..sort((a, b) => baseName(a).toLowerCase().compareTo(baseName(b).toLowerCase()));
+      return list;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  bool get _canUp => _dir.contains('/') && !widget.roots.contains(_dir);
+
+  void _up() {
+    final cut = _dir.lastIndexOf('/');
+    if (cut <= 0) return;
+    setState(() => _dir = _dir.substring(0, cut));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final subs = _subfolders();
+    return AlertDialog(
+      title: const Text('Paste into'),
+      contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+      content: SizedBox(
+        width: double.maxFinite,
+        height: 320,
+        child: Column(
+          children: [
+            Row(
               children: [
-                TabBar(
-                  isScrollable: true,
-                  tabAlignment: TabAlignment.start,
-                  tabs: [
-                    for (var i = 0; i < docCategories.length; i++)
-                      Tab(text: _docs == null ? docCategories[i].label : '${docCategories[i].label} (${counts[i]})'),
-                  ],
+                IconButton(
+                  icon: const Icon(Icons.arrow_upward),
+                  tooltip: 'Up one folder',
+                  onPressed: _canUp ? _up : null,
                 ),
-                SizedBox(height: 2, child: _scanning ? const LinearProgressIndicator() : null),
+                Expanded(
+                  child: Text(
+                    _dir,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               ],
             ),
-          ),
-        ),
-        body: TabBarView(
-          children: [for (var i = 0; i < docCategories.length; i++) _tab(i)],
+            const Divider(height: 1),
+            Expanded(
+              child: subs.isEmpty
+                  ? const Center(child: Text('No folders here'))
+                  : ListView.builder(
+                      itemCount: subs.length,
+                      itemBuilder: (_, i) => ListTile(
+                        leading: const Icon(Icons.folder_outlined),
+                        title: Text(baseName(subs[i]), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        onTap: () => setState(() => _dir = subs[i]),
+                      ),
+                    ),
+            ),
+          ],
         ),
       ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+            onPressed: () => Navigator.pop(context, _dir), child: const Text('Paste here')),
+      ],
     );
   }
 }
