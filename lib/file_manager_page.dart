@@ -252,10 +252,13 @@ class _FileManagerPageState extends State<FileManagerPage> {
     return sorted;
   }
 
-  void _snack(String text) {
+  void _snack(String text, {bool brief = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(
+        content: Text(text),
+        duration: brief ? const Duration(seconds: 2) : const Duration(seconds: 4),
+      ));
   }
 
   /// Runs a slow file job behind a small "working" dialog.
@@ -425,7 +428,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
     await _load(keepScroll: true);
     _snack(moved == paths.length
         ? (many ? '$moved items moved to Recycle Bin' : 'Moved to Recycle Bin')
-        : "${paths.length - moved} item(s) couldn't be deleted");
+        : "${paths.length - moved} item(s) couldn't be deleted",
+        brief: moved == paths.length);
   }
 
   void _copyOrCut(bool cut) {
@@ -457,7 +461,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
     final verb = clip.cut ? 'moved' : 'copied';
     _snack(done == clip.paths.length
         ? '$done item(s) $verb'
-        : '${clip.paths.length - done} item(s) not $verb${problem != null ? ': $problem' : ''}');
+        : '${clip.paths.length - done} item(s) not $verb${problem != null ? ': $problem' : ''}',
+        brief: done == clip.paths.length);
   }
 
   // ------------------------------------------------------ zip / unzip

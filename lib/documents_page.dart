@@ -161,10 +161,13 @@ class _DocumentsPageState extends State<DocumentsPage>
     return list;
   }
 
-  void _snack(String t) {
+  void _snack(String t, {bool brief = false}) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(t)));
+      ..showSnackBar(SnackBar(
+        content: Text(t),
+        duration: brief ? const Duration(seconds: 2) : const Duration(seconds: 4),
+      ));
   }
 
   /// A blocking spinner while files are copied or moved.
@@ -220,7 +223,7 @@ class _DocumentsPageState extends State<DocumentsPage>
         _docs = [..._docs!]..remove(d);
         _cache = _docs;
       });
-      _snack('Moved to Recycle Bin');
+      _snack('Moved to Recycle Bin', brief: true);
     } catch (_) {
       _snack("Couldn't delete");
     }
@@ -271,7 +274,8 @@ class _DocumentsPageState extends State<DocumentsPage>
     });
     _snack(moved == paths.length
         ? (many ? '$moved files moved to Recycle Bin' : 'Moved to Recycle Bin')
-        : "${paths.length - moved} file(s) couldn't be deleted");
+        : "${paths.length - moved} file(s) couldn't be deleted",
+        brief: moved == paths.length);
   }
 
   void _copyOrCut(bool cut) {
@@ -314,7 +318,8 @@ class _DocumentsPageState extends State<DocumentsPage>
     final verb = clip.cut ? 'moved' : 'copied';
     _snack(done == clip.paths.length
         ? '$done file(s) $verb to ${baseName(dest)}'
-        : '${clip.paths.length - done} file(s) not $verb${problem != null ? ': $problem' : ''}');
+        : '${clip.paths.length - done} file(s) not $verb${problem != null ? ': $problem' : ''}',
+        brief: done == clip.paths.length);
   }
 
   void _menu(DocFile d) {
