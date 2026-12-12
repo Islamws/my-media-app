@@ -11,16 +11,18 @@ import 'library.dart';
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
 Future<void> openNowPlaying(BuildContext context) =>
-    Navigator.of(context).push(swipeDownRoute(const NowPlayingPage()));
+    Navigator.of(context).push(swipeDownRoute(const NowPlayingPage(),
+        onSwipeUp: _showFolderSongs));
 
 /// A page that slides up from the bottom and closes by swiping it down.
-PageRouteBuilder<void> swipeDownRoute(Widget page) {
+PageRouteBuilder<void> swipeDownRoute(Widget page,
+    {Future<void> Function(BuildContext)? onSwipeUp}) {
   return PageRouteBuilder<void>(
     opaque: false,
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (context, _, __) => _SwipeToClose(child: page),
+    pageBuilder: (context, _, __) => _SwipeToClose(onSwipeUp: onSwipeUp, child: page),
     transitionsBuilder: (context, anim, _, child) => SlideTransition(
       position: Tween(begin: const Offset(0, 1), end: Offset.zero)
           .chain(CurveTween(curve: Curves.easeOutCubic))
@@ -34,7 +36,8 @@ PageRouteBuilder<void> swipeDownRoute(Widget page) {
 /// flick) and it closes, otherwise it springs back.
 class _SwipeToClose extends StatefulWidget {
   final Widget child;
-  const _SwipeToClose({required this.child});
+  final Future<void> Function(BuildContext)? onSwipeUp;
+  const _SwipeToClose({required this.child, this.onSwipeUp});
 
   @override
   State<_SwipeToClose> createState() => _SwipeToCloseState();
@@ -46,6 +49,8 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
   double _dy = 0;
   double _from = 0;
   bool _closing = false;
+  bool _showingOverlay = false;
+  double _netDrag = 0;
 
   @override
   void dispose() {
@@ -55,6 +60,7 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
 
   void _update(DragUpdateDetails d) {
     if (_closing) return;
+    _netDrag += d.delta.dy;
     _back.stop();
     setState(() => _dy = (_dy + d.delta.dy).clamp(0.0, double.infinity));
   }
@@ -67,9 +73,20 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
       _closing = true;
       Navigator.of(context).pop();
     } else {
-      _from = _dy;
-      _back.forward(from: 0);
+      _resetDrag();
+      final callback = widget.onSwipeUp;
+      if (callback != null && !_showingOverlay &&
+          (_netDrag < -55 || (_netDrag < -10 && v < -650))) {
+        _showingOverlay = true;
+        unawaited(Future<void>.sync(() => callback(context))
+            .whenComplete(() => _showingOverlay = false));
+      }
     }
+  }
+
+  void _resetDrag() {
+    _from = _dy;
+    _back.forward(from: 0);
   }
 
   @override
@@ -78,7 +95,9 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
     final t = (_dy / h).clamp(0.0, 1.0);
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: (_) => _netDrag = 0,
       onVerticalDragUpdate: _update,
+      onVerticalDragCancel: _resetDrag,
       onVerticalDragEnd: _end,
       child: Transform.translate(
         offset: Offset(0, _dy),
@@ -92,6 +111,90 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
       ),
     );
   }
+}
+
+Future<void> _showFolderSongs(BuildContext context) async {
+  final current = player.sequenceState?.currentSource?.tag;
+  if (current is! MediaItem || !current.id.startsWith('/')) return;
+  String parent(String path) => path.substring(0, path.lastIndexOf('/'));
+  final directory = parent(current.id);
+  final songs = <String, Track>{
+    for (final track in musicLibrary.tracks)
+      if (track.path.contains('/') && parent(track.path) == directory)
+        track.path: track,
+  };
+  // A file opened from another app may not be indexed in the library.
+  songs.putIfAbsent(current.id, () => musicLibrary.trackFor(current.id));
+  final ordered = songs.values.toList()
+    ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+  await showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: false,
+    builder: (sheet) => DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.70,
+      minChildSize: 0.25,
+      maxChildSize: 0.92,
+      builder: (_, controller) => SafeArea(
+        top: false,
+        child: CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverToBoxAdapter(
+              child: InkWell(
+                onTap: () => Navigator.of(sheet).pop(),
+                child: Tooltip(
+                  message: 'Close folder songs',
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Center(child: Container(
+                      width: 32,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        color: Theme.of(sheet).colorScheme.onSurfaceVariant,
+                      ),
+                    )),
+                  ),
+                ),
+              ),
+            ),
+            SliverToBoxAdapter(child: ListTile(
+              title: Text(baseName(directory), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text('${ordered.length} ${ordered.length == 1 ? 'song' : 'songs'}'),
+            )),
+            SliverList.builder(
+              itemCount: ordered.length,
+              itemBuilder: (_, index) {
+                final track = ordered[index];
+                return ListTile(
+                  selected: current.id == track.path,
+                  leading: Text('${index + 1}'),
+                  title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: track.artist.isEmpty ? null : Text(track.artist,
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
+                  trailing: current.id == track.path ? const Icon(Icons.equalizer) : null,
+                  onTap: () async {
+                    Navigator.of(sheet).pop();
+                    try {
+                      await playQueue(ordered, index);
+                    } catch (_) {
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text("Couldn't play this song")));
+                      }
+                    }
+                  },
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 String _fmt(Duration d) =>
