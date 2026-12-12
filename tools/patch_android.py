@@ -464,6 +464,35 @@ class MainActivity : AudioServiceActivity() {
                         keepAwake(call.argument<Boolean>("on") == true)
                         result.success(true)
                     }
+                    // Video player: screen brightness for the left-side swipe.
+                    // Window brightness only, so the phone's own setting is
+                    // never changed; resetBrightness gives the screen back.
+                    "getBrightness" -> {
+                        val v = try {
+                            Settings.System.getInt(contentResolver,
+                                Settings.System.SCREEN_BRIGHTNESS) / 255.0
+                        } catch (e: Exception) { 0.5 }
+                        result.success(v)
+                    }
+                    "setBrightness" -> {
+                        val v = (call.argument<Number>("value")?.toDouble() ?: 0.5)
+                            .coerceIn(0.02, 1.0)
+                        try {
+                            val a = window.attributes
+                            a.screenBrightness = v.toFloat()
+                            window.attributes = a
+                        } catch (e: Exception) { }
+                        result.success(true)
+                    }
+                    "resetBrightness" -> {
+                        try {
+                            val a = window.attributes
+                            a.screenBrightness =
+                                android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                            window.attributes = a
+                        } catch (e: Exception) { }
+                        result.success(true)
+                    }
                     "brand" -> result.success(Build.MANUFACTURER.lowercase())
                     "ignoringBattery" -> {
                         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
