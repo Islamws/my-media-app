@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'converter.dart';
 import 'documents_page.dart' show DocFile, scanDocuments;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate;
@@ -84,7 +84,7 @@ Future<void> startConvert(BuildContext context, String path,
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
-            SharePlus.instance.share(ShareParams(files: [for (final p in images!) XFile(p)]));
+            shareFiles([for (final p in images!) p]);
           },
           child: const Text('Share'),
         ),

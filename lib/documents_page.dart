@@ -2,7 +2,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart' show startConvert;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
@@ -236,7 +236,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       });
 
   void _share(List<String> paths) {
-    SharePlus.instance.share(ShareParams(files: [for (final p in paths) XFile(p)]));
+    shareFiles(paths);
   }
 
   Future<void> _deleteSelected(List<String> paths) async {

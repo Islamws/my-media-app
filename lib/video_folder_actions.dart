@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'video_tools_page.dart';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'package:open_filex/open_filex.dart';
 import 'editor/editor_home.dart' show clipsFor, editVideoNow;
 import 'editor/editor_native.dart' show MediaInfo, mediaInfo, mediaScan;
@@ -101,7 +101,7 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
       _snack(context, 'Cleared NEW badges in this folder');
     case 'share':
       if (videos.isEmpty) return;
-      await SharePlus.instance.share(ShareParams(files: [for (final p in videos) XFile(p)]));
+      await shareFiles(videos);
     case 'rename':
       await _rename(context, dir, onChanged);
     case 'copy':
@@ -343,7 +343,7 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
 
 Future<void> shareVideos(List<String> paths) async {
   if (paths.isEmpty) return;
-  await SharePlus.instance.share(ShareParams(files: [for (final p in paths) XFile(p)]));
+  await shareFiles(paths);
 }
 
 Future<bool> renameVideo(BuildContext context, String path) async {

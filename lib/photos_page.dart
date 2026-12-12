@@ -10,7 +10,7 @@ import 'selection_bar.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'dart:convert';
 import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
@@ -277,9 +277,7 @@ final MediaView photoView =
 
 Future<void> _share(List<String> paths) async {
   if (paths.isEmpty) return;
-  await SharePlus.instance.share(
-    ShareParams(files: [for (final p in paths) XFile(p)]),
-  );
+  await shareFiles(paths);
 }
 
 /// Asks, then moves [paths] to the bin. Returns how many were moved.

@@ -11,7 +11,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'library.dart';
 import 'app_look.dart';
 import 'nav_bar.dart' show GlassPill, FloatingNavBar;
@@ -1292,7 +1292,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       }),
       SelAction(Icons.playlist_add, 'Playlist', () => showAddToPlaylistMany(context, tracks)),
       SelAction(Icons.share_outlined, 'Share',
-          () => SharePlus.instance.share(ShareParams(files: [for (final t in tracks) XFile(t.path)]))),
+          () => shareFiles([for (final t in tracks) t.path])),
       SelAction(Icons.copy, 'Copy', () => copyOrMoveSongs(context, tracks, move: false)),
       SelAction(Icons.content_cut, 'Cut', () => copyOrMoveSongs(context, tracks, move: true)),
       SelAction(Icons.delete_outline, 'Delete', () => deleteSongs(context, tracks),

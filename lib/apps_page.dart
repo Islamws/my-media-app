@@ -4,6 +4,7 @@ import 'selection_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
 
 /// Talks to MainActivity.kt (see tools/patch_android.py).
@@ -201,7 +202,7 @@ class _AppsPageState extends State<AppsPage> {
       return;
     }
     setState(() => _selected.clear());
-    SharePlus.instance.share(ShareParams(files: files));
+    shareFiles([for (final f in files) f.path]);
   }
 
   void _menu(AppInfo a) {

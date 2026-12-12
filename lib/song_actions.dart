@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
+import 'share_sheet.dart';
 import 'audio_tools.dart';
 import 'cover_picker.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
@@ -84,7 +84,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
     case 'move':
       await _copyOrMove(context, t, move: pick == 'move');
     case 'share':
-      SharePlus.instance.share(ShareParams(files: [XFile(t.path)]));
+      await shareFiles([t.path]);
     case 'details':
       await _details(context, t);
     case 'delete':

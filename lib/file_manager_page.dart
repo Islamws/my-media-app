@@ -10,9 +10,9 @@ import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
+import 'share_sheet.dart';
 import 'about_page.dart';
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'apps_page.dart';
 import 'archive_ops.dart';
 import 'converter.dart' show sourceTypeOf;
@@ -660,7 +660,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
       _snack('Folders can\'t be shared, only files');
       return;
     }
-    SharePlus.instance.share(ShareParams(files: [for (final p in files) XFile(p)]));
+    shareFiles(files);
   }
 
   void _details(Entry e) {

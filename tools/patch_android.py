@@ -72,7 +72,31 @@ if '<!-- Open with files -->' not in s:
     s = s[:activity.end()] + filters + s[activity.end():]
 
 s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
+
+# A provider so shared files can be handed to other apps as content URIs.
+if 'androidx.core.content.FileProvider' not in s:
+    s = s.replace('</application>', '''
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"/>
+        </provider>
+''' + '</application>', 1)
 open(p, 'w', encoding='utf-8').write(s)
+
+# Paths the provider may hand out.
+import os as _os
+_os.makedirs('android/app/src/main/res/xml', exist_ok=True)
+open('android/app/src/main/res/xml/file_paths.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <root-path name="root" path="."/>
+    <external-path name="external" path="."/>
+    <files-path name="files" path="."/>
+    <cache-path name="cache" path="."/>
+</paths>
+''')
 
 # 1b) Small white icon for the music notification
 import os
@@ -685,6 +709,11 @@ __OPEN_WITH_MIMES__
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/photo")
             .setMethodCallHandler { call, result -> photo.handle(call, result) }
 
+        // Share: the phone's own share sheet (Honor/Huawei panel included).
+        val share = ShareTools(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/share")
+            .setMethodCallHandler { call, result -> share.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -1115,6 +1144,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'photo_tools.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'PhotoTools.kt'), 'w', encoding='utf-8').write(src)
     print('added PhotoTools.kt')
+    src = open(os.path.join(here, 'share_tools.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'ShareTools.kt'), 'w', encoding='utf-8').write(src)
+    print('added ShareTools.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
@@ -1122,6 +1154,7 @@ if os.path.exists(_app):
     _g = open(_app, encoding='utf-8').read()
     if 'media3-transformer' not in _g:
         _g += ('\ndependencies {\n'
+               '    implementation("androidx.core:core:1.13.1")\n'
                '    implementation("androidx.media3:media3-transformer:1.8.0")\n'
                '    implementation("androidx.media3:media3-effect:1.8.0")\n'
                '    implementation("androidx.media3:media3-common:1.8.0")\n'
