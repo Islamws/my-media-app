@@ -200,25 +200,38 @@ class GlassPill extends StatelessWidget {
   }
 }
 
-class _Tab extends StatelessWidget {
+class _Tab extends StatefulWidget {
   final NavItem item;
   final bool selected;
   final VoidCallback onTap;
   const _Tab({required this.item, required this.selected, required this.onTap});
 
   @override
+  State<_Tab> createState() => _TabState();
+}
+
+class _TabState extends State<_Tab> {
+  // Lit while a finger is on it, so a tap reads the same as a selected tab.
+  bool _down = false;
+
+  @override
   Widget build(BuildContext context) {
+    final item = widget.item;
+    final selected = widget.selected || _down;
     final scheme = Theme.of(context).colorScheme;
     final color = selected ? scheme.onSurface : scheme.onSurface.withValues(alpha: 0.85);
     return Semantics(
       button: true,
-      selected: selected,
+      selected: widget.selected,
       label: item.label,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
+          duration: const Duration(milliseconds: 180),
           curve: Curves.easeOut,
           decoration: BoxDecoration(
             color: selected

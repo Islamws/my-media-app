@@ -541,6 +541,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         actions: [
           PeekAction(Icons.play_arrow_rounded, 'Play',
               () => _playFile(_shown, f.path)),
+          PeekAction(Icons.slideshow, 'Play as a feed', () {
+            final i = _shown.indexWhere((x) => x.path == f.path);
+            if (i >= 0) _openFeed(_shown, i);
+          }),
           PeekAction(Icons.movie_edit, 'Video tools',
               () => showVideoTools(context, f.path)),
           PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
@@ -561,12 +565,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       bytes: files.fold(0, (n, f) => n + f.size),
       onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
       onSelect: () => setState(() => _sel.addAll([for (final f in files) f.path])),
-      onFeed: files.length == 1
-          ? () {
-              final i = _shown.indexWhere((f) => f.path == files.single.path);
-              if (i >= 0) _openFeed(_shown, i);
-            }
-          : null,
       allSelected: _sel.length == scope.length,
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
       onClearSelection: _sel.isEmpty ? null : _clearSelection,

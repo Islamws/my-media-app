@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'nav_bar.dart';
+
 import 'editor/editor_native.dart' show videoPoster;
 import 'file_ops.dart' show renameTo;
 import 'library.dart' as lib show baseName, player;
@@ -88,129 +90,101 @@ class PeekSheet extends StatelessWidget {
     final peekWidth = size.width - 32;
     final scheme = Theme.of(context).colorScheme;
 
-    // One card, styled like the app's own bar: same rounded corners and the
-    // same width, holding the preview, the name and every row. It never grows
-    // past the screen; the preview gives up height instead, so no row is ever
-    // clipped at the bottom.
-    Widget row(IconData icon, String label, VoidCallback onTap,
-            {bool danger = false}) =>
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-            child: Row(
-              children: [
-                Icon(icon,
-                    size: 20,
-                    color: danger ? scheme.error : scheme.onSurfaceVariant),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 14,
-                          color: danger ? scheme.error : scheme.onSurface)),
-                ),
-              ],
-            ),
-          ),
-        );
+    // The actions are the app's own floating bar: same frosted pill, same
+    // radius, same icon-over-label items at equal spacing. Five of them is
+    // what the bar was built for.
+    final items = <NavItem>[
+      for (final a in actions) NavItem(a.icon, a.icon, a.label),
+      if (more.isNotEmpty || onMore != null)
+        const NavItem(Icons.more_horiz, Icons.more_horiz, 'More'),
+    ];
 
-    // The preview gives up height so that every row fits: the rows and the
-    // name are measured first, and the picture takes what is left, capped so a
-    // tall screen does not turn the peek into a full-page picture.
-    final rowCount =
-        actions.length + ((more.isNotEmpty || onMore != null) ? 1 : 0);
-    final rowsHeight = rowCount * 47.0 + rowCount; // a row and its divider
-    const titleHeight = 54.0;
-    // The sheet's own height is what really bounds the card, so it is measured
-    // here rather than assumed from the screen: that is what used to push the
-    // last rows off the bottom.
+    Future<void> pick(int i) async {
+      final navigator = Navigator.of(context);
+      if (i < actions.length) {
+        navigator.pop();
+        actions[i].onTap();
+        return;
+      }
+      if (onMore != null) {
+        navigator.pop();
+        await onMore!();
+        return;
+      }
+      final picked = await _pickMore(context, more);
+      if (picked == null) return;
+      navigator.pop();
+      picked.onTap();
+    }
+
     return LayoutBuilder(builder: (context, box) {
       final available = box.maxHeight.isFinite ? box.maxHeight : size.height;
-      final cardLimit = (size.height * 0.86)
-          .clamp(0.0, (available - 12).clamp(0.0, available));
-      final imageHeight =
-          (cardLimit - rowsHeight - titleHeight).clamp(96.0, size.height * 0.5);
+      const titleHeight = 54.0;
+      final pillHeight = FloatingNavBar.height + 16;
+      final imageHeight = (available - titleHeight - pillHeight - 12)
+          .clamp(96.0, size.height * 0.5);
       return Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: cardLimit),
-          child: Material(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(24),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SizedBox(
-                  height: imageHeight,
-                  child: Container(
-                    color: scheme.surfaceContainerHighest,
-                    child: video
-                        ? _VideoPeek(path: path, width: peekWidth)
-                        : SmartPhoto(
-                            path,
-                            fit: BoxFit.cover,
-                            cacheWidth: (peekWidth * dpr).round(),
-                            onError: _PeekBroken(
-                                title: title,
-                                subtitle: subtitle,
-                                scheme: scheme),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Material(
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    height: imageHeight,
+                    child: Container(
+                      color: scheme.surfaceContainerHighest,
+                      child: video
+                          ? _VideoPeek(path: path, width: peekWidth)
+                          : SmartPhoto(
+                              path,
+                              fit: BoxFit.cover,
+                              cacheWidth: (peekWidth * dpr).round(),
+                              onError: _PeekBroken(
+                                  title: title,
+                                  subtitle: subtitle,
+                                  scheme: scheme),
+                            ),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.95),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600)),
+                        if (subtitle != null && subtitle!.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.65),
+                                    fontSize: 12)),
                           ),
+                      ],
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.95),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600)),
-                      if (subtitle != null && subtitle!.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 2),
-                          child: Text(subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                  fontSize: 12)),
-                        ),
-                    ],
-                  ),
-                ),
-                const Divider(height: 1),
-                for (final action in actions) ...[
-                  row(action.icon, action.label, () {
-                    Navigator.of(context).pop();
-                    action.onTap();
-                  }, danger: action.danger),
-                  const Divider(height: 1),
                 ],
-                if (more.isNotEmpty || onMore != null)
-                  row(Icons.more_horiz, 'More', () async {
-                    final navigator = Navigator.of(context);
-                    if (onMore != null) {
-                      navigator.pop();
-                      await onMore!();
-                      return;
-                    }
-                    final picked = await _pickMore(context, more);
-                    if (picked == null) return;
-                    navigator.pop();
-                    picked.onTap();
-                  }),
-              ],
+              ),
             ),
-          ),
+            const SizedBox(height: 10),
+            FloatingActionPill(items: items, onTap: pick),
+          ],
         ),
       );
     });
