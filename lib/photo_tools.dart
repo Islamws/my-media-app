@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'photo_display.dart';
 import 'dart:io';
@@ -47,7 +48,8 @@ Future<void> setAsWallpaper(BuildContext context, String path) async {
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Padding(
           padding: EdgeInsets.only(bottom: 8),
-          child: Text('Set as wallpaper', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          child: Text('Set as wallpaper',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         ),
         ListTile(
             leading: const Icon(Icons.home_outlined),
@@ -77,7 +79,8 @@ Future<void> setAsWallpaper(BuildContext context, String path) async {
   _toast(context, 'Setting wallpaper...');
   final r = await _call('wallpaper', {'path': path, 'which': which});
   if (!context.mounted) return;
-  _toast(context, r == 'ok' ? 'Wallpaper set' : "Couldn't set the wallpaper: $r");
+  _toast(
+      context, r == 'ok' ? 'Wallpaper set' : "Couldn't set the wallpaper: $r");
 }
 
 // --------------------------------------------------------------------------
@@ -139,7 +142,8 @@ Future<List<EditorApp>> photoEditors() async {
     final list = await _ch.invokeListMethod<Map>('editors') ?? [];
     _editorsCache = [
       for (final m in list)
-        EditorApp(m['package'] as String, m['name'] as String, m['icon'] as Uint8List?)
+        EditorApp(m['package'] as String, m['name'] as String,
+            m['icon'] as Uint8List?)
     ];
   } catch (_) {
     return [];
@@ -155,7 +159,8 @@ Future<void> editInApp(BuildContext context, String path) async {
     isScrollControlled: true,
     builder: (ctx) => SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
         child: FutureBuilder<List<EditorApp>>(
           future: apps,
           builder: (ctx, snap) {
@@ -163,16 +168,21 @@ Future<void> editInApp(BuildContext context, String path) async {
             return Column(mainAxisSize: MainAxisSize.min, children: [
               const Padding(
                 padding: EdgeInsets.only(bottom: 8),
-                child: Text('Edit with', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+                child: Text('Edit with',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
               ),
               if (list == null)
-                const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())
+                const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator())
               else
                 Flexible(
                   child: list.isEmpty
                       ? const Padding(
                           padding: EdgeInsets.all(16),
-                          child: Text('No photo editing apps found on this phone.'),
+                          child: Text(
+                              'No photo editing apps found on this phone.'),
                         )
                       : GridView.count(
                           shrinkWrap: true,
@@ -188,7 +198,8 @@ Future<void> editInApp(BuildContext context, String path) async {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     a.icon != null
-                                        ? Image.memory(a.icon!, width: 48, height: 48)
+                                        ? Image.memory(a.icon!,
+                                            width: 48, height: 48)
                                         : const Icon(Icons.android, size: 48),
                                     const SizedBox(height: 6),
                                     Text(a.name,
@@ -214,7 +225,8 @@ Future<void> editInApp(BuildContext context, String path) async {
     ),
   );
   if (pkg == null) return;
-  final r = await _call('edit', {'path': path, 'package': pkg.isEmpty ? null : pkg});
+  final r =
+      await _call('edit', {'path': path, 'package': pkg.isEmpty ? null : pkg});
   if (r != 'ok' && context.mounted) _toast(context, r);
 }
 
@@ -231,9 +243,11 @@ class PhotoNotes extends ChangeNotifier {
     if (_loaded) return;
     _loaded = true;
     try {
-      _file = File('${(await getApplicationSupportDirectory()).path}/photo_notes.json');
+      _file = File(
+          '${(await getApplicationSupportDirectory()).path}/photo_notes.json');
       if (await _file!.exists()) {
-        _notes = (jsonDecode(await _file!.readAsString()) as Map).cast<String, String>();
+        _notes = (jsonDecode(await _file!.readAsString()) as Map)
+            .cast<String, String>();
         notifyListeners();
       }
     } catch (_) {}
@@ -289,9 +303,14 @@ Future<void> editPhotoNote(BuildContext context, String path) async {
       ),
       actions: [
         if (old != null)
-          TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Delete note')),
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Save')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, ''),
+              child: const Text('Delete note')),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(
+            onPressed: () => Navigator.pop(ctx, c.text),
+            child: const Text('Save')),
       ],
     ),
   );
@@ -307,11 +326,14 @@ class HiddenPhoto {
   final DateTime hiddenAt;
   HiddenPhoto(this.hiddenPath, this.originalPath, this.hiddenAt);
 
-  Map<String, dynamic> toJson() =>
-      {'h': hiddenPath, 'o': originalPath, 'd': hiddenAt.millisecondsSinceEpoch};
+  Map<String, dynamic> toJson() => {
+        'h': hiddenPath,
+        'o': originalPath,
+        'd': hiddenAt.millisecondsSinceEpoch
+      };
 
-  static HiddenPhoto fromJson(Map j) => HiddenPhoto(
-      j['h'] as String, j['o'] as String, DateTime.fromMillisecondsSinceEpoch(j['d'] as int));
+  static HiddenPhoto fromJson(Map j) => HiddenPhoto(j['h'] as String,
+      j['o'] as String, DateTime.fromMillisecondsSinceEpoch(j['d'] as int));
 }
 
 /// Hiding moves a photo into a hidden folder that gallery apps skip. The
@@ -339,7 +361,8 @@ class HiddenPhotos {
     await dir.create(recursive: true);
     final nomedia = File('${dir.path}/.nomedia');
     if (!await nomedia.exists()) await nomedia.create();
-    await _index.writeAsString(jsonEncode([for (final e in entries) e.toJson()]));
+    await _index
+        .writeAsString(jsonEncode([for (final e in entries) e.toJson()]));
   }
 
   static Future<void> _move(String from, String to) async {
@@ -354,7 +377,8 @@ class HiddenPhotos {
   static Future<HiddenPhoto> hide(String path) async {
     await load();
     await dir.create(recursive: true);
-    final target = '${dir.path}/${DateTime.now().microsecondsSinceEpoch}_${baseName(path)}';
+    final target =
+        '${dir.path}/${DateTime.now().microsecondsSinceEpoch}_${baseName(path)}';
     await _move(path, target);
     final e = HiddenPhoto(target, path, DateTime.now());
     entries.insert(0, e);
@@ -367,7 +391,8 @@ class HiddenPhotos {
   /// Puts the photo back where it was. Returns where it went.
   static Future<String> unhide(HiddenPhoto e) async {
     var dest = e.originalPath;
-    await Directory(dest.substring(0, dest.lastIndexOf('/'))).create(recursive: true);
+    await Directory(dest.substring(0, dest.lastIndexOf('/')))
+        .create(recursive: true);
     if (File(dest).existsSync()) {
       final dot = dest.lastIndexOf('.');
       final stem = dot > dest.lastIndexOf('/') ? dest.substring(0, dot) : dest;
@@ -395,8 +420,8 @@ class HiddenPhotos {
     await photoNotes.set(e.hiddenPath, null);
   }
 
-  static void _scan(List<String> paths) =>
-      _convert.invokeMethod('mediaScan', {'paths': paths}).catchError((_) => null);
+  static void _scan(List<String> paths) => _convert
+      .invokeMethod('mediaScan', {'paths': paths}).catchError((_) => null);
 }
 
 /// The fingerprint-locked list of hidden photos.
@@ -405,7 +430,8 @@ class HiddenPhotosPage extends StatefulWidget {
   final void Function(String path)? onUnhidden;
   const HiddenPhotosPage({super.key, this.onUnhidden});
 
-  static Future<void> open(BuildContext context, {void Function(String path)? onUnhidden}) async {
+  static Future<void> open(BuildContext context,
+      {void Function(String path)? onUnhidden}) async {
     if (!await authenticate(context, 'Hidden photos')) return;
     await HiddenPhotos.load();
     if (!context.mounted) return;
@@ -429,18 +455,28 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
     }
     if (!mounted) return;
     setState(_sel.clear);
-    _toast(context, list.length == 1 ? 'Photo is back in its album' : '${list.length} photos are back');
+    _toast(
+        context,
+        list.length == 1
+            ? 'Photo is back in its album'
+            : '${list.length} photos are back');
   }
 
   Future<void> _delete(List<HiddenPhoto> list) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(list.length == 1 ? 'Delete this photo forever?' : 'Delete ${list.length} photos forever?'),
+        title: Text(list.length == 1
+            ? 'Delete this photo forever?'
+            : 'Delete ${list.length} photos forever?'),
         content: const Text("This can't be undone."),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Delete')),
         ],
       ),
     );
@@ -464,28 +500,31 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
       child: Scaffold(
         appBar: AppBar(
           leading: selecting
-              ? IconButton(icon: const Icon(Icons.close), onPressed: () => setState(_sel.clear))
+              ? IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => setState(_sel.clear))
               : null,
           title: Text(selecting ? '${_sel.length} selected' : 'Hidden photos'),
-          actions: selecting
-              ? [
-                  IconButton(
-                    tooltip: 'Select all',
-                    icon: const Icon(Icons.select_all),
-                    onPressed: () => setState(() => _sel.addAll(items)),
-                  ),
-                  IconButton(
-                    tooltip: 'Unhide',
-                    icon: const Icon(Icons.visibility_outlined),
-                    onPressed: () => _unhide(_sel.toList()),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete forever',
-                    icon: const Icon(Icons.delete_forever_outlined),
-                    onPressed: () => _delete(_sel.toList()),
-                  ),
-                ]
-              : null,
+          actions: [
+            const ReportAction(),
+            if (selecting) ...[
+              IconButton(
+                tooltip: 'Select all',
+                icon: const Icon(Icons.select_all),
+                onPressed: () => setState(() => _sel.addAll(items)),
+              ),
+              IconButton(
+                tooltip: 'Unhide',
+                icon: const Icon(Icons.visibility_outlined),
+                onPressed: () => _unhide(_sel.toList()),
+              ),
+              IconButton(
+                tooltip: 'Delete forever',
+                icon: const Icon(Icons.delete_forever_outlined),
+                onPressed: () => _delete(_sel.toList()),
+              ),
+            ],
+          ],
         ),
         body: items.isEmpty
             ? const Center(
@@ -513,7 +552,8 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
                         _openViewer(i);
                       }
                     },
-                    onLongPress: () => setState(() => on ? _sel.remove(e) : _sel.add(e)),
+                    onLongPress: () =>
+                        setState(() => on ? _sel.remove(e) : _sel.add(e)),
                     child: Stack(fit: StackFit.expand, children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(6),
@@ -526,8 +566,13 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
                         Positioned(
                           top: 6,
                           right: 6,
-                          child: Icon(on ? Icons.check_circle : Icons.radio_button_unchecked,
-                              color: on ? Theme.of(context).colorScheme.primary : Colors.white),
+                          child: Icon(
+                              on
+                                  ? Icons.check_circle
+                                  : Icons.radio_button_unchecked,
+                              color: on
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Colors.white),
                         ),
                     ]),
                   );
@@ -540,7 +585,8 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
   Future<void> _openViewer(int index) async {
     final items = [...HiddenPhotos.entries];
     await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => _HiddenViewer(items: items, index: index, onUnhide: (e) => _unhide([e])),
+      builder: (_) => _HiddenViewer(
+          items: items, index: index, onUnhide: (e) => _unhide([e])),
     ));
     if (mounted) setState(() {});
   }
@@ -551,7 +597,8 @@ class _HiddenViewer extends StatefulWidget {
   final List<HiddenPhoto> items;
   final int index;
   final Future<void> Function(HiddenPhoto) onUnhide;
-  const _HiddenViewer({required this.items, required this.index, required this.onUnhide});
+  const _HiddenViewer(
+      {required this.items, required this.index, required this.onUnhide});
 
   @override
   State<_HiddenViewer> createState() => _HiddenViewerState();
@@ -577,10 +624,12 @@ class _HiddenViewerState extends State<_HiddenViewer> {
         foregroundColor: Colors.white,
         title: Text('${_i + 1} / ${widget.items.length}'),
         actions: [
+          const ReportAction(),
           IconButton(
             tooltip: 'Share',
             icon: const Icon(Icons.share),
-            onPressed: () => SharePlus.instance.share(ShareParams(files: [XFile(e.hiddenPath)])),
+            onPressed: () => SharePlus.instance
+                .share(ShareParams(files: [XFile(e.hiddenPath)])),
           ),
           TextButton.icon(
             icon: const Icon(Icons.visibility_outlined, color: Colors.white),
@@ -598,7 +647,9 @@ class _HiddenViewerState extends State<_HiddenViewer> {
         onPageChanged: (i) => setState(() => _i = i),
         itemBuilder: (_, i) => InteractiveViewer(
           maxScale: 6,
-          child: Center(child: SmartPhoto(widget.items[i].hiddenPath, fit: BoxFit.contain)),
+          child: Center(
+              child:
+                  SmartPhoto(widget.items[i].hiddenPath, fit: BoxFit.contain)),
         ),
       ),
     );
@@ -625,7 +676,9 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, set) => AlertDialog(
-        title: Text(paths.length == 1 ? 'Make PDF' : 'Make PDF from ${paths.length} photos'),
+        title: Text(paths.length == 1
+            ? 'Make PDF'
+            : 'Make PDF from ${paths.length} photos'),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -633,7 +686,8 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(labelText: 'File name', suffixText: '.pdf'),
+                decoration: const InputDecoration(
+                    labelText: 'File name', suffixText: '.pdf'),
               ),
               const SizedBox(height: 16),
               const Text('Page size'),
@@ -661,8 +715,12 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Make PDF')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Make PDF')),
         ],
       ),
     ),
@@ -683,7 +741,9 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
           builder: (_, n, __) => Row(children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 20),
-            Expanded(child: Text('Making PDF... ${n < paths.length ? '${n + 1} / ${paths.length}' : 'saving'}')),
+            Expanded(
+                child: Text(
+                    'Making PDF... ${n < paths.length ? '${n + 1} / ${paths.length}' : 'saving'}')),
           ]),
         ),
       ),
@@ -692,7 +752,8 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
   String? out;
   String? error;
   try {
-    out = await makePdf(paths, '$pdfFolder/$fileName.pdf', a4: a4, small: small, onPhoto: (i) => progress.value = i);
+    out = await makePdf(paths, '$pdfFolder/$fileName.pdf',
+        a4: a4, small: small, onPhoto: (i) => progress.value = i);
   } catch (e) {
     error = '$e';
   }
@@ -704,7 +765,9 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
   }
   final shown = out.replaceFirst('/storage/emulated/0/', '');
   final kb = File(out).lengthSync() / 1024;
-  final size = kb >= 1024 ? '${(kb / 1024).toStringAsFixed(1)} MB' : '${kb.toStringAsFixed(0)} KB';
+  final size = kb >= 1024
+      ? '${(kb / 1024).toStringAsFixed(1)} MB'
+      : '${kb.toStringAsFixed(0)} KB';
   await showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
@@ -733,7 +796,9 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
 
 /// Builds the PDF: one photo per page. Returns where it was saved.
 Future<String> makePdf(List<String> paths, String target,
-    {bool a4 = false, bool small = true, void Function(int done)? onPhoto}) async {
+    {bool a4 = false,
+    bool small = true,
+    void Function(int done)? onPhoto}) async {
   final pages = <Uint8List>[];
   for (var i = 0; i < paths.length; i++) {
     onPhoto?.call(i);
@@ -743,7 +808,8 @@ Future<String> makePdf(List<String> paths, String target,
   onPhoto?.call(paths.length);
   if (pages.isEmpty) throw "the photos couldn't be read";
   var out = target;
-  await Directory(out.substring(0, out.lastIndexOf('/'))).create(recursive: true);
+  await Directory(out.substring(0, out.lastIndexOf('/')))
+      .create(recursive: true);
   if (File(out).existsSync()) {
     final stem = out.substring(0, out.length - 4);
     var n = 1;
@@ -754,7 +820,9 @@ Future<String> makePdf(List<String> paths, String target,
   }
   final bytes = await Isolate.run(() => _buildPdf(pages, a4));
   await File(out).writeAsBytes(bytes, flush: true);
-  _convert.invokeMethod('mediaScan', {'paths': [out]}).catchError((_) => null);
+  _convert.invokeMethod('mediaScan', {
+    'paths': [out]
+  }).catchError((_) => null);
   return out;
 }
 
@@ -788,9 +856,11 @@ Future<Uint8List?> _pdfImageBytes(String path, bool small) async {
     if (jpg && (!small || raw.length < 600 * 1024)) return raw;
     const maxSide = 2000;
     final buf = await ui.ImmutableBuffer.fromUint8List(raw);
-    final codec = await ui.instantiateImageCodecWithSize(buf, getTargetSize: (w, h) {
+    final codec =
+        await ui.instantiateImageCodecWithSize(buf, getTargetSize: (w, h) {
       final big = w > h ? w : h;
-      if (!small || big <= maxSide) return ui.TargetImageSize(width: w, height: h);
+      if (!small || big <= maxSide)
+        return ui.TargetImageSize(width: w, height: h);
       return ui.TargetImageSize(width: (w * maxSide / big).round());
     });
     final frame = await codec.getNextFrame();
@@ -798,7 +868,8 @@ Future<Uint8List?> _pdfImageBytes(String path, bool small) async {
     try {
       final rgba = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       if (rgba != null) {
-        final tmp = '${(await getTemporaryDirectory()).path}/pdf_${DateTime.now().microsecondsSinceEpoch}.jpg';
+        final tmp =
+            '${(await getTemporaryDirectory()).path}/pdf_${DateTime.now().microsecondsSinceEpoch}.jpg';
         try {
           await _convert.invokeMethod('encodeJpg', {
             'rgba': rgba.buffer.asUint8List(),

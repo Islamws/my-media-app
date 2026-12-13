@@ -586,6 +586,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: _clearSelection),
       title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
       actions: [
+        const ReportAction(),
         IconButton(
           icon: const Icon(Icons.more_horiz),
           tooltip: 'Actions',
@@ -680,7 +681,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (!granted) {
       return Column(children: [
-        AppBar(automaticallyImplyLeading: false, title: const Text('Video')),
+        AppBar(
+            automaticallyImplyLeading: false,
+            title: const Text('Video'),
+            actions: const [ReportAction()]),
         Expanded(child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

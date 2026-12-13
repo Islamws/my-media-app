@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
@@ -350,6 +351,7 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
             ],
           ),
           actions: [
+const ReportAction(),
             IconButton(
               tooltip: 'New folder',
               icon: const Icon(Icons.create_new_folder_outlined),

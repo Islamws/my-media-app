@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'photo_display.dart';
 import 'dart:io';
@@ -216,7 +217,10 @@ class _PhonePhotoPickerState extends State<PhonePhotoPicker> {
         if (!didPop) setState(() => _album = null);
       },
       child: Scaffold(
-        appBar: AppBar(title: Text(_album == null ? 'Choose a picture' : baseName(_album!.path))),
+        appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: Text(_album == null ? 'Choose a picture' : baseName(_album!.path))),
         body: ListenableBuilder(
           listenable: photoLibrary,
           builder: (context, _) {
@@ -386,7 +390,10 @@ class _WebCoverSearchState extends State<WebCoverSearch> {
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Cover from the internet')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Cover from the internet')),
       body: Column(
         children: [
           Padding(

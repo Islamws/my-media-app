@@ -111,6 +111,8 @@ jobs:
         run: flutter test test/video_feed_test.dart
       - name: Report sheet
         run: flutter test test/diagnostics_test.dart
+      - name: Report button everywhere
+        run: flutter test test/report_button_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.

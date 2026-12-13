@@ -1112,6 +1112,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           onPressed: () => setState(() => _selected.clear()),
         ),
         title: Text('${_selected.length} selected'),
+        actions: const [ReportAction()],
       );
     }
     final total = photoLibrary.folders.fold(0, (n, f) => n + f.photos.length);
@@ -1212,7 +1213,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (!granted) {
       return Column(children: [
-        AppBar(automaticallyImplyLeading: false, title: const Text('Photos')),
+        AppBar(
+            automaticallyImplyLeading: false,
+            title: const Text('Photos'),
+            actions: const [ReportAction()]),
         Expanded(child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),

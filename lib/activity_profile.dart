@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -132,7 +133,10 @@ class ActivityProfilePage extends StatelessWidget {
         final most = p.plays.entries.toList()
           ..sort((a, b) => b.value.compareTo(a.value));
         return Scaffold(
-            appBar: AppBar(title: const Text('Profile')),
+            appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Profile')),
             body: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
                 children: [

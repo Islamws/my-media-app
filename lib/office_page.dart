@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 
@@ -96,6 +97,7 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
       appBar: AppBar(
         title: Text(baseName(widget.path), overflow: TextOverflow.ellipsis),
         actions: [
+const ReportAction(),
           if (_editor != null)
             PopupMenuButton<String>(
               tooltip: 'Rows and columns',

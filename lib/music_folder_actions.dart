@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart' show MediaItem;
@@ -290,7 +291,10 @@ class _FolderTagPageState extends State<FolderTagPage> {
     final songs = _songs;
     final hasSub = widget.node.folders.isNotEmpty;
     return Scaffold(
-      appBar: AppBar(title: Text('Tag & rename · ${widget.node.name}')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: Text('Tag & rename · ${widget.node.name}')),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(

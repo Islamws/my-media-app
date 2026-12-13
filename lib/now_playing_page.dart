@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -224,6 +225,7 @@ class NowPlayingPage extends StatelessWidget {
         ),
         title: const Text('Now playing'),
         actions: [
+const ReportAction(),
           IconButton(
             icon: const Icon(Icons.queue_music),
             tooltip: 'Queue',

@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'global_search_page.dart';
 import 'office_page.dart';
@@ -406,6 +407,7 @@ class _DocumentsPageState extends State<DocumentsPage>
     return AppBar(
       title: const Text('Documents'),
       actions: [
+const ReportAction(),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search everything',
@@ -465,6 +467,9 @@ class _DocumentsPageState extends State<DocumentsPage>
       child: Scaffold(
         appBar: _selecting
             ? AppBar(
+        actions: [
+          const ReportAction(),
+        ],
                 leading: IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => setState(() => _selected.clear()),

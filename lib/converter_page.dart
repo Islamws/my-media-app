@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
@@ -363,7 +364,10 @@ class ConverterPage extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Converter')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Converter')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -435,6 +439,9 @@ class _PickFilePageState extends State<_PickFilePage> {
         .toList();
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],
         title: Text('Choose ${widget.title} file'),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),

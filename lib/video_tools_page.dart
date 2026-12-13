@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -588,6 +589,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
             backgroundColor: const Color(0xFF0E0E12),
             title: Text(tool.title),
             actions: [
+const ReportAction(),
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: FilledButton.icon(

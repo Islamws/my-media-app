@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'selection_bar.dart';
@@ -275,6 +276,9 @@ class _AppsPageState extends State<AppsPage> {
   PreferredSizeWidget _appBar(List<AppInfo> list) {
     if (_selecting) {
       return AppBar(
+        actions: [
+          const ReportAction(),
+        ],
         leading: IconButton(
             icon: const Icon(Icons.close), onPressed: () => setState(() => _selected.clear())),
         title: Text('${_selected.length} selected'),
@@ -289,6 +293,7 @@ class _AppsPageState extends State<AppsPage> {
             )
           : Text(_apps == null ? 'Apps' : 'Apps (${list.length})'),
       actions: [
+const ReportAction(),
         IconButton(
           icon: Icon(_searching ? Icons.close : Icons.search),
           onPressed: () => setState(() {

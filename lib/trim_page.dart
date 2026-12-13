@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -263,7 +264,10 @@ class _TrimPageState extends State<TrimPage> {
     final t = Theme.of(context).textTheme;
     final ready = _dur > 0;
     return Scaffold(
-      appBar: AppBar(title: const Text('Trim audio')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Trim audio')),
       body: !ready
           ? const Center(child: CircularProgressIndicator())
           : ListView(

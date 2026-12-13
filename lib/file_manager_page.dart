@@ -822,6 +822,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
           onPressed: () => setState(() => _selected.clear()),
         ),
         title: Text('${_selected.length} selected'),
+        actions: const [ReportAction()],
       );
     }
     final root = _root;

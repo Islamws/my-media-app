@@ -11,6 +11,7 @@ import 'resume_store.dart';
 import 'video_watch_store.dart';
 import 'video_bookmarks.dart';
 import 'activity_profile.dart';
+import 'diagnostics.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -952,6 +953,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     style: const TextStyle(color: white, fontSize: 16),
                   ),
                 ),
+                const ReportAction(),
                 PopupMenuButton<String>(
                   tooltip: 'More',
                   icon: const Icon(Icons.more_vert, color: white),

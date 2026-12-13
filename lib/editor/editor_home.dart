@@ -1,3 +1,4 @@
+import '../diagnostics.dart';
 import '../photo_display.dart';
 import 'package:flutter/material.dart';
 import '../library.dart' show baseName, titleOf;
@@ -156,7 +157,10 @@ class _EditorHomePageState extends State<EditorHomePage> {
     final scheme = Theme.of(context).colorScheme;
     final list = _projects;
     return Scaffold(
-      appBar: AppBar(title: const Text('Video editor')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Video editor')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
@@ -385,6 +389,9 @@ class _PickPageState extends State<_PickPage> {
       length: tabs,
       child: Scaffold(
         appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],
           title: Text(_picked.isEmpty ? 'Pick clips' : '${_picked.length} picked'),
           bottom: widget.photos
               ? const TabBar(tabs: [Tab(text: 'Videos'), Tab(text: 'Photos')])

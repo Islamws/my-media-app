@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -226,6 +227,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
       appBar: AppBar(
         title: const Text('Favourites'),
         actions: [
+const ReportAction(),
           IconButton(
             icon: const Icon(Icons.create_new_folder_outlined),
             tooltip: 'New collection',

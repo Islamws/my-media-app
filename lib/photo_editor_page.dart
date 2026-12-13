@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -959,6 +960,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           ),
           title: const Text('Edit photo', style: TextStyle(fontSize: 16)),
           actions: [
+const ReportAction(),
             IconButton(
               tooltip: 'Undo',
               icon: const Icon(Icons.undo),

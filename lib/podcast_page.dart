@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'package:flutter/material.dart';
 
 import 'library.dart';
@@ -105,6 +106,9 @@ class _PodcastPageState extends State<PodcastPage> {
     final feed = _feed;
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],
         title: Text(widget.podcast.name, maxLines: 1, overflow: TextOverflow.ellipsis),
       ),
       body: _loading
@@ -272,7 +276,10 @@ class PodcastDownloadsPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Saved episodes')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Saved episodes')),
       body: ListenableBuilder(
         listenable: podcastDownloads,
         builder: (context, _) {

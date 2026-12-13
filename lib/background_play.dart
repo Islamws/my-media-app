@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -233,7 +234,10 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
           ),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Keep music playing')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Keep music playing')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

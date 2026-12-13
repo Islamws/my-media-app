@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -118,6 +119,7 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
     ];
     return Scaffold(
       appBar: AppBar(title: const Text('Storage analyzer'), actions: [
+const ReportAction(),
         IconButton(
             onPressed: _loading ? null : () => _load(rescan: true),
             icon: const Icon(Icons.refresh),

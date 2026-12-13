@@ -1,3 +1,4 @@
+import '../diagnostics.dart';
 import '../activity_profile.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -828,6 +829,7 @@ class _EditorPageState extends State<EditorPage>
                   onPressed: () => Navigator.maybePop(context)),
               title: Text(_p.name, style: const TextStyle(fontSize: 16)),
               actions: [
+const ReportAction(),
                 Padding(
                   padding: const EdgeInsets.only(right: 12),
                   child: FilledButton(
@@ -2068,6 +2070,9 @@ class _SongPickerState extends State<_SongPicker> {
     ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
     return Scaffold(
       appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],
         title: TextField(
           autofocus: false,
           decoration: const InputDecoration(

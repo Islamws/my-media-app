@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'perf_panel.dart';
 import 'package:flutter/material.dart';
@@ -120,7 +121,10 @@ class _AboutPageState extends State<AboutPage> {
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('About')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('About')),
       body: ListView(
         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [

@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show ImageFilter;
@@ -211,7 +212,10 @@ class AppearancePage extends StatelessWidget {
           child: Text(s, style: t.titleSmall?.copyWith(color: scheme.primary)),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Appearance')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Appearance')),
       body: ListenableBuilder(
         listenable: appLook,
         builder: (context, _) {

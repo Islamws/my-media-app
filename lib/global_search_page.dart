@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -149,7 +150,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final scheme = Theme.of(context).colorScheme;
     final total = _songs.length + _photos.length + _videos.length + _files.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Search')),
+      appBar: AppBar(
+        actions: [
+          const ReportAction(),
+        ],title: const Text('Search')),
       body: ListenableBuilder(
         listenable: Listenable.merge([musicLibrary, photoLibrary, videoLibrary]),
         builder: (context, _) {

@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -295,6 +296,7 @@ class _PrivateFolderPageState extends State<PrivateFolderPage>
           },
         ),
         actions: [
+const ReportAction(),
           if (selecting) ...[
             IconButton(
               tooltip: 'Move back out',

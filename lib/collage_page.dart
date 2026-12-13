@@ -1,3 +1,4 @@
+import 'diagnostics.dart';
 import 'dart:io';
 import 'photo_display.dart';
 import 'dart:math' as math;
@@ -513,6 +514,7 @@ class _CollagePageState extends State<CollagePage> {
       appBar: AppBar(
         title: const Text('Collage'),
         actions: [
+const ReportAction(),
           if (_picked.length >= 2)
             TextButton(
               onPressed: () => setState(() => _picking = false),
@@ -617,6 +619,7 @@ class _CollagePageState extends State<CollagePage> {
       appBar: AppBar(
         title: const Text('Collage'),
         actions: [
+const ReportAction(),
           IconButton(
             icon: const Icon(Icons.add_photo_alternate_outlined),
             tooltip: 'Change photos',
