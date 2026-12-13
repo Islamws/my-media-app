@@ -66,6 +66,14 @@ class FavouriteStore extends ChangeNotifier {
   File? _file;
   bool _loaded = false;
 
+  /// Reads the file again, after a restore replaced it.
+  Future<void> reload() async {
+    _loaded = false;
+    _items.clear();
+    _collections.clear();
+    await load();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;

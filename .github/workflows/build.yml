@@ -75,6 +75,8 @@ jobs:
         run: flutter test test/favourites_test.dart
       - name: Global search
         run: flutter test test/global_search_test.dart
+      - name: Backup
+        run: flutter test test/backup_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

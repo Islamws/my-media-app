@@ -25,6 +25,7 @@ import 'photos_page.dart';
 import 'delete_flow.dart';
 import 'favourites.dart';
 import 'favourites_page.dart';
+import 'backup.dart';
 import 'global_search_page.dart';
 import 'video_player_page.dart';
 
@@ -854,6 +855,10 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 openGlobalSearch(context);
               case 'favourites':
                 openFavourites(context);
+              case 'backup':
+                _exportBackup();
+              case 'restore':
+                _restoreBackup();
               case 'bin':
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
@@ -881,11 +886,98 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 value: 'favourites',
                 child: ListTile(
                     leading: Icon(Icons.star_border), title: Text('Favourites'))),
+            const PopupMenuItem(
+                value: 'backup',
+                child: ListTile(
+                    leading: Icon(Icons.save_alt),
+                    title: Text('Back up settings & playlists'))),
+            const PopupMenuItem(
+                value: 'restore',
+                child: ListTile(
+                    leading: Icon(Icons.settings_backup_restore),
+                    title: Text('Restore from a backup'))),
             const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
           ],
         ),
       ],
     );
+  }
+
+  Future<void> _exportBackup() async {
+    try {
+      final file = await exportBackup();
+      if (!mounted) return;
+      final name = file.path.substring(file.path.lastIndexOf('/') + 1);
+      final folder = file.parent.path.substring(file.parent.path.lastIndexOf('/') + 1);
+      _say('Backup saved to $folder/$name');
+    } catch (e) {
+      if (!mounted) return;
+      _say("Couldn't write the backup: $e");
+    }
+  }
+
+  Future<void> _restoreBackup() async {
+    List<BackupFile> backups;
+    try {
+      backups = await findBackups();
+    } catch (_) {
+      backups = const [];
+    }
+    if (!mounted) return;
+    if (backups.isEmpty) {
+      _say('No backup files found. Backups are saved in the Download folder.');
+      return;
+    }
+    final picked = await showModalBottomSheet<BackupFile>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(
+              title: Text('Restore from a backup'),
+              subtitle: Text(
+                  'Playlists and favourites are merged with what is on the phone. '
+                  'Everything else is replaced.'),
+            ),
+            for (final backup in backups.take(20))
+              ListTile(
+                leading: const Icon(Icons.settings_backup_restore),
+                title: Text(backup.name),
+                subtitle: Text(backup.error ??
+                    '${backup.playlists} playlists · ${backup.stars} favourites · ${_dateText(backup.modified)}'),
+                enabled: backup.error == null,
+                onTap: () => Navigator.of(context).pop(backup),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final result = await importBackup(File(picked.path));
+    if (!mounted) return;
+    if (result.error != null) {
+      _say(result.error!);
+      return;
+    }
+    final parts = [
+      if (result.playlists > 0) '${result.playlists} new playlists',
+      if (result.stars > 0) '${result.stars} new favourites',
+    ];
+    _say(parts.isEmpty
+        ? 'Restored. Everything was already on the phone.'
+        : 'Restored ${parts.join(' and ')}. Reopen the app to see the restored look settings.');
+  }
+
+  String _dateText(DateTime d) =>
+      '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+  void _say(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   /// Storage and shortcut chips at the top of a storage's main folder.

@@ -34,6 +34,13 @@ class PlaylistStore extends ChangeNotifier {
     return null;
   }
 
+  /// Reads the file again, after a restore replaced it.
+  Future<void> reload() async {
+    _loaded = false;
+    items.clear();
+    await load();
+  }
+
   Future<void> load() async {
     if (_loaded) return;
     _loaded = true;
