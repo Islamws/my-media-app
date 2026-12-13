@@ -898,6 +898,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 ),
               if (_showControls)
                 _locked ? _lockOverlay() : _controlsOverlay(),
+              // The Report button lives above the video and outside the
+              // controls that fade: it stays drawn and tappable the whole time
+              // the player is open, and its tap never reaches the surface.
+              Positioned(
+                top: 0,
+                right: 0,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6, right: 6),
+                    child: Material(
+                      color: Colors.black26,
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: ReportAction(color: Colors.white, size: 22),
+                    ),
+                  ),
+                ),
+              ),
             ],
           );
         },
@@ -953,7 +971,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     style: const TextStyle(color: white, fontSize: 16),
                   ),
                 ),
-                const ReportAction(),
                 PopupMenuButton<String>(
                   tooltip: 'More',
                   icon: const Icon(Icons.more_vert, color: white),

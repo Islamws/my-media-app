@@ -47,7 +47,10 @@ Future<void> saveReportPref(bool on) async {
 /// The bug button for any top bar. It disappears by itself when the switch is
 /// off, so every screen only has to drop this one widget into its actions.
 class ReportAction extends StatelessWidget {
-  const ReportAction({super.key});
+  /// Some bars are dark (the video player); the icon has to be white there.
+  final Color? color;
+  final double size;
+  const ReportAction({super.key, this.color, this.size = 24});
 
   @override
   Widget build(BuildContext context) {
@@ -58,11 +61,12 @@ class ReportAction extends StatelessWidget {
         // Same size, colour and weight as the icons it sits beside: a filled
         // glyph at the bar's own colour, not a faint outline that reads as
         // disabled next to a crisp search icon.
-        final colour = IconTheme.of(context).color ??
+        final colour = color ??
+            IconTheme.of(context).color ??
             Theme.of(context).colorScheme.onSurface;
         return IconButton(
           icon: Icon(Icons.bug_report, color: colour),
-          iconSize: IconTheme.of(context).size ?? 24,
+          iconSize: size,
           tooltip: 'Report',
           onPressed: () => showDiagnostics(context),
         );
