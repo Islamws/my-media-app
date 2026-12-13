@@ -1,7 +1,8 @@
 import 'dart:async';
-import 'tab_home.dart';
+
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
 import 'library.dart' show player;
 
 const _home = 'https://music.youtube.com/';
@@ -25,32 +26,27 @@ if (!window.__allInOne) {
 const _pauseJs =
     "document.querySelectorAll('video,audio').forEach(function(m){m.pause();});";
 
-/// The YouTube Music website inside the app. It loads the first time the tab
-/// is opened and then stays alive, so music keeps playing while you switch
-/// to other tabs.
-class YtMusicPage extends StatefulWidget {
+/// The YouTube Music website, kept alive so music keeps playing while you
+/// switch to other parts of the app.
+class YtMusicWebView extends StatefulWidget {
   final bool isActive;
-  const YtMusicPage({super.key, required this.isActive});
+  const YtMusicWebView({super.key, required this.isActive});
 
   @override
-  State<YtMusicPage> createState() => _YtMusicPageState();
+  State<YtMusicWebView> createState() => YtMusicWebViewState();
 }
 
-class _YtMusicPageState extends State<YtMusicPage> {
+class YtMusicWebViewState extends State<YtMusicWebView> {
   WebViewController? _web;
   int _progress = 0;
   bool _canGoBack = false;
   bool _failed = false;
   StreamSubscription<bool>? _playing;
-  late final VoidCallback _homeL;
 
   @override
   void initState() {
     super.initState();
     if (widget.isActive) _start();
-    _homeL = tabHome.listen('yt', () {
-      if (_canGoBack) _web?.loadRequest(Uri.parse(_home));
-    });
     // When our own player starts a song, pause YouTube Music.
     _playing = player.playingStream.listen((on) {
       if (on) _web?.runJavaScript(_pauseJs).catchError((_) {});
@@ -58,17 +54,26 @@ class _YtMusicPageState extends State<YtMusicPage> {
   }
 
   @override
-  void didUpdateWidget(YtMusicPage old) {
+  void didUpdateWidget(YtMusicWebView old) {
     super.didUpdateWidget(old);
     if (widget.isActive && _web == null) _start();
   }
 
   @override
   void dispose() {
-    tabHome.removeListener(_homeL);
     _playing?.cancel();
     super.dispose();
   }
+
+  /// Takes the site back to its home page.
+  void goHome() {
+    _web?.loadRequest(Uri.parse(_home));
+  }
+
+  /// False when there is nowhere to go back to inside the site.
+  bool get canGoBack => _canGoBack;
+
+  void back() => _web?.goBack();
 
   void _start() {
     final c = WebViewController();
@@ -94,9 +99,11 @@ class _YtMusicPageState extends State<YtMusicPage> {
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
         },
-        // Links that want another app (intent://, market://...) are ignored;
-        // the site works fine without them.
-        onNavigationRequest: (r) => r.url.startsWith('http')
+        // Only secure addresses are ever loaded here: plain http is refused
+        // even though the radio player is allowed to reach it. Links that
+        // want another app (intent://, market://...) are ignored; the site
+        // works fine without them.
+        onNavigationRequest: (r) => r.url.toLowerCase().startsWith('https://')
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
       ))
@@ -117,48 +124,37 @@ class _YtMusicPageState extends State<YtMusicPage> {
   @override
   Widget build(BuildContext context) {
     final web = _web;
-    final bottom = MediaQuery.paddingOf(context).bottom; // space for the bottom bar
-    return PopScope(
-      canPop: !widget.isActive || !_canGoBack,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _web?.goBack();
-      },
-      child: Container(
-        color: Colors.black,
-        padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: bottom),
-        child: web == null
-            ? const SizedBox.shrink()
-            : Stack(
-                children: [
-                  WebViewWidget(controller: web),
-                  if (_progress < 100)
-                    LinearProgressIndicator(value: _progress / 100, minHeight: 2),
-                  if (_failed)
-                    Positioned.fill(
-                      child: ColoredBox(
-                        color: Colors.black,
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.wifi_off, size: 56),
-                              const SizedBox(height: 12),
-                              const Text("Couldn't open YouTube Music.\nCheck your internet connection.",
-                                  textAlign: TextAlign.center),
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _reload,
-                                icon: const Icon(Icons.refresh),
-                                label: const Text('Try again'),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+    if (web == null) return const SizedBox.shrink();
+    return Stack(
+      children: [
+        WebViewWidget(controller: web),
+        if (_progress < 100)
+          LinearProgressIndicator(value: _progress / 100, minHeight: 2),
+        if (_failed)
+          Positioned.fill(
+            child: ColoredBox(
+              color: Colors.black,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.wifi_off, size: 56),
+                    const SizedBox(height: 12),
+                    const Text(
+                        "Couldn't open YouTube Music.\nCheck your internet connection.",
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      onPressed: _reload,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Try again'),
                     ),
-                ],
+                  ],
+                ),
               ),
-      ),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -27,6 +27,10 @@ dependencies:
   url_launcher: ^6.3.0
   package_info_plus: ^10.0.0
 
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
 flutter:
   uses-material-design: true
   assets:
