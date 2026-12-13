@@ -99,9 +99,11 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
         },
-        // Links that want another app (intent://, market://...) are ignored;
-        // the site works fine without them.
-        onNavigationRequest: (r) => r.url.startsWith('http')
+        // Only secure addresses are ever loaded here: plain http is refused
+        // even though the radio player is allowed to reach it. Links that
+        // want another app (intent://, market://...) are ignored; the site
+        // works fine without them.
+        onNavigationRequest: (r) => r.url.toLowerCase().startsWith('https://')
             ? NavigationDecision.navigate
             : NavigationDecision.prevent,
       ))

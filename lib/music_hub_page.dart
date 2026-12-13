@@ -673,7 +673,8 @@ class _RadioSectionState extends State<_RadioSection> {
   }
 
   void _play(RadioStation s) {
-    playStream(s.url, title: s.name, subtitle: s.detail, artUrl: s.favicon);
+    playStream(s.url,
+        title: s.name, subtitle: s.detail, artUrl: s.favicon, allowHttp: true);
   }
 
   @override

@@ -73,8 +73,10 @@ if '<!-- Open with files -->' not in s:
 
 s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
 
-# Many internet radio stations stream over plain http, which Android blocks
-# for apps unless the app says otherwise.
+# Many internet radio stations stream over plain http, which Android blocks for
+# apps unless the app says otherwise. Android has no per-request opt-in, so the
+# allowance is app-wide; the app itself only ever sends the radio player over
+# plain http (the YouTube page and every other request are https only).
 if 'android:usesCleartextTraffic' not in s:
     s = re.sub(r'<application\b', '<application\n        android:usesCleartextTraffic="true"', s, count=1)
 

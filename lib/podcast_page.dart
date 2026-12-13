@@ -54,7 +54,17 @@ class _PodcastPageState extends State<PodcastPage> {
     }
   }
 
+  void _tell(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
   Future<void> _play(PodcastEpisode e) async {
+    if (!e.url.toLowerCase().startsWith('https://')) {
+      _tell('This episode is only offered over an insecure address, so it was not opened.');
+      return;
+    }
     final saved = podcastDownloads.byUrl(e.url);
     if (saved != null) {
       await playQueue(
@@ -63,15 +73,23 @@ class _PodcastPageState extends State<PodcastPage> {
       );
       return;
     }
-    await playStream(
-      e.url,
-      title: e.title,
-      subtitle: widget.podcast.name,
-      artUrl: widget.podcast.artwork,
-    );
+    try {
+      await playStream(
+        e.url,
+        title: e.title,
+        subtitle: widget.podcast.name,
+        artUrl: widget.podcast.artwork,
+      );
+    } on NetError catch (error) {
+      _tell(error.message);
+    }
   }
 
   Future<void> _download(PodcastEpisode e) async {
+    if (!e.url.toLowerCase().startsWith('https://')) {
+      _tell('This episode is only offered over an insecure address, so it was not saved.');
+      return;
+    }
     final done = await podcastDownloads.download(widget.podcast, e);
     if (!mounted) return;
     final message = done != null

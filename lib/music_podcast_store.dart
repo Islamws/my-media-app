@@ -94,6 +94,11 @@ class PodcastDownloads extends ChangeNotifier {
   /// phone's music folders.
   Future<DownloadedEpisode?> download(Podcast p, PodcastEpisode ep) async {
     await load();
+    if (!ep.url.toLowerCase().startsWith('https://')) {
+      errors[ep.url] = 'This episode is only offered over an insecure address';
+      notifyListeners();
+      return null;
+    }
     if (isDownloaded(ep.url)) return byUrl(ep.url);
     final dir = _dir;
     if (dir == null) return null;

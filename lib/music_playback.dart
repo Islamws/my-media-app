@@ -4,6 +4,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import 'library.dart';
+import 'net_json.dart';
 
 /// Plays something that is not a file on the phone: a radio stream or a
 /// podcast episode. [title] and [subtitle] go to the notification.
@@ -12,7 +13,12 @@ Future<void> playStream(
   required String title,
   String? subtitle,
   String? artUrl,
+  bool allowHttp = false,
 }) async {
+  final scheme = Uri.tryParse(url)?.scheme.toLowerCase() ?? '';
+  if (scheme != 'https' && !(allowHttp && scheme == 'http')) {
+    throw const NetError('This address is not secure, so it was not opened');
+  }
   miniPlayerClosed.value = false;
   Uri? art;
   if (artUrl != null && artUrl.toLowerCase().startsWith('http')) {
