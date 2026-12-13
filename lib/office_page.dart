@@ -4,6 +4,7 @@ import 'package:open_filex/open_filex.dart';
 import 'file_manager_page.dart' show fileExt;
 import 'library.dart' show baseName;
 import 'office_reader.dart';
+import 'xlsx_editor.dart';
 
 /// True for the document types the app can show on its own.
 bool canPreviewOffice(String path) {
@@ -30,6 +31,12 @@ class OfficePreviewPage extends StatefulWidget {
 class _OfficePreviewPageState extends State<OfficePreviewPage> {
   late Future<void> _load;
   Workbook? _workbook;
+  XlsxEditor? _editor;
+  int _selRow = 0;
+  int _selCol = 0;
+  double _zoom = 1.0;
+  bool _warnedStructure = false;
+  bool _saving = false;
   List<String>? _paragraphs;
   List<Slide>? _slides;
   String? _error;
@@ -47,9 +54,15 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
     try {
       switch (_ext) {
         case 'xlsx':
-          final workbook = await readXlsx(widget.path);
-          _workbook = workbook;
-          _error = workbook.error;
+          final editor = await XlsxEditor.open(widget.path);
+          if (editor == null || editor.error != null || editor.sheets.isEmpty) {
+            // Fall back to the read-only reader, which explains itself better.
+            final workbook = await readXlsx(widget.path);
+            _workbook = workbook;
+            _error = workbook.error;
+          } else {
+            _editor = editor;
+          }
         case 'docx':
           _paragraphs = await readDocx(widget.path);
         case 'pptx':
@@ -83,6 +96,18 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
       appBar: AppBar(
         title: Text(baseName(widget.path), overflow: TextOverflow.ellipsis),
         actions: [
+          if (_editor != null)
+            PopupMenuButton<String>(
+              tooltip: 'Rows and columns',
+              icon: const Icon(Icons.table_rows_outlined),
+              onSelected: (what) => _structure(what),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'row+', child: Text('Add row above')),
+                PopupMenuItem(value: 'row-', child: Text('Delete this row')),
+                PopupMenuItem(value: 'col+', child: Text('Add column left')),
+                PopupMenuItem(value: 'col-', child: Text('Delete this column')),
+              ],
+            ),
           IconButton(
             tooltip: 'Open with another app',
             icon: const Icon(Icons.open_in_new),
@@ -103,6 +128,7 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
               onOpenElsewhere: _openElsewhere,
             );
           }
+          if (_editor != null) return _buildEditor(_editor!);
           if (_workbook != null) return _buildWorkbook(_workbook!);
           if (_paragraphs != null) return _buildDocument(_paragraphs!);
           if (_slides != null) return _buildDeck(_slides!);
@@ -116,6 +142,195 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
   }
 
   // ------------------------------------------------------------ workbook
+
+  // ------------------------------------------------------ editable workbook
+
+  Future<void> _editCell(XlsxEditor editor, int row, int column) async {
+    final sheet = editor.sheets[_sheet];
+    final current = row < sheet.rows.length && column < sheet.rows[row].length
+        ? sheet.rows[row][column].value
+        : '';
+    final controller = TextEditingController(text: current);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${XlsxEditor.columnName(column)}${row + 1}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+              hintText: 'Value', border: OutlineInputBorder()),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: const Text('Set')),
+        ],
+      ),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
+    if (value == null || !mounted) return;
+    setState(() {
+      editor.setCell(_sheet, row, column, value);
+      _selRow = row;
+      _selCol = column;
+    });
+  }
+
+  /// Row and column changes can move data away from what a formula points at,
+  /// so the user hears it once.
+  Future<bool> _confirmStructure() async {
+    if (_warnedStructure) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Formulas stay as they are'),
+        content: const Text(
+            'Adding or removing a row or column moves the cells, but formulas '
+            'and merged cells keep pointing where they did. A copy of the file '
+            'as it was is saved before every change, so nothing is lost.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continue')),
+        ],
+      ),
+    );
+    if (ok == true) _warnedStructure = true;
+    return ok == true;
+  }
+
+  Future<void> _structure(String what) async {
+    final editor = _editor;
+    if (editor == null) return;
+    if (!await _confirmStructure()) return;
+    if (!mounted) return;
+    setState(() {
+      switch (what) {
+        case 'row+':
+          editor.insertRow(_sheet, _selRow);
+        case 'row-':
+          editor.deleteRow(_sheet, _selRow);
+          if (_selRow > 0) _selRow--;
+        case 'col+':
+          editor.insertColumn(_sheet, _selCol);
+        case 'col-':
+          editor.deleteColumn(_sheet, _selCol);
+          if (_selCol > 0) _selCol--;
+      }
+    });
+  }
+
+  Future<void> _save() async {
+    final editor = _editor;
+    if (editor == null || !editor.isDirty || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final backup = await editor.save();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text('Saved. The old version is kept as '
+                '"${backup.path.split('/').last}"')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text("Couldn't save: $e")));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Widget _buildEditor(XlsxEditor editor) {
+    final sheet = editor.sheets[_sheet.clamp(0, editor.sheets.length - 1)];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (editor.sheets.length > 1)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              children: [
+                for (var i = 0; i < editor.sheets.length; i++)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8, top: 6, bottom: 6),
+                    child: ChoiceChip(
+                      label: Text(editor.sheets[i].name),
+                      selected: i == _sheet,
+                      onSelected: (_) => setState(() {
+                        _sheet = i;
+                        _selRow = 0;
+                        _selCol = 0;
+                      }),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        Expanded(
+          child: GestureDetector(
+            onScaleUpdate: (details) {
+              if (details.scale == 1.0) return;
+              setState(() =>
+                  _zoom = (_zoom * details.scale).clamp(0.5, 2.0));
+            },
+            child: _EditGrid(
+              rows: [
+                for (final row in sheet.rows) [for (final cell in row) cell.value]
+              ],
+              columns: sheet.columns,
+              zoom: _zoom,
+              selected: (_selRow, _selCol),
+              onTapCell: (row, column) => _editCell(editor, row, column),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(8, 4, 8, 8 + MediaQuery.paddingOf(context).bottom),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: 'Zoom out',
+                icon: const Icon(Icons.zoom_out),
+                onPressed: () => setState(() => _zoom = (_zoom - 0.15).clamp(0.5, 2.0)),
+              ),
+              Text('${(_zoom * 100).round()}%',
+                  style: Theme.of(context).textTheme.bodySmall),
+              IconButton(
+                tooltip: 'Zoom in',
+                icon: const Icon(Icons.zoom_in),
+                onPressed: () => setState(() => _zoom = (_zoom + 0.15).clamp(0.5, 2.0)),
+              ),
+              const Spacer(),
+              Text('${XlsxEditor.columnName(_selCol)}${_selRow + 1}',
+                  style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                onPressed: editor.isDirty && !_saving ? _save : null,
+                icon: _saving
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.save_outlined, size: 18),
+                label: const Text('Save'),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _buildWorkbook(Workbook workbook) {
     final sheet = workbook.sheets[_sheet.clamp(0, workbook.sheets.length - 1)];
@@ -219,6 +434,97 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
           ),
         );
       },
+    );
+  }
+}
+
+/// The editable grid: the same shape as the read-only one, but a tap picks a
+/// cell and the zoom changes how much of the sheet fits.
+class _EditGrid extends StatelessWidget {
+  final List<List<String>> rows;
+  final int columns;
+  final double zoom;
+  final (int, int) selected;
+  final void Function(int row, int column) onTapCell;
+
+  const _EditGrid({
+    required this.rows,
+    required this.columns,
+    required this.zoom,
+    required this.selected,
+    required this.onTapCell,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final cellWidth = 132.0 * zoom;
+    final rowHeight = 40.0 * zoom;
+    const gutter = 44.0;
+    final cols = columns < 1 ? 1 : columns;
+    final count = rows.isEmpty ? 1 : rows.length;
+    return Scrollbar(
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: SizedBox(
+          width: gutter + cols * cellWidth,
+          child: ListView.builder(
+            itemCount: count,
+            itemExtent: rowHeight,
+            itemBuilder: (context, index) {
+              final row = index < rows.length ? rows[index] : const <String>[];
+              return Container(
+                decoration: BoxDecoration(
+                  border: Border(
+                      bottom: BorderSide(color: scheme.outlineVariant, width: 0.5)),
+                  color: index.isEven
+                      ? scheme.surfaceContainerHighest.withValues(alpha: 0.25)
+                      : null,
+                ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: gutter,
+                      child: Text('${index + 1}',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodySmall
+                              ?.copyWith(color: scheme.onSurfaceVariant)),
+                    ),
+                    for (var c = 0; c < cols; c++)
+                      GestureDetector(
+                        onTap: () => onTapCell(index, c),
+                        child: Container(
+                          width: cellWidth,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          alignment: Alignment.centerLeft,
+                          decoration: BoxDecoration(
+                            border: Border(
+                                left: BorderSide(
+                                    color: scheme.outlineVariant, width: 0.5)),
+                            color: selected.$1 == index && selected.$2 == c
+                                ? scheme.primary.withValues(alpha: 0.22)
+                                : null,
+                          ),
+                          child: Text(
+                            c < row.length ? row[c] : '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontSize: 14 * zoom.clamp(0.7, 1.4)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

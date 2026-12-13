@@ -58,6 +58,54 @@ void main() {
     expect(find.text('1'), findsWidgets); // the row number gutter
   });
 
+  testWidgets('a workbook opens as an editor: tap a cell, change it, save',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('office_edit_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/budget.xlsx';
+    File(path).writeAsBytesSync(_zip({
+      'xl/workbook.xml': '''<?xml version="1.0"?>
+<workbook xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets><sheet name="Budget" sheetId="1" r:id="rId1"/></sheets>
+</workbook>''',
+      'xl/_rels/workbook.xml.rels': '''<?xml version="1.0"?>
+<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>''',
+      'xl/worksheets/sheet1.xml': '''<?xml version="1.0"?>
+<worksheet><sheetData>
+  <row r="1"><c r="A1" t="inlineStr"><is><t>Rent</t></is></c><c r="B1"><v>4500</v></c></row>
+</sheetData></worksheet>''',
+    }));
+
+    await tester.runAsync(() async {
+      await tester.pumpWidget(MaterialApp(home: OfficePreviewPage(path: path)));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+
+    expect(find.text('Rent'), findsWidgets);
+    expect(find.text('4500'), findsWidgets);
+    expect(find.text('Save'), findsOneWidget);
+
+    // Tap the value cell and change it.
+    await tester.tap(find.text('4500').first);
+    // A text field's blinking cursor never settles, so pump by hand.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('B1'), findsWidgets);
+    await tester.enterText(find.byType(TextField), '5200');
+    await tester.tap(find.text('Set'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('5200'), findsWidgets);
+
+    // Save writes the file and keeps the old one.
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    final names = dir.listSync().map((e) => e.path.split('/').last).toList();
+    expect(names.any((n) => n.contains('before edit')), isTrue);
+  });
+
   testWidgets('a file the app cannot read says so, with a way out', (tester) async {
     final dir = Directory.systemTemp.createTempSync('office_bad_');
     addTearDown(() => dir.deleteSync(recursive: true));
