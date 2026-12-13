@@ -34,7 +34,12 @@ void main() {
 </sheetData></worksheet>''',
     }));
 
-    final workbook = await readXlsx(path);
+    // A widget first: the engine needs a frame before it can raster anything.
+    await tester.pumpWidget(const SizedBox());
+    late final Workbook workbook;
+    await tester.runAsync(() async {
+      workbook = await readXlsx(path);
+    });
     final sheet = workbook.sheets.first;
     final rows = sheet.rows;
     final columns = sheet.columns;

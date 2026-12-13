@@ -5,7 +5,84 @@ import 'converter.dart';
 import 'documents_page.dart' show DocFile, scanDocuments;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate;
 import 'library.dart' show baseName;
+import 'office_pdf.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage, photoLibrary;
+import 'package:open_filex/open_filex.dart';
+import 'package:share_plus/share_plus.dart';
+
+
+/// Turns a workbook or a document into a PDF next to the original.
+Future<void> startOfficeToPdf(BuildContext context, String path,
+    {required bool excel}) async {
+  final progress = ValueNotifier<int>(0);
+  showDialog(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        title: const Text('Making the PDF...'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(baseName(path), maxLines: 2, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 16),
+            const LinearProgressIndicator(),
+            const SizedBox(height: 8),
+            ValueListenableBuilder<int>(
+              valueListenable: progress,
+              builder: (_, page, __) =>
+                  Text(page <= 0 ? 'Reading the file...' : '$page pages'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  File? out;
+  String? error;
+  try {
+    out = excel
+        ? await xlsxToPdf(path, onPage: (p) => progress.value = p)
+        : await docxToPdf(path, onPage: (p) => progress.value = p);
+  } on FormatException catch (e) {
+    error = e.message;
+  } catch (e) {
+    error = "Couldn't make the PDF: $e";
+  }
+  if (!context.mounted) return;
+  Navigator.of(context).pop();
+  progress.dispose();
+  if (error != null || out == null) {
+    _message(context, error ?? "Couldn't make the PDF");
+    return;
+  }
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Saved'),
+      content: Text('${out!.path.replaceFirst('/storage/emulated/0/', '')}\n\n'
+          'It is in the same folder as the original.'),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            OpenFilex.open(out!.path);
+          },
+          child: const Text('Open'),
+        ),
+        FilledButton(
+          onPressed: () {
+            Navigator.pop(ctx);
+            SharePlus.instance.share(ShareParams(files: [XFile(out!.path)]));
+          },
+          child: const Text('Share'),
+        ),
+      ],
+    ),
+  );
+}
 
 /// Asks for quality/format, converts [path] with a progress dialog, then
 /// shows the result. If the user taps "Open folder", [onShowFolder] gets the
@@ -258,6 +335,33 @@ class ConverterPage extends StatelessWidget {
       );
     }
 
+    Widget pdfCard(Kind kind, String title, String subtitle, Set<String> exts,
+        {required bool excel}) {
+      final (icon, color) = kindLook(kind);
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.18),
+            child: Icon(icon, color: color),
+          ),
+          title: Text(title),
+          subtitle: Text(subtitle),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final picked = await Navigator.of(context).push<String>(
+              MaterialPageRoute(
+                builder: (_) => _PickFilePage(
+                    title: title, exts: exts, roots: roots, pickOnly: true),
+              ),
+            );
+            if (picked == null || !context.mounted) return;
+            await startOfficeToPdf(context, picked, excel: excel);
+          },
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(title: const Text('Converter')),
       body: ListView(
@@ -269,6 +373,11 @@ class ConverterPage extends StatelessWidget {
           card(Kind.pdf, 'PDF', 'Every page becomes an image', {'pdf'}),
           card(Kind.doc, 'Word', '.docx files', {'docx'}),
           card(Kind.sheet, 'Excel', '.xlsx and .csv files', {'xlsx', 'csv'}),
+          const SizedBox(height: 16),
+          Text('Turn a workbook or a document into a PDF.', style: t.bodyMedium),
+          const SizedBox(height: 12),
+          pdfCard(Kind.sheet, 'Excel → PDF', '.xlsx files', {'xlsx'}, excel: true),
+          pdfCard(Kind.doc, 'Word → PDF', '.docx files', {'docx'}, excel: false),
           const SizedBox(height: 8),
           Text(
             'Images are saved in AllInOne/Converted and also show up in Photos.\n'
@@ -287,7 +396,16 @@ class _PickFilePage extends StatefulWidget {
   final String title;
   final Set<String> exts;
   final List<String> roots;
-  const _PickFilePage({required this.title, required this.exts, required this.roots});
+
+  /// When true the page only hands back the file the user tapped.
+  final bool pickOnly;
+
+  const _PickFilePage({
+    required this.title,
+    required this.exts,
+    required this.roots,
+    this.pickOnly = false,
+  });
 
   @override
   State<_PickFilePage> createState() => _PickFilePageState();
@@ -356,7 +474,9 @@ class _PickFilePageState extends State<_PickFilePage> {
                       title: Text(f.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text('${fmSize(f.size)}  ·  ${fmDate(f.modified)}  ·  ${baseName(f.folder)}',
                           maxLines: 1, overflow: TextOverflow.ellipsis),
-                      onTap: () => startConvert(context, f.path,
+                      onTap: () => widget.pickOnly
+                          ? Navigator.of(context).pop(f.path)
+                          : startConvert(context, f.path,
                           onShowFolder: (folder) => Navigator.of(context).pop(folder)),
                     );
                   },
