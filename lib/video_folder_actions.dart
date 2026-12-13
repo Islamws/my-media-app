@@ -237,6 +237,7 @@ Future<void> _delete(BuildContext context, String dir, int count, void Function(
 Future<void> showVideoActions(BuildContext context, List<String> paths, {
   required int bytes,
   VoidCallback? onPlay,
+  VoidCallback? onSelect,
   VoidCallback? onSelectAll,
   VoidCallback? onClearSelection,
   VoidCallback? onFinished,
@@ -250,6 +251,7 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
     if (path != null) (Icons.movie_edit, 'Edit in video editor', 'edit')
     else (Icons.movie_edit, 'Make a video', 'make'),
     if (path != null) (Icons.open_in_new, 'Open with another app', 'open'),
+    if (onSelect != null) (Icons.check_circle_outline, 'Select', 'select'),
     (Icons.share_outlined, 'Share', 'share'),
     (Icons.copy, 'Copy', 'copy'),
     (Icons.content_cut, 'Cut', 'move'),
@@ -316,6 +318,8 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       await shareVideos(paths);
     case 'open':
       await OpenFilex.open(path!);
+    case 'select':
+      onSelect?.call();
     case 'rename':
       if (await renameVideo(context, path!)) onFinished?.call();
     case 'copy':
