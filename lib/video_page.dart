@@ -545,8 +545,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             final i = _shown.indexWhere((x) => x.path == f.path);
             if (i >= 0) _openFeed(_shown, i);
           }),
-          PeekAction(Icons.movie_edit, 'Video tools',
-              () => showVideoTools(context, f.path)),
           PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
           PeekAction(Icons.delete_outline, 'Delete', () {
             binPaths(context, [f.path],
