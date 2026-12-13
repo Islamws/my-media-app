@@ -27,6 +27,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'backup.dart';
 import 'global_search_page.dart';
+import 'private_files.dart';
 import 'video_player_page.dart';
 
 const String _internal = '/storage/emulated/0';
@@ -740,6 +741,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
       SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
       SelAction(Icons.delete_outline, 'Delete', () => _delete(_selected.toList()), danger: true),
       SelAction(Icons.folder_zip_outlined, 'ZIP', () => _compress(_selected.toList())),
+      SelAction(Icons.lock_outline, 'Private', () => _moveToPrivate(_selected.toList())),
       if (one != null) SelAction(Icons.drive_file_rename_outline, 'Rename', () => _rename(_selected.first)),
       if (one != null) SelAction(Icons.info_outline, 'Details', () => _details(one)),
     ];
@@ -859,6 +861,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 _exportBackup();
               case 'restore':
                 _restoreBackup();
+              case 'private':
+                openPrivateFolder(context).then((_) => _load(keepScroll: true));
               case 'bin':
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
@@ -887,6 +891,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 child: ListTile(
                     leading: Icon(Icons.star_border), title: Text('Favourites'))),
             const PopupMenuItem(
+                value: 'private',
+                child: ListTile(
+                    leading: Icon(Icons.lock_outline),
+                    title: Text('Private folder'))),
+            const PopupMenuItem(
                 value: 'backup',
                 child: ListTile(
                     leading: Icon(Icons.save_alt),
@@ -901,6 +910,17 @@ class _FileManagerPageState extends State<FileManagerPage> {
         ),
       ],
     );
+  }
+
+  Future<void> _moveToPrivate(List<String> paths) async {
+    final moved = await moveToPrivate(context, paths);
+    if (!mounted) return;
+    if (moved == 0) return; // cancelled, or nothing could be moved
+    setState(_selected.clear);
+    _load(keepScroll: true);
+    _say(moved == 1
+        ? 'Moved to the private folder'
+        : 'Moved $moved files to the private folder');
   }
 
   Future<void> _exportBackup() async {

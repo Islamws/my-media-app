@@ -77,6 +77,8 @@ jobs:
         run: flutter test test/global_search_test.dart
       - name: Backup
         run: flutter test test/backup_test.dart
+      - name: Private folder
+        run: flutter test test/private_files_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do
