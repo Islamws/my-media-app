@@ -118,6 +118,11 @@ bool isStreamItem(MediaItem? item) {
   return id != null && !id.startsWith('/');
 }
 
+/// True only for live radio: it has no length, so it gets a LIVE marker
+/// instead of a seek bar. A podcast episode is a stream too, but it has a
+/// length and behaves like a song.
+bool isLiveItem(MediaItem? item) => item?.extras?['live'] == true;
+
 /// The order used by both the folder list and the Now playing sheet.
 int compareFolderSongs(Track a, Track b) {
   final title = a.title.toLowerCase().compareTo(b.title.toLowerCase());

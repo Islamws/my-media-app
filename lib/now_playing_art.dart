@@ -23,6 +23,7 @@ class ArtworkPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final live = isLiveItem(media);
     final stream = isStreamItem(media);
     final file = track?.cover ?? artworkFileOf(media);
     final web = artworkUrlOf(media);
@@ -32,11 +33,20 @@ class ArtworkPanel extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(stream ? Icons.radio : Icons.music_note,
-              size: 110, color: scheme.primary),
-          if (stream) ...[
+          Icon(live
+              ? Icons.radio
+              : stream
+                  ? Icons.podcasts
+                  : Icons.music_note,
+              size: 110,
+              color: scheme.primary),
+          if (live) ...[
             const SizedBox(height: 10),
             Text('Live radio',
+                style: TextStyle(color: scheme.onSurfaceVariant)),
+          ] else if (stream) ...[
+            const SizedBox(height: 10),
+            Text('Podcast episode',
                 style: TextStyle(color: scheme.onSurfaceVariant)),
           ] else if (track != null) ...[
             const SizedBox(height: 8),

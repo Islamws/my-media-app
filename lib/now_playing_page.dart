@@ -257,6 +257,7 @@ class NowPlayingPage extends StatelessWidget {
             const SizedBox(height: 20),
             StreamBuilder<SequenceState?>(
               stream: player.sequenceStateStream,
+              initialData: player.sequenceState,
               builder: (context, snap) {
                 final tag = snap.data?.currentSource?.tag;
                 final title = tag is MediaItem ? tag.title : '';
@@ -285,7 +286,7 @@ class NowPlayingPage extends StatelessWidget {
               initialData: player.sequenceState,
               builder: (context, seqSnap) {
                 final tag = seqSnap.data?.currentSource?.tag;
-                if (tag is MediaItem && isStreamItem(tag)) {
+                if (tag is MediaItem && isLiveItem(tag)) {
                   return const _LiveLine();
                 }
                 return StreamBuilder<Duration>(
@@ -293,9 +294,8 @@ class NowPlayingPage extends StatelessWidget {
               builder: (context, ps) {
                 final total = player.duration ?? Duration.zero;
                 final pos = ps.data ?? Duration.zero;
-                final maxMs = total.inMilliseconds > 0
-                    ? total.inMilliseconds.toDouble()
-                    : 1.0;
+                final known = total.inMilliseconds > 0;
+                final maxMs = known ? total.inMilliseconds.toDouble() : 1.0;
                 final value =
                     pos.inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
                 return Column(
@@ -303,7 +303,7 @@ class NowPlayingPage extends StatelessWidget {
                     Slider(
                       value: value,
                       max: maxMs,
-                      onChanged: total.inMilliseconds > 0
+                      onChanged: known
                           ? (v) => player.seek(Duration(milliseconds: v.round()))
                           : null,
                     ),
@@ -311,7 +311,10 @@ class NowPlayingPage extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [Text(_fmt(pos)), Text(_fmt(total))],
+                        children: [
+                          Text(_fmt(pos)),
+                          Text(known ? _fmt(total) : ''),
+                        ],
                       ),
                     ),
                   ],
@@ -595,11 +598,11 @@ class _SkipButton extends StatelessWidget {
       initialData: player.sequenceState,
       builder: (context, snap) {
         final tag = snap.data?.currentSource?.tag;
-        final stream = tag is MediaItem && isStreamItem(tag);
+        final live = tag is MediaItem && isLiveItem(tag);
         return IconButton(
           iconSize: 40,
           icon: Icon(forward ? Icons.skip_next : Icons.skip_previous),
-          onPressed: stream
+          onPressed: live
               ? null
               : (forward ? player.seekToNext : player.seekToPrevious),
         );

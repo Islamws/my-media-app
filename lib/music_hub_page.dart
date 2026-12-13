@@ -701,7 +701,11 @@ class _RadioSectionState extends State<_RadioSection> {
     setState(() => _connecting = s.url);
     try {
       await playStream(s.url,
-          title: s.name, subtitle: s.detail, artUrl: s.favicon, allowHttp: true);
+          title: s.name,
+          subtitle: s.detail,
+          artUrl: s.favicon,
+          allowHttp: true,
+          live: true);
     } on NetError catch (e) {
       _tell('${s.name}: ${e.message}');
     } catch (e) {

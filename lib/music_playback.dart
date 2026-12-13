@@ -14,6 +14,7 @@ Future<void> playStream(
   String? subtitle,
   String? artUrl,
   bool allowHttp = false,
+  bool live = false,
 }) async {
   final scheme = Uri.tryParse(url)?.scheme.toLowerCase() ?? '';
   if (scheme != 'https' && !(allowHttp && scheme == 'http')) {
@@ -40,6 +41,8 @@ Future<void> playStream(
         title: title,
         artist: (subtitle == null || subtitle.isEmpty) ? null : subtitle,
         artUri: art,
+        // Live radio has no length; a podcast episode does.
+        extras: live ? const {'live': true} : null,
       ),
     ));
   } on PlayerException catch (e) {

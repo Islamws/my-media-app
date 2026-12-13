@@ -33,6 +33,25 @@ void main() {
     if (artworkFileOf(null) != null || artworkUrlOf(null) != null) {
       throw StateError('nothing playing has no artwork');
     }
+
+    // Only live radio has no length. A podcast episode is a stream too, but it
+    // must keep the song treatment: time, seek bar and skip.
+    final radio = MediaItem(
+      id: 'https://station.example/stream',
+      title: 'A station',
+      extras: const {'live': true},
+    );
+    if (!isLiveItem(radio)) throw StateError('radio is live');
+    if (!isStreamItem(radio)) throw StateError('radio is a stream');
+    final episode = MediaItem(
+      id: 'https://pod.example/ep.mp3',
+      title: 'An episode',
+    );
+    if (isLiveItem(episode)) throw StateError('a podcast episode is not live');
+    if (!isStreamItem(episode)) throw StateError('an episode is a stream');
+    if (isLiveItem(song) || isLiveItem(null)) {
+      throw StateError('a song and nothing playing are not live');
+    }
     print('now playing artwork: all checks passed');
   });
 
@@ -51,6 +70,7 @@ void main() {
               title: 'A station',
               artist: 'Egypt',
               artUri: Uri.parse('https://station.example/logo.png'),
+              extras: const {'live': true},
             ),
           ),
         ]),
@@ -60,5 +80,31 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byIcon(Icons.radio), findsOneWidget);
     expect(find.text('Live radio'), findsOneWidget);
+  });
+
+  testWidgets('a podcast episode panel is not called live radio',
+      (tester) async {
+    tester.view.physicalSize = const Size(400, 400);
+    tester.view.devicePixelRatio = 1;
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(
+          useMaterial3: true, brightness: Brightness.dark, colorSchemeSeed: Colors.deepPurple),
+      home: Scaffold(
+        body: Column(children: [
+          ArtworkPanel(
+            media: MediaItem(
+              id: 'https://pod.example/ep.mp3',
+              title: 'An episode',
+              artist: 'A show',
+            ),
+          ),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(Icons.podcasts), findsOneWidget);
+    expect(find.text('Podcast episode'), findsOneWidget);
+    expect(find.text('Live radio'), findsNothing);
   });
 }
