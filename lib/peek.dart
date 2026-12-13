@@ -337,6 +337,7 @@ class _VideoPeekState extends State<_VideoPeek> {
   bool _muted = true;
   String _poster = '';
   bool _failed = false;
+  bool _playing = false;
   bool _restarted = false;
   int _gen = 0;
   Timer? _playCheck;
@@ -389,6 +390,13 @@ class _VideoPeekState extends State<_VideoPeek> {
       _log('poster ${_poster.isEmpty ? 'none' : 'shown'}, opening now');
       _subs.add(player.stream.error.listen((e) {
         ErrorLog.add('peek video error: $e');
+      }));
+      _subs.add(player.stream.playing.listen((v) {
+        if (!mounted) return;
+        if (v != _playing) {
+          _log('playing=$v');
+          setState(() => _playing = v);
+        }
       }));
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
@@ -506,14 +514,17 @@ class _VideoPeekState extends State<_VideoPeek> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (_poster.isNotEmpty)
+        // The poster is only a stand-in until the video really runs. Leaving it
+        // underneath a dead texture is what made a frozen card look like a
+        // video's first frame.
+        if (_poster.isNotEmpty && !_playing)
           SmartPhoto(_poster, fit: BoxFit.cover)
         else if (video == null)
           Center(
             child: Icon(Icons.movie_outlined,
                 size: 48, color: scheme.onSurfaceVariant),
           ),
-        if (video != null) video,
+        if (video != null) RepaintBoundary(child: video),
         Positioned(
           right: 8,
           bottom: 8,

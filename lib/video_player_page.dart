@@ -92,6 +92,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   double _subDelay = 0;
   List<VideoPoint>? _chapters;
 
+  void _log(String m) => DebugLog.add('player: $m');
+
   int _posLogs = 0;
   int _lastPos = 0; // last good position (ms), used to undo surprise resets
   DateTime _lastUserSeek = DateTime(2000);
@@ -110,7 +112,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _subs.add(_vp.stream.position.listen((p) {
       if (!_ready && _posLogs < 6) {
         _posLogs++;
-        DebugLog.add('  pos ${p.inMilliseconds}ms '
+        _log('  pos ${p.inMilliseconds}ms '
             '(dur ${_vp.state.duration.inSeconds}s, '
             'playing ${_vp.state.playing})');
       }
@@ -119,7 +121,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }));
     _subs.add(_vp.stream.duration.listen((d) {
       _watchSourceHasDuration = d > Duration.zero;
-      DebugLog.add('  duration ${d.inSeconds}s');
+      _log('  duration ${d.inSeconds}s');
       _checkResumed(_vp.state.position);
     }));
     _subs.add(_vp.stream.completed.listen((done) {
@@ -129,7 +131,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       }
     }));
     _subs.add(_vp.stream.error.listen((e) {
-      DebugLog.add('  player error: $e');
+      _log('  player error: $e');
       if (mounted) setState(() => _error = '$e');
     }));
     _saveTimer =
@@ -159,7 +161,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   @override
   void dispose() {
-    DebugLog.add('close player at ${_vp.state.position.inSeconds}s '
+    _log('close player at ${_vp.state.position.inSeconds}s '
         '(ready $_ready)');
     _hideTimer?.cancel();
     _toastTimer?.cancel();
@@ -195,7 +197,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final saved = resumeAtMs ?? ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
     _lastPos = saved;
-    DebugLog.add('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
+    _log('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
     setState(() {
       _index = i;
       _error = null;
@@ -237,14 +239,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     // Fallback in case the start position was not applied by the player.
     _fallbackTimer = Timer(const Duration(seconds: 3), () async {
       if (!mounted || gen != _openGen || _ready) return;
-      DebugLog.add('  fallback: pos ${_vp.state.position.inSeconds}s, '
+      _log('  fallback: pos ${_vp.state.position.inSeconds}s, '
           'dur ${_vp.state.duration.inSeconds}s -> seek');
       if (saved > 0 && _vp.state.duration > Duration.zero) {
         await _vp.seek(Duration(milliseconds: saved));
       }
       _fallbackTimer = Timer(const Duration(seconds: 3), () {
         if (mounted && gen == _openGen) {
-          DebugLog.add('  fallback gave up at ${_vp.state.position.inSeconds}s');
+          _log('  fallback gave up at ${_vp.state.position.inSeconds}s');
           _markReady();
         }
       });
@@ -267,7 +269,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void _markReady() {
     if (_ready || !mounted) return;
     _fallbackTimer?.cancel();
-    DebugLog.add('  ready at ${_vp.state.position.inSeconds}s');
+    _log('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
     final version = _watchVersion;
     if (version != null && _watchSourceHasDuration && _error == null) {
@@ -299,7 +301,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       final now = DateTime.now();
       if (now.difference(_lastGuardSeek).inMilliseconds > 700) {
         _lastGuardSeek = now;
-        DebugLog.add('  player jumped to 0 -> back to ${_lastPos ~/ 1000}s');
+        _log('  player jumped to 0 -> back to ${_lastPos ~/ 1000}s');
         _vp.seek(Duration(milliseconds: _lastPos));
       }
       return;

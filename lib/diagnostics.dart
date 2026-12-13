@@ -178,12 +178,15 @@ Future<String> diagnosticsText() async {
         : 'Recent errors (${ErrorLog.entries.length}):')
     ..writeln(ErrorLog.entries.join('\n\n'));
 
-  final recent = DebugLog.lines;
+  // The newest lines, not the oldest: the buffer keeps the last 200 and the
+  // newest are the ones that explain the bug.
+  final all = DebugLog.lines;
+  final recent = all.length > 60 ? all.sublist(all.length - 60) : all;
   if (recent.isNotEmpty) {
     buffer
       ..writeln()
-      ..writeln('Recent activity:')
-      ..writeln(recent.take(40).join('\n'));
+      ..writeln('Recent activity (oldest of these first):')
+      ..writeln(recent.join('\n'));
   }
   return buffer.toString();
 }

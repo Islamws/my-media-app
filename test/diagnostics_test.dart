@@ -1,4 +1,5 @@
 import 'package:all_in_one/diagnostics.dart';
+import 'package:all_in_one/resume_store.dart' show DebugLog;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +15,15 @@ void main() {
     expect(text, contains('Android:'));
     expect(text, contains('boom while opening a folder'));
     expect(text, contains('opened File Manager'));
+  });
+
+  test('the report carries the newest activity, not the oldest', () async {
+    DebugLog.lines
+      ..clear()
+      ..addAll([for (var i = 0; i < 100; i++) 'line $i']);
+    final text = await diagnosticsText();
+    expect(text, contains('line 99'));
+    expect(text, isNot(contains('line 0\n')));
   });
 
   test('the errors are a ring buffer, newest kept', () {

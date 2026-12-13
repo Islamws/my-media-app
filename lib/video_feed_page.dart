@@ -7,7 +7,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import 'library.dart' show baseName, player, titleOf;
 import 'recent_media.dart';
-import 'resume_store.dart';
+import 'resume_store.dart' show DebugLog, ResumeStore;
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
 
@@ -171,6 +171,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
 
   @override
   void dispose() {
+    _log('close at ${_player.position.inMilliseconds}ms');
     _save();
     _saveTimer?.cancel();
     _watchdog?.cancel();
@@ -219,6 +220,8 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     await _player.seek(Duration(milliseconds: saved));
   }
 
+  void _log(String m) => DebugLog.add('feed: $m');
+
   VideoVersion? _versionAt(int i) {
     final list = widget.watchVersions;
     if (list == null || i < 0 || i >= list.length) return null;
@@ -236,6 +239,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       _opened = false;
       _version = _versionAt(i);
     });
+    _log('open ${baseName(path)} saved=${saved}ms');
     // Nothing is opened until the surface is there to show it.
     try {
       await _player.ready();
@@ -260,6 +264,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     });
     if (!mounted || gen != _openGen) return;
     setState(() => _opened = true);
+    _log('opened playing=${_player.isPlaying} dur=${_player.duration.inMilliseconds}ms');
     final version = _version;
     if (version != null) {
       try {
