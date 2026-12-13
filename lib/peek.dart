@@ -338,6 +338,7 @@ class _VideoPeekState extends State<_VideoPeek> {
   String _poster = '';
   bool _failed = false;
   bool _restarted = false;
+  int _gen = 0;
   Timer? _playCheck;
   final List<StreamSubscription> _subs = [];
 
@@ -367,23 +368,34 @@ class _VideoPeekState extends State<_VideoPeek> {
     final player = _player;
     final controller = _controller;
     if (player == null || !mounted) return;
+    // A rebuild throws the old player away; anything still in flight for it
+    // must not touch the new one.
+    final gen = ++_gen;
     try {
       // The surface first, exactly as the feed does it: a file opened before
       // the surface exists plays with no picture.
+      // The file is opened whether or not the surface has reported itself: a
+      // surface that never arrives must not hold playback hostage, and it
+      // attaches on its own when it is ready. The wait is bounded for the same
+      // reason.
       try {
-        await controller?.platform.future;
+        await controller?.platform.future
+            .timeout(const Duration(milliseconds: 1500));
         _log('surface ready id=${controller?.id.value} rect=${controller?.rect.value}');
       } catch (e) {
-        ErrorLog.add('peek video surface failed: $e');
+        _log('surface not ready yet: $e');
       }
-      if (!mounted) return;
+      if (!mounted || gen != _gen) return;
+      _log('poster ${_poster.isEmpty ? 'none' : 'shown'}, opening now');
       _subs.add(player.stream.error.listen((e) {
         ErrorLog.add('peek video error: $e');
       }));
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
+      if (!mounted || gen != _gen) return;
       await player.open(mk.Media(widget.path), play: true);
-      _log('opened');
+      if (!mounted || gen != _gen) return;
+      _log('opened, playing=${player.state.playing}');
       // A play asked for while a file is still loading is often dropped, which
       // leaves a still frame and no sound. Keep asking on a short leash until
       // the player says it is running.
@@ -398,8 +410,10 @@ class _VideoPeekState extends State<_VideoPeek> {
               'id=${_controller?.id.value} rect=${_controller?.rect.value}');
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+    } catch (e, st) {
+      if (!mounted || gen != _gen) return;
+      ErrorLog.add('peek video failed to open: $e', st);
+      setState(() => _failed = true);
     }
   }
 
