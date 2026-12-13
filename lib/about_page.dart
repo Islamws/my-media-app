@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'perf_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -144,8 +145,14 @@ class _AboutPageState extends State<AboutPage> {
           Center(child: Text('All in One', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
           const SizedBox(height: 4),
           Center(
-            child: Text(_version.isEmpty ? '' : 'Version $_version',
-                style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            child: GestureDetector(
+              onLongPress: () {
+                perfPanelOpen.value = !perfPanelOpen.value;
+                perfStats.reset();
+              },
+              child: Text(_version.isEmpty ? '' : 'Version $_version',
+                  style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
+            ),
           ),
           const SizedBox(height: 8),
           Padding(

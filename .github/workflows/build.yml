@@ -97,6 +97,8 @@ jobs:
         run: flutter test test/performance_test.dart
       - name: Long-press peek
         run: flutter test test/peek_test.dart
+      - name: Performance panel
+        run: flutter test test/perf_panel_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

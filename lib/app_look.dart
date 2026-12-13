@@ -149,6 +149,11 @@ class AppBackground extends StatelessWidget {
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
+        // Decode near screen size: a 12-megapixel wallpaper behind every page
+        // costs a lot of memory and makes the first frames heavy.
+        cacheWidth: (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round(),
         errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
       );
       if (l.blur > 0) {
@@ -166,7 +171,9 @@ class AppBackground extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         const ColoredBox(color: Colors.black),
-        Positioned.fill(child: back),
+        // Its own layer: the blurred picture is rastered once and reused while
+        // everything above it scrolls, instead of being blurred every frame.
+        Positioned.fill(child: RepaintBoundary(child: back)),
         child,
       ],
     );

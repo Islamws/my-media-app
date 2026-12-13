@@ -22,6 +22,7 @@ import 'open_with.dart';
 import 'share_target.dart';
 import 'tab_request.dart';
 import 'media_refresh.dart';
+import 'perf_panel.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
 import 'recent_media.dart';
@@ -30,6 +31,11 @@ import 'music_equalizer.dart' show startMusicEqualizer;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // A photo grid scrolls through more pictures than the default cache holds,
+  // and every evicted tile is decoded again on the way back.
+  PaintingBinding.instance.imageCache
+    ..maximumSize = 800
+    ..maximumSizeBytes = 256 << 20;
   await JustAudioBackground.init(
     // Channel made in MainActivity: normal importance (Honor hides "low"
     // ones from the status bar and lock screen) but silent.
@@ -84,7 +90,17 @@ class AllInOneApp extends StatelessWidget {
                   )
                 : null,
           ),
-          builder: (context, child) => AppBackground(child: child ?? const SizedBox()),
+          builder: (context, child) => PerfWatcher(
+            child: AppBackground(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  child ?? const SizedBox(),
+                  const PerfPanel(),
+                ],
+              ),
+            ),
+          ),
           home: const ShareTarget(child: OpenWith(child: HomeShell())),
         );
       },
@@ -166,12 +182,22 @@ class _HomeShellState extends State<HomeShell> {
     _lastMusic = tag.id;
   }
 
+  void _nameSurface() {
+    for (final t in _allTabs) {
+      if (t.id == _current) {
+        perfSurface.value = t.title;
+        return;
+      }
+    }
+  }
+
   void _applyTabRequest() {
     final wanted = tabRequest.value;
     if (wanted == null || !mounted) return;
     tabRequest.value = null;
     if (!_order.contains(wanted) || _current == wanted) return;
     setState(() => _current = wanted);
+    _nameSurface();
   }
 
   @override
@@ -384,6 +410,7 @@ class _HomeShellState extends State<HomeShell> {
                 }
                 setState(() {
                   _current = next;
+                  _nameSurface();
                   if (next == 'music' && (cur == 'video' || cur == 'files')) {
                     _collapsed = false;
                   }
