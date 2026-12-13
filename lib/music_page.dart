@@ -1,4 +1,5 @@
 import 'music_equalizer.dart';
+import 'global_search_page.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:io';
@@ -181,10 +182,8 @@ MusicTree musicTree() {
 /// bar, which shows the path and the controls.
 class MusicNav extends ChangeNotifier {
   String path = musicRoot;
-  bool searching = false;
-  String query = '';
 
-  bool get atRoot => path == musicRoot && !searching;
+  bool get atRoot => path == musicRoot;
 
   void open(String p) {
     path = p;
@@ -193,10 +192,6 @@ class MusicNav extends ChangeNotifier {
 
   /// Goes one level up. Returns false when already at the top.
   bool back() {
-    if (searching) {
-      closeSearch();
-      return true;
-    }
     if (path != musicRoot) {
       path = sdRoots.contains(path) ? musicRoot : _dirOf(path);
     } else {
@@ -206,22 +201,6 @@ class MusicNav extends ChangeNotifier {
     return true;
   }
 
-  void startSearch() {
-    searching = true;
-    query = '';
-    notifyListeners();
-  }
-
-  void closeSearch() {
-    searching = false;
-    query = '';
-    notifyListeners();
-  }
-
-  void setQuery(String q) {
-    query = q.trim().toLowerCase();
-    notifyListeners();
-  }
 }
 
 final MusicNav musicNav = MusicNav();
@@ -265,26 +244,6 @@ class MusicBarTitle extends StatelessWidget {
         if (musicSelection.selecting) {
           return Text('${musicSelection.count} selected', style: t.titleLarge);
         }
-        if (musicNav.searching) {
-          return SizedBox(
-            height: 40,
-            child: TextField(
-              autofocus: true,
-              onChanged: musicNav.setQuery,
-              style: t.bodyMedium,
-              decoration: InputDecoration(
-                hintText: 'Search songs',
-                prefixIcon: const Icon(Icons.search, size: 20),
-                contentPadding: EdgeInsets.zero,
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
-          );
-        }
         String top;
         String main;
         if (musicNav.atRoot) {
@@ -321,18 +280,12 @@ List<Widget> musicBarActions(BuildContext context) {
   // While songs are ticked the top bar only carries the count and the X.
   if (musicSelection.selecting) return const [];
   return [
-      if (musicNav.searching)
-        IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: 'Close search',
-          onPressed: musicNav.closeSearch,
-        )
-      else
-        IconButton(
-          icon: const Icon(Icons.search),
-          tooltip: 'Search songs',
-          onPressed: musicNav.startSearch,
-        ),
+      IconButton(
+        icon: const Icon(Icons.search),
+        tooltip: 'Search everything',
+        onPressed: () => openGlobalSearch(context,
+            folder: musicNav.path == musicRoot ? null : musicNav.path),
+      ),
       IconButton(
         icon: const Icon(Icons.tune),
         tooltip: 'View',
@@ -537,8 +490,6 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     musicTabs.addListener(_tabsChanged);
     _init();
     _home = tabHome.listen('music', () {
-      musicNav.searching = false;
-      musicNav.query = '';
       musicNav.open(musicRoot);
       musicDetail.close();
     });
@@ -1344,18 +1295,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         final nav = musicNav;
         selectionBars.set('music', _selActions());
         Widget body;
-        if (nav.searching && nav.query.isNotEmpty) {
-          final q = nav.query;
-          final list = musicLibrary.tracks
-              .where((t) =>
-                  t.title.toLowerCase().contains(q) ||
-                  t.artist.toLowerCase().contains(q) ||
-                  t.album.toLowerCase().contains(q) ||
-                  baseName(_dirOf(t.path)).toLowerCase().contains(q))
-              .toList()
-            ..sort(compareSongs);
-          body = _flatSongs(list, numbered: true);
-        } else if (musicTabs.current == MusicTab.songs) {
+        if (musicTabs.current == MusicTab.songs) {
           body = _songsTab();
         } else if (musicTabs.current == MusicTab.albums) {
           body = musicDetail.showsIn(MusicTab.albums)
