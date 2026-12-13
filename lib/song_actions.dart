@@ -8,6 +8,8 @@ import 'file_ops.dart';
 import 'library.dart';
 import 'playlists.dart';
 import 'delete_flow.dart';
+import 'favourites.dart';
+import 'favourites_page.dart';
 import 'trim_page.dart';
 
 const storageRoot = '/storage/emulated/0';
@@ -20,6 +22,7 @@ void _snack(BuildContext context, String text) {
 
 /// The options sheet for one song (long-press or ⋮).
 Future<void> showSongActions(BuildContext context, Track t) async {
+  await favourites.load();
   final ext = extOf(t.path);
   final canTrim = trimOutputExt(t.path) != null;
   final canTag = const {'mp3', 'm4a', 'flac'}.contains(ext);
@@ -53,6 +56,12 @@ Future<void> showSongActions(BuildContext context, Track t) async {
               item(Icons.add_photo_alternate_outlined, t.cover == null ? 'Add cover' : 'Change cover', 'cover'),
               item(Icons.sell_outlined, canTag ? 'Edit tags' : 'Edit tags (MP3, M4A, FLAC only)', 'tags',
                   enabled: canTag),
+              item(
+                  favourites.has(t.path) ? Icons.star : Icons.star_border,
+                  favourites.has(t.path)
+                      ? 'Remove from favourites'
+                      : 'Add to favourites',
+                  'star'),
               item(Icons.playlist_add, 'Add to playlist', 'playlist'),
               item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
               item(Icons.copy, 'Copy', 'copy'),
@@ -76,6 +85,8 @@ Future<void> showSongActions(BuildContext context, Track t) async {
       await changeCover(context, t);
     case 'tags':
       await _editTags(context, t);
+    case 'star':
+      await toggleFavourite(context, t.path, kind: FavKind.song);
     case 'playlist':
       await showAddToPlaylist(context, t);
     case 'rename':

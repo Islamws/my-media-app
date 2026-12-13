@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'favourites_page.dart';
 import 'library.dart';
 import 'music_artwork.dart';
 import 'music_playback.dart';
@@ -569,6 +570,11 @@ class _LibrarySectionState extends State<_LibrarySection> {
                     icon: Icons.image_outlined,
                     label: 'Covers',
                     onTap: artworkStore.busy ? null : _fetchCovers,
+                  ),
+                  _PillAction(
+                    icon: Icons.star_border_rounded,
+                    label: 'Favourites',
+                    onTap: () => openFavourites(context),
                   ),
                   _PillAction(
                     icon: Icons.bedtime_outlined,

@@ -20,6 +20,8 @@ import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'delete_flow.dart';
+import 'favourites.dart';
+import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
 import 'photo_editor_page.dart';
@@ -1334,6 +1336,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   Future<void> _more() async {
     final path = _photos[_index].path;
     await photoNotes.load();
+    await favourites.load();
     if (!mounted) return;
     final hasNote = photoNotes.of(path) != null;
     final v = await showModalBottomSheet<String>(
@@ -1350,6 +1353,13 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               ('hide', Icons.visibility_off_outlined, 'Hide'),
               ('info', Icons.info_outline, 'Details'),
               ('show', Icons.slideshow, 'Slideshow'),
+              (
+                'star',
+                favourites.has(path) ? Icons.star : Icons.star_border,
+                favourites.has(path)
+                    ? 'Remove from favourites'
+                    : 'Add to favourites'
+              ),
             ])
               ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, id)),
           ]),
@@ -1358,6 +1368,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     );
     if (!mounted) return;
     switch (v) {
+      case 'star':
+        await toggleFavourite(context, path, kind: FavKind.photo);
       case 'edit':
         final saved = await Navigator.push<String>(
           context,

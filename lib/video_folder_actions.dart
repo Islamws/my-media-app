@@ -11,6 +11,8 @@ import 'file_ops.dart';
 import 'library.dart' show baseName;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'delete_flow.dart';
+import 'favourites.dart';
+import 'favourites_page.dart';
 import 'video_page.dart' show videoLibrary;
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
@@ -260,6 +262,13 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
     (Icons.info_outline, 'Details', 'info'),
     if (onSelectAll != null) (Icons.select_all, 'Select all', 'all'),
     if (onClearSelection != null) (Icons.deselect, 'Clear selection', 'none'),
+    (
+      favourites.has(path ?? paths.first) ? Icons.star : Icons.star_border,
+      favourites.has(path ?? paths.first)
+          ? 'Remove from favourites'
+          : 'Add to favourites',
+      'star'
+    ),
     (Icons.delete_outline, 'Delete', 'delete'),
   ];
   final pick = await showModalBottomSheet<String>(
@@ -323,6 +332,26 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       onSelectAll?.call();
     case 'none':
       onClearSelection?.call();
+    case 'star':
+      await favourites.load();
+      final first = paths.first;
+      final starred = favourites.has(first);
+      if (paths.length == 1) {
+        await toggleFavourite(context, first, kind: FavKind.video);
+      } else {
+        for (final p in paths) {
+          if (favourites.has(p) != starred) continue;
+          await favourites.toggle(p, kind: FavKind.video);
+        }
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+                content: Text(starred
+                    ? 'Removed ${paths.length} from favourites'
+                    : 'Added ${paths.length} to favourites')));
+        }
+      }
     case 'delete':
       if (await deleteVideos(context, paths)) onFinished?.call();
   }

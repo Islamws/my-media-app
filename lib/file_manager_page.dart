@@ -23,6 +23,8 @@ import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
 import 'delete_flow.dart';
+import 'favourites.dart';
+import 'favourites_page.dart';
 import 'video_player_page.dart';
 
 const String _internal = '/storage/emulated/0';
@@ -700,6 +702,14 @@ class _FileManagerPageState extends State<FileManagerPage> {
               item(Icons.edit, 'Rename', () => _rename(e.path)),
               if (!e.isDir) item(Icons.share, 'Share', () => _share([e.path])),
               item(Icons.info_outline, 'Details', () => _details(e)),
+              item(
+                  favourites.has(e.path) ? Icons.star : Icons.star_border,
+                  favourites.has(e.path)
+                      ? 'Remove from favourites'
+                      : 'Add to favourites', () {
+                Navigator.pop(context);
+                toggleFavourite(context, e.path);
+              }),
               item(Icons.delete_outline, 'Delete', () => _delete([e.path])),
             ],
           )),
@@ -839,6 +849,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 openAppearance(context);
               case 'about':
                 openAbout(context);
+              case 'favourites':
+                openFavourites(context);
               case 'bin':
                 Navigator.of(context)
                     .push(MaterialPageRoute(builder: (_) => const TrashPage()))
@@ -858,6 +870,10 @@ class _FileManagerPageState extends State<FileManagerPage> {
                     leading: const Icon(Icons.visibility_outlined),
                     title: const Text('Show hidden files'),
                     trailing: _showHidden ? const Icon(Icons.check) : null)),
+            const PopupMenuItem(
+                value: 'favourites',
+                child: ListTile(
+                    leading: Icon(Icons.star_border), title: Text('Favourites'))),
             const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
           ],
         ),
