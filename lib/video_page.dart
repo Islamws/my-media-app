@@ -7,6 +7,7 @@ import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
+import 'video_feed_page.dart';
 import 'video_player_page.dart';
 import 'video_tools_page.dart';
 import 'video_watch_store.dart';
@@ -295,6 +296,25 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     )));
   }
 
+  /// A tap on a video opens it with nothing around it, and a swipe there
+  /// moves through the rest of this list, so browsing does not mean going back
+  /// to the grid for every clip. A tap on the playing video opens the player.
+  void _openFeed(List<VideoFile> sorted, int index) {
+    if (sorted.isEmpty || index < 0 || index >= sorted.length) return;
+    final v = videoView;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VideoFeedPage(
+        paths: [for (final f in sorted) f.path],
+        index: index,
+        watchVersions: [for (final f in sorted) f.version],
+        cover: (_, i) => LayoutBuilder(
+          builder: (_, box) => VideoCover(v,
+              file: sorted[i], width: box.maxWidth, height: box.maxHeight),
+        ),
+      ),
+    ));
+  }
+
   List<VideoFile> _sortedVideos(List<VideoFile> list) => [...list]..sort((a, b) =>
       baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
 
@@ -410,7 +430,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final selecting = _sel.isNotEmpty;
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
-    void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
+    void tap(int i) => selecting ? _toggle(paths[i]) : _openFeed(sorted, i);
     void longPress(int i) {
       if (_sel.isNotEmpty) {
         _toggle(paths[i]);

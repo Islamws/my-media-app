@@ -1,0 +1,105 @@
+import 'package:all_in_one/video_feed_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Stands in for the real video player so the feed's own behaviour can be
+/// checked: which video it opens, and what a swipe and a tap do.
+class _FakePlayer implements FeedPlayer {
+  final List<String> opened = [];
+  int plays = 0;
+
+  @override
+  Widget view() => const ColoredBox(color: Colors.black);
+
+  @override
+  Future<void> open(String path, {Duration start = Duration.zero}) async {
+    opened.add(path);
+  }
+
+  @override
+  Future<void> play() async => plays++;
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> seek(Duration position) async {}
+
+  @override
+  Duration get position => Duration.zero;
+
+  @override
+  Duration get duration => Duration.zero;
+
+  @override
+  void dispose() {}
+}
+
+const _paths = ['/v/a.mp4', '/v/b.mp4', '/v/c.mp4'];
+
+void main() {
+  testWidgets('a video opens full screen and a swipe moves through the folder',
+      (tester) async {
+    final fake = _FakePlayer();
+    final tapped = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: _paths,
+        index: 0,
+        playerFactory: () => fake,
+        onOpenPlayer: tapped.add,
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    // The video under the finger starts by itself.
+    expect(fake.opened, ['/v/a.mp4']);
+    expect(fake.plays, greaterThan(0));
+
+    // Swiping up plays the next one, without leaving the feed.
+    await tester.fling(find.byType(PageView), const Offset(0, -500), 1500);
+    await tester.pumpAndSettle();
+    expect(fake.opened.last, '/v/b.mp4');
+    expect(find.byType(VideoFeedPage), findsOneWidget);
+
+    // Swiping down goes back to the previous one.
+    await tester.fling(find.byType(PageView), const Offset(0, 500), 1500);
+    await tester.pumpAndSettle();
+    expect(fake.opened.last, '/v/a.mp4');
+
+    // Tapping the playing video opens the player for it.
+    await tester.tap(find.byType(PageView));
+    await tester.pumpAndSettle();
+    expect(tapped, [0]);
+  });
+
+  testWidgets('the feed starts on the video that was tapped', (tester) async {
+    final fake = _FakePlayer();
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: _paths,
+        index: 2,
+        playerFactory: () => fake,
+        onOpenPlayer: (_) {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(fake.opened, ['/v/c.mp4']);
+    expect(find.text('3 / 3'), findsOneWidget);
+  });
+
+  testWidgets('one video is still a feed, with no swipe hint', (tester) async {
+    final fake = _FakePlayer();
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: const ['/v/only.mp4'],
+        index: 0,
+        playerFactory: () => fake,
+        onOpenPlayer: (_) {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(fake.opened, ['/v/only.mp4']);
+    expect(find.text('Tap to open the player'), findsOneWidget);
+  });
+}

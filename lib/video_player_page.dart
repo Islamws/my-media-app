@@ -180,20 +180,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   // Each video is opened on its own (not as an mpv playlist). With a
   // playlist, mpv briefly loads the first file before jumping to the chosen
   // one, which mixed up which video a saved position belonged to.
-  /// The next or previous video in this list, without leaving the player.
-  void _step(int by) {
-    final next = _index + by;
-    if (next < 0 || next >= widget.paths.length) {
-      _toastTimer?.cancel();
-      setState(() => _toast = by > 0 ? 'Last video' : 'First video');
-      _toastTimer = Timer(const Duration(seconds: 2), () {
-        if (mounted) setState(() => _toast = null);
-      });
-      return;
-    }
-    _openAt(next);
-  }
-
   Future<void> _openAt(int i, {int? resumeAtMs}) async {
     if (i < 0 || i >= widget.paths.length) return;
     _savePosition();
@@ -971,10 +957,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   icon: const Icon(Icons.more_vert, color: white),
                   onSelected: (v) {
                     switch (v) {
-                      case 'prev':
-                        _step(-1);
-                      case 'next':
-                        _step(1);
                       case 'subs':
                         _pickSubtitle();
                       case 'points':
@@ -996,21 +978,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     }
                   },
                   itemBuilder: (_) => [
-                    if (widget.paths.length > 1) ...[
-                      PopupMenuItem(
-                          value: 'prev',
-                          enabled: _index > 0,
-                          child: const ListTile(
-                              leading: Icon(Icons.skip_previous),
-                              title: Text('Previous video'))),
-                      PopupMenuItem(
-                          value: 'next',
-                          enabled: _index < widget.paths.length - 1,
-                          child: const ListTile(
-                              leading: Icon(Icons.skip_next),
-                              title: Text('Next video'))),
-                      const PopupMenuDivider(),
-                    ],
                     const PopupMenuItem(
                         value: 'subs',
                         child: ListTile(
