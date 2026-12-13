@@ -762,14 +762,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: _toggleControls,
-                  // Sideways moves to the next and previous video without
-                  // leaving the player. Up and down stay volume and
-                  // brightness, as before.
-                  onHorizontalDragEnd: (d) {
-                    final v = d.primaryVelocity ?? 0;
-                    if (v.abs() < 220) return;
-                    _step(v < 0 ? 1 : -1);
-                  },
                                     onLongPressStart: _locked
                       ? null
                       : (_) {
@@ -979,6 +971,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   icon: const Icon(Icons.more_vert, color: white),
                   onSelected: (v) {
                     switch (v) {
+                      case 'prev':
+                        _step(-1);
+                      case 'next':
+                        _step(1);
                       case 'subs':
                         _pickSubtitle();
                       case 'points':
@@ -999,8 +995,23 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         });
                     }
                   },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
+                  itemBuilder: (_) => [
+                    if (widget.paths.length > 1) ...[
+                      PopupMenuItem(
+                          value: 'prev',
+                          enabled: _index > 0,
+                          child: const ListTile(
+                              leading: Icon(Icons.skip_previous),
+                              title: Text('Previous video'))),
+                      PopupMenuItem(
+                          value: 'next',
+                          enabled: _index < widget.paths.length - 1,
+                          child: const ListTile(
+                              leading: Icon(Icons.skip_next),
+                              title: Text('Next video'))),
+                      const PopupMenuDivider(),
+                    ],
+                    const PopupMenuItem(
                         value: 'subs',
                         child: ListTile(
                             leading: Icon(Icons.subtitles),
