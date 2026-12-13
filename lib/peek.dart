@@ -1,7 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import 'editor/editor_native.dart' show videoPoster;
+import 'file_ops.dart' show renameTo;
+import 'library.dart' show baseName;
 import 'photo_display.dart';
+import 'song_actions.dart' show askName;
 
 /// One row in the peek's action menu.
 class PeekAction {
@@ -26,119 +31,142 @@ Future<void> showMediaPeek(
   bool video = false,
   required List<PeekAction> actions,
 }) {
-  final size = MediaQuery.sizeOf(context);
-  final dpr = MediaQuery.devicePixelRatioOf(context);
-  final peekWidth = size.width - 48;
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
-    builder: (sheetContext) {
-      final scheme = Theme.of(sheetContext).colorScheme;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Flexible(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: Container(
-                  constraints: BoxConstraints(
-                    maxHeight: size.height * 0.55,
-                    minHeight: 120,
-                  ),
-                  color: scheme.surfaceContainerHighest,
-                  child: video
-                      ? _VideoPeek(path: path, width: peekWidth)
-                      : SmartPhoto(
-                          path,
-                          fit: BoxFit.cover,
-                          cacheWidth: (peekWidth * dpr).round(),
-                          onError: _PeekBroken(
-                              title: title, subtitle: subtitle, scheme: scheme),
-                        ),
-                ),
+    builder: (_) => PeekSheet(
+      path: path,
+      title: title,
+      subtitle: subtitle,
+      video: video,
+      actions: actions,
+    ),
+  );
+}
+
+/// The peek itself: the picture, its name, and the actions under it.
+class PeekSheet extends StatelessWidget {
+  final String path;
+  final String title;
+  final String? subtitle;
+  final bool video;
+  final List<PeekAction> actions;
+
+  const PeekSheet({
+    super.key,
+    required this.path,
+    required this.title,
+    this.subtitle,
+    this.video = false,
+    required this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final peekWidth = size.width - 48;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: SizedBox(
+              height: (size.height * 0.5).clamp(180.0, 520.0),
+              child: Container(
+                color: scheme.surfaceContainerHighest,
+                child: video
+                    ? _VideoPeek(path: path, width: peekWidth)
+                    : SmartPhoto(
+                        path,
+                        fit: BoxFit.cover,
+                        cacheWidth: (peekWidth * dpr).round(),
+                        onError: _PeekBroken(
+                            title: title, subtitle: subtitle, scheme: scheme),
+                      ),
               ),
             ),
-            if (video || true)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.95),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600)),
+                if (subtitle != null && subtitle!.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(subtitle!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.95),
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600)),
-                    if (subtitle != null && subtitle.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 2),
-                        child: Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.65),
-                                fontSize: 12)),
-                      ),
-                  ],
-                ),
-              ),
-            Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(22),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0)
-                      Divider(
-                          height: 0.5,
-                          thickness: 0.5,
-                          color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                    InkWell(
-                      onTap: () {
-                        Navigator.of(sheetContext).pop();
-                        actions[i].onTap();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 15),
-                        child: Row(
-                          children: [
-                            Icon(actions[i].icon,
-                                size: 22,
-                                color: actions[i].danger
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text(actions[i].label,
-                                  style: TextStyle(
-                                      fontSize: 15,
-                                      color: actions[i].danger
-                                          ? scheme.error
-                                          : scheme.onSurface)),
-                            ),
-                          ],
-                        ),
+                            color: Colors.white.withValues(alpha: 0.65),
+                            fontSize: 12)),
+                  ),
+              ],
+            ),
+          ),
+          Material(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < actions.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                        height: 0.5,
+                        thickness: 0.5,
+                        color: scheme.outlineVariant.withValues(alpha: 0.6)),
+                  InkWell(
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      actions[i].onTap();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 18, vertical: 15),
+                      child: Row(
+                        children: [
+                          Icon(actions[i].icon,
+                              size: 22,
+                              color: actions[i].danger
+                                  ? scheme.error
+                                  : scheme.onSurfaceVariant),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(actions[i].label,
+                                style: TextStyle(
+                                    fontSize: 15,
+                                    color: actions[i].danger
+                                        ? scheme.error
+                                        : scheme.onSurface)),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ],
-              ),
+              ],
             ),
-          ],
-        ),
-      );
-    },
-  );
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// A video's own frame as the peek picture.
@@ -192,5 +220,111 @@ class _PeekBroken extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+String _size(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+  if (bytes < 1024 * 1024 * 1024) {
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+}
+
+String _date(DateTime d) =>
+    '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// The details of one file: where it is, how big, when it changed, and for a
+/// picture its size in pixels.
+Future<void> showFileDetails(BuildContext context, String path) async {
+  String size = '';
+  String when = '';
+  int bytes = 0;
+  try {
+    final stat = await File(path).stat();
+    bytes = stat.size;
+    size = _size(stat.size);
+    when = _date(stat.modified);
+  } catch (_) {}
+  final folder = path.contains('/')
+      ? path.substring(0, path.lastIndexOf('/'))
+      : path;
+  String pixels = '';
+  if (!path.toLowerCase().endsWith('.heic') && bytes > 0 && bytes < 24 * 1024 * 1024) {
+    try {
+      final probe = await displayCopyOf(path, max: 64);
+      if (probe != null) {
+        final bytesList = await File(probe).readAsBytes();
+        final image = await decodeImageFromList(bytesList);
+        pixels = '${image.width} x ${image.height}';
+        image.dispose();
+      }
+    } catch (_) {}
+  }
+  if (!context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Details'),
+      content: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _DetailRow('Name', baseName(path)),
+            if (pixels.isNotEmpty) _DetailRow('Size in pixels', pixels),
+            if (size.isNotEmpty) _DetailRow('File size', size),
+            if (when.isNotEmpty) _DetailRow('Changed', when),
+            _DetailRow('Folder', folder),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+      ],
+    ),
+  );
+}
+
+class _DetailRow extends StatelessWidget {
+  final String label;
+  final String value;
+  const _DetailRow(this.label, this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          SelectableText(value, style: const TextStyle(fontSize: 14)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for a new name and renames the file. Returns the new path, or null.
+Future<String?> renameMedia(BuildContext context, String path) async {
+  final name = await askName(context, 'Rename', baseName(path), 'Rename');
+  if (name == null || name.trim().isEmpty) return null;
+  final wanted = name.trim();
+  if (wanted == baseName(path)) return null;
+  try {
+    final to = await renameTo(path, wanted);
+    return to;
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text("Couldn't rename: $e")));
+    }
+    return null;
   }
 }

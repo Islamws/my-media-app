@@ -25,6 +25,7 @@ import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
 import 'photo_editor_page.dart';
+import 'peek.dart';
 import 'photo_display.dart';
 import 'photo_tools.dart';
 import 'about_page.dart';
@@ -842,6 +843,23 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     final bottom = MediaQuery.of(context).padding.bottom;
     final tile = 60 + v.size * 190; // 60..250
     final gap = v.shape == MediaShape.square ? 2.0 : 4.0;
+    void peek(PhotoFile p) {
+      showMediaPeek(context,
+          path: p.path,
+          title: baseName(p.path),
+          subtitle: '${_fmtSize(p.size)} · ${_fmtDate(p.modified)}',
+          actions: [
+            PeekAction(Icons.share_outlined, 'Share', () => _share([p.path])),
+            PeekAction(Icons.delete_outline, 'Delete',
+                () => _confirmAndTrash(context, [p.path]),
+                danger: true),
+            PeekAction(Icons.drive_file_rename_outline, 'Rename',
+                () => _renamePhoto(p.path)),
+            PeekAction(Icons.info_outline, 'Details',
+                () => showFileDetails(context, p.path)),
+          ]);
+    }
+
     void open(int i) {
       if (_selecting) {
         _toggle(folder.photos[i].path);
@@ -875,7 +893,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                     color: sel ? scheme.primary : null)
                 : null,
             onTap: () => open(i),
-            onLongPress: () => _toggle(p.path),
+            onLongPress: () => _selecting ? _toggle(p.path) : peek(p),
           );
         },
       );
@@ -889,10 +907,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       ),
       itemCount: folder.photos.length,
       itemBuilder: (context, i) {
-        final path = folder.photos[i].path;
+        final photo = folder.photos[i];
+        final path = photo.path;
         final sel = _selected.contains(path);
         return GestureDetector(
-          onLongPress: () => _toggle(path),
+          onLongPress: () => _selecting ? _toggle(path) : peek(photo),
           onTap: () => open(i),
           child: LayoutBuilder(
             builder: (_, box) => ClipRRect(

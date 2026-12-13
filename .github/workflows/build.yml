@@ -95,6 +95,8 @@ jobs:
         run: flutter test test/video_compress_test.dart
       - name: Photo decode cost
         run: flutter test test/performance_test.dart
+      - name: Long-press peek
+        run: flutter test test/peek_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

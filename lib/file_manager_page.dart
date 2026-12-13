@@ -28,6 +28,7 @@ import 'favourites_page.dart';
 import 'backup.dart';
 import 'global_search_page.dart';
 import 'office_page.dart';
+import 'peek.dart';
 import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
@@ -651,6 +652,28 @@ class _FileManagerPageState extends State<FileManagerPage> {
     shareFiles(files);
   }
 
+  /// A quick look at one file with its actions, without opening it.
+  void _peek(Entry e) {
+    final photo = e.kind == Kind.image;
+    showMediaPeek(context,
+        path: e.path,
+        title: e.name,
+        subtitle: '${e.name.split('.').last.toUpperCase()} · '
+            '${fmSize(e.size)} · ${fmDate(e.modified)}',
+        video: e.kind == Kind.video,
+        actions: [
+          PeekAction(Icons.share_outlined, 'Share', () => _share([e.path])),
+          PeekAction(Icons.delete_outline, 'Delete', () => _delete([e.path]),
+              danger: true),
+          PeekAction(Icons.drive_file_rename_outline, 'Rename',
+              () => _rename(e.path)),
+          PeekAction(Icons.info_outline, 'Details', () => _details(e)),
+          if (!photo && e.kind != Kind.video)
+            PeekAction(Icons.open_in_new, 'Open with another app',
+                () => _openWithApp(e.path)),
+        ]);
+  }
+
   void _details(Entry e) {
     showModalBottomSheet(
       context: context,
@@ -1069,7 +1092,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
     final scheme = Theme.of(context).colorScheme;
     final cut = _clip != null && _clip!.cut && _clip!.paths.contains(e.path);
     void onTap() => _selecting ? _toggle(e.path) : _open(e);
-    void onLong() => _toggle(e.path);
+    void onLong() => _selecting || e.isDir ? _toggle(e.path) : _peek(e);
     final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
     if (_grid) {

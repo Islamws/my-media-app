@@ -14,6 +14,9 @@ import 'video_folder_icons.dart';
 import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
+import 'delete_flow.dart';
+import 'peek.dart';
+import 'share_sheet.dart';
 import 'video_folder_actions.dart';
 
 const _videoExts = {
@@ -411,8 +414,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         _toggle(paths[i]);
         return;
       }
-      _toggle(paths[i]);
-      _openVideoActions([sorted[i]]);
+      _peekVideo(sorted[i]);
     }
     void menu(int i) => _openVideoActions([sorted[i]]);
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
@@ -502,6 +504,31 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   List<VideoFile> get _picked => [for (final f in _shown) if (_sel.contains(f.path)) f];
 
   void _clearSelection() { if (mounted) setState(_sel.clear); }
+
+  /// A quick look at one video with the actions under it, without leaving
+  /// the list.
+  void _peekVideo(VideoFile f) {
+    showMediaPeek(context,
+        path: f.path,
+        title: titleOf(f.path),
+        subtitle: niceSize(f.size),
+        video: true,
+        actions: [
+          PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
+          PeekAction(Icons.delete_outline, 'Delete', () {
+            binPaths(context, [f.path],
+                afterDelete: (_) => videoLibrary.removeFiles([f.path]));
+          }, danger: true),
+          PeekAction(Icons.drive_file_rename_outline, 'Rename', () async {
+            final to = await renameMedia(context, f.path);
+            if (to == null) return;
+            videoLibrary.removeFiles([f.path]);
+            await videoLibrary.addFiles([to]);
+          }),
+          PeekAction(Icons.info_outline, 'Details',
+              () => showFileDetails(context, f.path)),
+        ]);
+  }
 
   void _openVideoActions(List<VideoFile> files) {
     if (files.isEmpty) return;
