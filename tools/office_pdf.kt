@@ -141,7 +141,8 @@ class OfficePdf(private val context: Context) {
                 for (c in 0 until columns) {
                     val text = if (c < row.length()) row.optString(c, "") else ""
                     val inner = (columnWidth - cellPadding * 2).toInt().coerceAtLeast(1)
-                    val h = if (text.isEmpty()) 0 else layout(text, body, inner).height.toFloat()
+                    val h: Float =
+                        if (text.isEmpty()) 0f else layout(text, body, inner).height.toFloat()
                     heights.add(h)
                     if (h > rowHeight) rowHeight = h
                 }

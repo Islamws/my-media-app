@@ -113,7 +113,17 @@ jobs:
           # Wait it out rather than failing the build: the same code then
           # downloads fine a few minutes later.
           for i in 1 2 3 4 5; do
-            flutter build apk --release --target-platform android-arm64 --no-shrink --build-number=${{ github.run_number }} && exit 0
+            if flutter build apk --release --target-platform android-arm64 --no-shrink --build-number=${{ github.run_number }} > /tmp/build.log 2>&1; then
+              tail -20 /tmp/build.log
+              exit 0
+            fi
+            tail -60 /tmp/build.log
+            # A compile error will not fix itself by waiting: only network
+            # trouble (Maven's 429s) is worth another attempt.
+            if grep -qE "compileReleaseKotlin|Compilation error|\.kt:[0-9]+:[0-9]+:" /tmp/build.log; then
+              echo "A code error, not a network one; stopping here."
+              exit 1
+            fi
             wait=$((i * 90))
             echo "Attempt $i failed, retrying in ${wait}s..."
             sleep $wait
