@@ -101,10 +101,14 @@ jobs:
         run: flutter test test/perf_panel_test.dart
       - name: Build APK (with retries)
         run: |
-          for i in 1 2 3; do
+          # Maven Central rate-limits bursts (HTTP 429), and we build often.
+          # Wait it out rather than failing the build: the same code then
+          # downloads fine a few minutes later.
+          for i in 1 2 3 4 5; do
             flutter build apk --release --target-platform android-arm64 --no-shrink --build-number=${{ github.run_number }} && exit 0
-            echo "Attempt $i failed, retrying in 60s..."
-            sleep 60
+            wait=$((i * 90))
+            echo "Attempt $i failed, retrying in ${wait}s..."
+            sleep $wait
           done
           exit 1 
       - name: Verify APK signing certificate
