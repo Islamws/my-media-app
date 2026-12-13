@@ -8,6 +8,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import 'diagnostics.dart';
+import 'resume_store.dart' show DebugLog;
 import 'editor/editor_native.dart' show mediaInfo;
 import 'nav_bar.dart';
 
@@ -336,11 +337,16 @@ class _VideoPeekState extends State<_VideoPeek> {
   bool _muted = true;
   String _poster = '';
   bool _failed = false;
+  bool _restarted = false;
   Timer? _playCheck;
+  final List<StreamSubscription> _subs = [];
+
+  void _log(String m) => DebugLog.add('peek-video: $m');
 
   @override
   void initState() {
     super.initState();
+    _log('start ${widget.path} cardWidth=${widget.width.round()}');
     videoPoster(widget.path).then((p) {
       if (mounted && p.image.isNotEmpty) setState(() => _poster = p.image);
     });
@@ -366,15 +372,32 @@ class _VideoPeekState extends State<_VideoPeek> {
       // the surface exists plays with no picture.
       try {
         await controller?.platform.future;
-      } catch (_) {}
+        _log('surface ready id=${controller?.id.value} rect=${controller?.rect.value}');
+      } catch (e) {
+        ErrorLog.add('peek video surface failed: $e');
+      }
       if (!mounted) return;
+      _subs.add(player.stream.error.listen((e) {
+        ErrorLog.add('peek video error: $e');
+      }));
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
       await player.open(mk.Media(widget.path), play: true);
+      _log('opened');
       // A play asked for while a file is still loading is often dropped, which
       // leaves a still frame and no sound. Keep asking on a short leash until
       // the player says it is running.
       _keepPlaying();
+      for (final ms in [800, 2000, 4000]) {
+        Future<void>.delayed(Duration(milliseconds: ms), () {
+          if (!mounted) return;
+          _log('at ${ms}ms playing=${player.state.playing} '
+              'dur=${player.state.duration.inMilliseconds} '
+              'size=${player.state.width}x${player.state.height} '
+              'buffering=${player.state.buffering} '
+              'id=${_controller?.id.value} rect=${_controller?.rect.value}');
+        });
+      }
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
@@ -396,8 +419,36 @@ class _VideoPeekState extends State<_VideoPeek> {
       // No length gate: a big file can sit loading for a while, and a play
       // asked for then is simply applied when it is ready.
       await player.play();
+      // If asking is not enough, the surface itself is suspect: make a fresh
+      // player and surface once, now that the sheet has finished sliding in,
+      // and try the file again.
+      if (tries == 6 && !_restarted) {
+        t.cancel();
+        _restart();
+        return;
+      }
       if (++tries >= 12) t.cancel();
     });
+  }
+
+  Future<void> _restart() async {
+    if (_restarted) return;
+    _restarted = true;
+    _log('restart: still not playing, building a new surface');
+    _playCheck?.cancel();
+    final old = _player;
+    _player = null;
+    _controller = null;
+    try {
+      old?.dispose();
+    } catch (_) {}
+    if (!mounted) return;
+    final player = mk.Player();
+    setState(() {
+      _player = player;
+      _controller = VideoController(player);
+    });
+    await _start();
   }
 
   Future<void> _toggleSound() async {
@@ -417,6 +468,9 @@ class _VideoPeekState extends State<_VideoPeek> {
   @override
   void dispose() {
     _playCheck?.cancel();
+    for (final s in _subs) {
+      s.cancel();
+    }
     _player?.dispose();
     _player = null;
     _controller = null;
