@@ -25,6 +25,7 @@ import 'photos_page.dart';
 import 'delete_flow.dart';
 import 'favourites.dart';
 import 'favourites_page.dart';
+import 'global_search_page.dart';
 import 'video_player_page.dart';
 
 const String _internal = '/storage/emulated/0';
@@ -849,6 +850,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 openAppearance(context);
               case 'about':
                 openAbout(context);
+              case 'search':
+                openGlobalSearch(context);
               case 'favourites':
                 openFavourites(context);
               case 'bin':
@@ -870,6 +873,10 @@ class _FileManagerPageState extends State<FileManagerPage> {
                     leading: const Icon(Icons.visibility_outlined),
                     title: const Text('Show hidden files'),
                     trailing: _showHidden ? const Icon(Icons.check) : null)),
+            const PopupMenuItem(
+                value: 'search',
+                child: ListTile(
+                    leading: Icon(Icons.search), title: Text('Search everything'))),
             const PopupMenuItem(
                 value: 'favourites',
                 child: ListTile(

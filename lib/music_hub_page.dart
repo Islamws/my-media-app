@@ -7,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'favourites_page.dart';
+import 'global_search_page.dart';
 import 'library.dart';
 import 'music_artwork.dart';
 import 'music_playback.dart';
@@ -570,6 +571,11 @@ class _LibrarySectionState extends State<_LibrarySection> {
                     icon: Icons.image_outlined,
                     label: 'Covers',
                     onTap: artworkStore.busy ? null : _fetchCovers,
+                  ),
+                  _PillAction(
+                    icon: Icons.search,
+                    label: 'Search all',
+                    onTap: () => openGlobalSearch(context),
                   ),
                   _PillAction(
                     icon: Icons.star_border_rounded,
