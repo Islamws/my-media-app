@@ -87,6 +87,10 @@ jobs:
         run: flutter test test/share_target_test.dart
       - name: HEIC photos
         run: flutter test test/photo_display_test.dart
+      - name: Office reader
+        run: flutter test test/office_reader_test.dart
+      - name: Office preview
+        run: flutter test test/office_page_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

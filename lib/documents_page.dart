@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'office_page.dart';
 import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
@@ -196,6 +197,10 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   Future<void> _open(DocFile d) async {
+    if (canPreviewOffice(d.path)) {
+      await openOfficeFile(context, d.path);
+      return;
+    }
     final r = await OpenFilex.open(d.path);
     if (!mounted) return;
     if (r.type == ResultType.noAppToOpen) {

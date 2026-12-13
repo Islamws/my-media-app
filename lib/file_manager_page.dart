@@ -27,6 +27,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'backup.dart';
 import 'global_search_page.dart';
+import 'office_page.dart';
 import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
@@ -331,6 +332,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
         _snack('Playing ${e.name}');
       case Kind.archive when canExtract(e.path):
         _extract(e.path);
+      case Kind.sheet || Kind.doc || Kind.slides when canPreviewOffice(e.path):
+        openOfficeFile(context, e.path);
       default:
         _openWithApp(e.path);
     }

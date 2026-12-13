@@ -7,6 +7,7 @@ import 'package:open_filex/open_filex.dart';
 import 'global_search.dart';
 import 'library.dart';
 import 'music_ui.dart';
+import 'office_page.dart';
 import 'nav_bar.dart' show FloatingNavBar;
 import 'photos_page.dart' show photoLibrary;
 import 'storage_roots.dart';
@@ -108,6 +109,10 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   }
 
   Future<void> _open(String path) async {
+    if (canPreviewOffice(path)) {
+      await openOfficeFile(context, path);
+      return;
+    }
     final result = await OpenFilex.open(path);
     if (!mounted) return;
     if (result.type == ResultType.noAppToOpen) {
