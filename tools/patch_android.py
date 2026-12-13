@@ -125,6 +125,132 @@ open('android/app/src/main/res/raw/keep.xml', 'w', encoding='utf-8').write('''<?
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@drawable/ic_stat_music,@mipmap/ic_launcher,@drawable/launch_background" />
 ''')
+
+# 1d) Home-screen widget: its layout, its info file and its receiver.
+os.makedirs('android/app/src/main/res/layout', exist_ok=True)
+open('android/app/src/main/res/layout/recent_widget.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="@drawable/widget_background">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_title"
+        android:textColor="#FFFFFFFF"
+        android:textSize="13sp"
+        android:textStyle="bold"
+        android:paddingBottom="6dp"/>
+
+    <TextView
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_empty"
+        android:textColor="#CCFFFFFF"
+        android:textSize="13sp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"/>
+
+    <LinearLayout android:id="@+id/row1" style="@style/WidgetRow">
+        <TextView android:id="@+id/row1_title" style="@style/WidgetRowTitle"/>
+        <TextView android:id="@+id/row1_sub" style="@style/WidgetRowSub"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/row2" style="@style/WidgetRow">
+        <TextView android:id="@+id/row2_title" style="@style/WidgetRowTitle"/>
+        <TextView android:id="@+id/row2_sub" style="@style/WidgetRowSub"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/row3" style="@style/WidgetRow">
+        <TextView android:id="@+id/row3_title" style="@style/WidgetRowTitle"/>
+        <TextView android:id="@+id/row3_sub" style="@style/WidgetRowSub"/>
+    </LinearLayout>
+
+    <LinearLayout android:id="@+id/row4" style="@style/WidgetRow">
+        <TextView android:id="@+id/row4_title" style="@style/WidgetRowTitle"/>
+        <TextView android:id="@+id/row4_sub" style="@style/WidgetRowSub"/>
+    </LinearLayout>
+</LinearLayout>
+''')
+
+open('android/app/src/main/res/values/widget.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_title">All-in-One</string>
+    <string name="widget_empty">Nothing played yet. Open the app and play something.</string>
+    <string name="widget_label">Recent media</string>
+
+    <style name="WidgetRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <style name="WidgetRowTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#FFFFFFFF</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+
+    <style name="WidgetRowSub">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#B3FFFFFF</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:ellipsize">end</item>
+    </style>
+</resources>
+''')
+
+os.makedirs('android/app/src/main/res/drawable', exist_ok=True)
+open('android/app/src/main/res/drawable/widget_background.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="24dp"/>
+    <solid android:color="#F21B1B1F"/>
+</shape>
+''')
+
+open('android/app/src/main/res/xml/recent_widget_info.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/recent_widget"
+    android:minWidth="180dp"
+    android:minHeight="140dp"
+    android:targetCellWidth="3"
+    android:targetCellHeight="3"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen"
+    android:description="@string/widget_label"
+    android:updatePeriodMillis="0"/>
+''')
+
+mp = 'android/app/src/main/AndroidManifest.xml'
+ms = open(mp, encoding='utf-8').read()
+if 'RecentWidgetProvider' not in ms:
+    ms = ms.replace('</application>', '''
+        <receiver android:name=".RecentWidgetProvider"
+            android:label="@string/widget_label"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider"
+                android:resource="@xml/recent_widget_info"/>
+        </receiver>
+''' + '</application>', 1)
+    open(mp, 'w', encoding='utf-8').write(ms)
+    print('patched', mp, '(widget)')
+
 gp = 'android/app/build.gradle.kts'
 g = open(gp, encoding='utf-8').read()
 DEBUG_SIGN = '            signingConfig = signingConfigs.getByName("debug")'
@@ -309,6 +435,15 @@ class MainActivity : AudioServiceActivity() {
 __OPEN_WITH_MIMES__
     )
 
+    private var pendingWidgetPath: String? = null
+
+    private fun queueWidgetOpen(source: Intent?) {
+        val path = source?.getStringExtra("widget_path") ?: return
+        source.removeExtra("widget_path")
+        if (path.isEmpty()) return
+        pendingWidgetPath = path
+    }
+
     private fun queueOpen(source: Intent?) {
         if (source == null || source.action != Intent.ACTION_VIEW) return
         val uri = source.data ?: return
@@ -325,6 +460,7 @@ __OPEN_WITH_MIMES__
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        queueWidgetOpen(intent)
         queueOpen(intent)
     }
 
@@ -562,6 +698,7 @@ __OPEN_WITH_MIMES__
             }
         }
         queueOpen(intent)
+        queueWidgetOpen(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/apps")
             .setMethodCallHandler { call, result ->
                 val pkg: String = call.argument<String>("package") ?: ""
@@ -697,6 +834,30 @@ __OPEN_WITH_MIMES__
                     else -> result.notImplemented()
                 }
             }
+
+        // Home-screen widget: the app hands it the last few things played,
+        // and the widget hands back the item the user tapped.
+        val widgetChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/widget")
+        widgetChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setRecent" -> {
+                    try {
+                        RecentWidgetProvider.save(this, call.argument<String>("items") ?: "[]")
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("widget", e.toString(), null)
+                    }
+                }
+                "takeOpen" -> {
+                    val path = pendingWidgetPath
+                    pendingWidgetPath = null
+                    result.success(path)
+                }
+                else -> result.notImplemented()
+            }
+        }
+        widgetChannel.invokeMethod("ready", null)
 
         // Photos: unlock locked albums with fingerprint / face / screen lock.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/auth")
@@ -1155,6 +1316,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'share_tools.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'ShareTools.kt'), 'w', encoding='utf-8').write(src)
     print('added ShareTools.kt')
+    src = open(os.path.join(here, 'recent_widget.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'RecentWidgetProvider.kt'), 'w', encoding='utf-8').write(src)
+    print('added RecentWidgetProvider.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'

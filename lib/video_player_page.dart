@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'recent_media.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -272,6 +273,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _openedForWatch = true;
       _profileStarted = true;
       activityProfile.record('Video', titleOf(widget.paths[_index]), opened: true);
+      recentMedia.note(RecentMedia(
+          'video', titleOf(widget.paths[_index]), '', widget.paths[_index]));
       videoWatch.played(version);
       videoWatch.remember(version, _vp.state.position.inMilliseconds.clamp(0,
         _vp.state.duration.inMilliseconds));

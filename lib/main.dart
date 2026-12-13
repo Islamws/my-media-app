@@ -21,6 +21,8 @@ import 'background_play.dart';
 import 'open_with.dart';
 import 'media_refresh.dart';
 import 'activity_profile.dart';
+import 'home_widget.dart';
+import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
 
 Future<void> main() async {
@@ -154,6 +156,11 @@ class _HomeShellState extends State<HomeShell> {
     if (tag is! MediaItem) return;
     final changed = _lastMusic != tag.id;
     if (changed || seconds > 0) activityProfile.record('Music', tag.title, seconds: changed ? 0 : seconds, opened: changed);
+    if (changed) {
+      // The home-screen widget shows what was played last.
+      recentMedia.note(RecentMedia(
+          'song', tag.title, tag.artist ?? '', tag.id));
+    }
     _lastMusic = tag.id;
   }
 
@@ -164,6 +171,8 @@ class _HomeShellState extends State<HomeShell> {
     musicSelection.addListener(_refresh);
     startKeepAwake();
     _mediaRefresh.start();
+    recentMedia.load();
+    listenHomeWidget((path) => openRecentMedia(context, path));
     _playing = player.playingStream.listen((on) {
       if (on) _askNotificationPermissionOnce();
     });
