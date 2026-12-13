@@ -25,12 +25,15 @@ import 'media_refresh.dart';
 import 'perf_panel.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
+import 'diagnostics.dart';
 import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
+  // Keeps the last errors and steps for the Report sheet in the File Manager.
+  ErrorLog.install();
   // A photo grid scrolls through more pictures than the default cache holds,
   // and every evicted tile is decoded again on the way back.
   PaintingBinding.instance.imageCache
@@ -61,6 +64,7 @@ class AllInOneApp extends StatelessWidget {
         return MaterialApp(
           title: 'All in One',
           debugShowCheckedModeBanner: false,
+          navigatorObservers: [recentActionsObserver],
           theme: ThemeData(
             useMaterial3: true,
             brightness: Brightness.dark,

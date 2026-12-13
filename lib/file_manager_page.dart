@@ -1,4 +1,5 @@
 import 'activity_profile.dart';
+import 'diagnostics.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'tab_home.dart';
@@ -92,6 +93,33 @@ String fmDate(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
 /// One row in a folder listing.
+
+/// The File Manager's own switches, kept across restarts: whether hidden files
+/// are shown, and whether the Report button sits in the top bar.
+class FmPrefs {
+  static bool showHidden = false;
+  static bool reportButton = false;
+  static File? _file;
+
+  static Future<void> load() async {
+    try {
+      _file = File('${(await getApplicationSupportDirectory()).path}/file_manager.json');
+      if (await _file!.exists()) {
+        final j = jsonDecode(await _file!.readAsString()) as Map;
+        showHidden = j['showHidden'] == true;
+        reportButton = j['report'] == true;
+      }
+    } catch (_) {}
+  }
+
+  static void save() {
+    try {
+      _file?.writeAsString(jsonEncode(
+          {'showHidden': showHidden, 'report': reportButton}));
+    } catch (_) {}
+  }
+}
+
 class Entry {
   final String path;
   final bool isDir;
@@ -135,6 +163,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   File? _viewFile;
   bool get _grid => _gridFor[_dir] ?? false;
   bool _showHidden = false;
+  bool _showReport = false;
   FmSort _sort = FmSort.name;
   bool _searching = false;
   String _query = '';
@@ -152,6 +181,14 @@ class _FileManagerPageState extends State<FileManagerPage> {
     _findRoots();
     _load();
     _loadViews();
+    FmPrefs.load().then((_) {
+      if (!mounted) return;
+      setState(() {
+        _showHidden = FmPrefs.showHidden;
+        _showReport = FmPrefs.reportButton;
+      });
+      _load(keepScroll: true);
+    });
     _home = tabHome.listen('files', () {
       if (_dir != _internal || _selecting || _searching) _go(_internal);
     });
@@ -826,6 +863,12 @@ class _FileManagerPageState extends State<FileManagerPage> {
               ],
             ),
       actions: [
+        if (_showReport)
+          IconButton(
+            icon: const Icon(Icons.bug_report_outlined),
+            tooltip: 'Report',
+            onPressed: () => showDiagnostics(context),
+          ),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search everything',
@@ -842,7 +885,13 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 _openStorageAnalyzer();
               case 'hidden':
                 setState(() => _showHidden = !_showHidden);
+                FmPrefs.showHidden = _showHidden;
+                FmPrefs.save();
                 _load(keepScroll: true);
+              case 'report':
+                setState(() => _showReport = !_showReport);
+                FmPrefs.reportButton = _showReport;
+                FmPrefs.save();
               case 'look':
                 openAppearance(context);
               case 'about':
@@ -881,6 +930,12 @@ class _FileManagerPageState extends State<FileManagerPage> {
                     leading: const Icon(Icons.visibility_outlined),
                     title: const Text('Show hidden files'),
                     trailing: _showHidden ? const Icon(Icons.check) : null)),
+            PopupMenuItem(
+                value: 'report',
+                child: ListTile(
+                    leading: const Icon(Icons.bug_report_outlined),
+                    title: const Text('Report'),
+                    trailing: _showReport ? const Icon(Icons.check) : null)),
             const PopupMenuItem(
                 value: 'search',
                 child: ListTile(

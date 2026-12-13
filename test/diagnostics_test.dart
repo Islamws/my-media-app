@@ -1,0 +1,40 @@
+import 'package:all_in_one/diagnostics.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('the report carries the build, the errors and the steps', () async {
+    ErrorLog.entries.clear();
+    RecentActions.lines.clear();
+    ErrorLog.add('boom while opening a folder', StackTrace.current);
+    RecentActions.note('opened File Manager');
+
+    final text = await diagnosticsText();
+    expect(text, contains('Build:'));
+    expect(text, contains('Android:'));
+    expect(text, contains('boom while opening a folder'));
+    expect(text, contains('opened File Manager'));
+  });
+
+  test('the errors are a ring buffer, newest kept', () {
+    ErrorLog.entries.clear();
+    for (var i = 0; i < 80; i++) {
+      ErrorLog.add('error $i');
+    }
+    expect(ErrorLog.entries.length, lessThanOrEqualTo(40));
+    expect(ErrorLog.entries.last, contains('error 79'));
+    expect(ErrorLog.entries.first, isNot(contains('error 0')));
+  });
+
+  testWidgets('the sheet offers Copy and Share and shows the text',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: DiagnosticsSheet(text: 'Build: 9\nAndroid: 14\nboom'),
+      ),
+    ));
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.byType(SelectableText), findsOneWidget);
+  });
+}
