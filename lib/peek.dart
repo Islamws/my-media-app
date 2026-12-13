@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'editor/editor_native.dart' show mediaInfo;
 import 'nav_bar.dart';
 
 import 'editor/editor_native.dart' show videoPoster;
@@ -58,18 +60,13 @@ Future<void> showMediaPeek(
 }
 
 /// The peek itself: the picture, its name, and the actions under it.
-class PeekSheet extends StatelessWidget {
+class PeekSheet extends StatefulWidget {
   final String path;
   final String title;
   final String? subtitle;
   final bool video;
   final List<PeekAction> actions;
-
-  /// Everything else the app can do with this item, behind the ⋮ row.
   final List<PeekAction> more;
-
-  /// When the app already has its own full action sheet for this kind of
-  /// item, the ⋮ row opens that instead of a second list here.
   final Future<void> Function()? onMore;
 
   const PeekSheet({
@@ -84,15 +81,58 @@ class PeekSheet extends StatelessWidget {
   });
 
   @override
+  State<PeekSheet> createState() => _PeekSheetState();
+}
+
+class _PeekSheetState extends State<PeekSheet> {
+  double? _ratio; // width / height of the picture, once it is known
+
+  @override
+  void initState() {
+    super.initState();
+    _measure();
+  }
+
+  /// The card is shaped by the picture, so its size has to be known before it
+  /// is laid out. A cheap half-size decode is enough for the shape.
+  Future<void> _measure() async {
+    double? ratio;
+    if (widget.video) {
+      try {
+        final i = await mediaInfo(widget.path);
+        if (i.width > 0 && i.height > 0) ratio = i.width / i.height;
+      } catch (_) {}
+    } else {
+      try {
+        final bytes = await File(widget.path).readAsBytes();
+        final codec = await ui.instantiateImageCodec(bytes, targetWidth: 32);
+        final frame = await codec.getNextFrame();
+        if (frame.image.height > 0) {
+          ratio = frame.image.width / frame.image.height;
+        }
+        frame.image.dispose();
+        codec.dispose();
+      } catch (_) {}
+    }
+    if (!mounted || ratio == null || ratio <= 0) return;
+    setState(() => _ratio = ratio);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final peekWidth = size.width - 32;
     final scheme = Theme.of(context).colorScheme;
+    final path = widget.path;
+    final title = widget.title;
+    final subtitle = widget.subtitle;
+    final actions = widget.actions;
+    final more = widget.more;
+    final onMore = widget.onMore;
+    final video = widget.video;
 
     // The actions are the app's own floating bar: same frosted pill, same
-    // radius, same icon-over-label items at equal spacing. Five of them is
-    // what the bar was built for.
+    // radius, same icon-over-label items at equal spacing.
     final items = <NavItem>[
       for (final a in actions) NavItem(a.icon, a.icon, a.label),
       if (more.isNotEmpty || onMore != null)
@@ -119,72 +159,98 @@ class PeekSheet extends StatelessWidget {
 
     return LayoutBuilder(builder: (context, box) {
       final available = box.maxHeight.isFinite ? box.maxHeight : size.height;
-      const titleHeight = 54.0;
-      final pillHeight = FloatingNavBar.height + 16;
-      final imageHeight = (available - titleHeight - pillHeight - 12)
-          .clamp(96.0, size.height * 0.5);
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Material(
-              color: scheme.surfaceContainerHigh,
-              borderRadius: BorderRadius.circular(24),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    height: imageHeight,
-                    child: Container(
-                      color: scheme.surfaceContainerHighest,
-                      child: video
-                          ? _VideoPeek(path: path, width: peekWidth)
-                          : SmartPhoto(
-                              path,
-                              fit: BoxFit.cover,
-                              cacheWidth: (peekWidth * dpr).round(),
-                              onError: _PeekBroken(
-                                  title: title,
-                                  subtitle: subtitle,
-                                  scheme: scheme),
-                            ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      const nameHeight = 54.0;
+      final pillHeight = FloatingNavBar.height + 18;
+      // The picture keeps its own shape and takes what is left after the name
+      // and the bar, so the card is never taller than the screen and never
+      // stretched to fill it.
+      final maxWidth = size.width - 32;
+      final maxHeight =
+          (available - nameHeight - pillHeight - 12).clamp(96.0, size.height);
+      final ratio = _ratio ?? 4 / 3;
+      var w = maxWidth;
+      var h = w / ratio;
+      if (h > maxHeight) {
+        h = maxHeight;
+        w = h * ratio;
+      }
+      // Centred in the screen, with the empty space above still closing the
+      // peek when it is tapped, the way the dark area outside a sheet does.
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => Navigator.of(context).maybePop(),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: w,
+                  child: Material(
+                    color: scheme.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(24),
+                    clipBehavior: Clip.antiAlias,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text(title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.95),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600)),
-                        if (subtitle != null && subtitle!.isNotEmpty)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Text(subtitle!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.65),
-                                    fontSize: 12)),
+                        SizedBox(
+                          height: h,
+                          child: Container(
+                            color: scheme.surfaceContainerHighest,
+                            child: video
+                                ? _VideoPeek(path: path, width: w)
+                                : SmartPhoto(
+                                    path,
+                                    fit: BoxFit.cover,
+                                    cacheWidth: (w * dpr).round(),
+                                    onError: _PeekBroken(
+                                        title: title,
+                                        subtitle: subtitle,
+                                        scheme: scheme),
+                                  ),
                           ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.95),
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600)),
+                              if (subtitle != null && subtitle.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(subtitle,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.65),
+                                          fontSize: 12)),
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: w,
+                  child: FloatingActionPill(items: items, onTap: pick),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            FloatingActionPill(items: items, onTap: pick),
-          ],
+          ),
         ),
       );
     });
