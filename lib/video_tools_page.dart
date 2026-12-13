@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'resume_store.dart' show DebugLog;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -275,16 +276,37 @@ class _VideoToolPageState extends State<VideoToolPage> {
 
   // ------------------------------------------------------------ save
 
-  Future<void> _save() async {
+  Future<void> _save() => _saveGuarded();
+
+  Future<void> _saveGuarded() async {
+    try {
+      await _saveInner();
+    } catch (e, st) {
+      ErrorLog.add('${tool.name} threw: $e', st);
+      if (mounted) _errorDialog('$e');
+    }
+  }
+
+  Future<void> _saveInner() async {
     final i = _info;
+    // Every step of this is written to the log, so a report after a failed
+    // save says what happened instead of ending with an empty error list. A
+    // failure that is handled and shown never becomes an uncaught error.
+    DebugLog.add('${tool.name}: start file=${widget.path} size=$_fileSize '
+        'info=${i == null ? 'none' : '${i.width}x${i.height} ${i.durationMs}ms'} '
+        'range=$_startMs-$_endMs remove=$_removePart');
     if (i == null || _dur <= 0) {
       // Silence here looked like a dead button: the file's length was never
       // read, so say so and stop.
+      ErrorLog.add('${tool.name} stopped: the video length was never read '
+          '(info=${i == null ? 'null' : '${i.durationMs}ms'}, size=$_fileSize)');
       _toast("Couldn't read this video's length. Try again in a moment.");
       return;
     }
     _player.pause();
     if (tool == VTool.cut && _endMs - _startMs < 300 && !_removePart) {
+      ErrorLog.add('cut stopped: the chosen part is '
+          '${_endMs - _startMs}ms, under the 300ms minimum');
       _toast('Choose a longer part');
       return;
     }
@@ -374,6 +396,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
         job = exportVideo(jsonEncode(spec));
       }
       if (!mounted) return;
+      DebugLog.add('${tool.name}: job started for $out');
       final err = await showDialog<String?>(
         context: context,
         barrierDismissible: false,
@@ -381,9 +404,13 @@ class _VideoToolPageState extends State<VideoToolPage> {
       );
       if (!mounted) return;
       if (err != null) {
+        ErrorLog.add('${tool.name} failed: $err\n'
+            'file=$_fileSize bytes, ${i.width}x${i.height}, ${i.durationMs}ms, '
+            'range=$_startMs-$_endMs');
         _errorDialog(err);
         return;
       }
+      DebugLog.add('${tool.name}: saved $out');
     }
     await mediaScan(out);
     if (tool == VTool.mp3) {
@@ -443,6 +470,8 @@ class _VideoToolPageState extends State<VideoToolPage> {
   Future<Map<String, dynamic>?> _spec(MediaInfo i, String out,
       {double scale = 1}) async {
     if (i.width <= 0 || i.height <= 0) {
+      ErrorLog.add('${tool.name} stopped: the video reported '
+          '${i.width}x${i.height}, so there is no size to encode to');
       _toast("Couldn't read this video's size");
       return null;
     }
