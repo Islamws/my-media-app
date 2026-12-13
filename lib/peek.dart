@@ -88,94 +88,91 @@ class PeekSheet extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(22),
-            child: SizedBox(
-              height: (size.height * 0.5).clamp(180.0, 520.0),
-              child: Container(
-                color: scheme.surfaceContainerHighest,
-                child: video
-                    ? _VideoPeek(path: path, width: peekWidth)
-                    : SmartPhoto(
-                        path,
-                        fit: BoxFit.cover,
-                        cacheWidth: (peekWidth * dpr).round(),
-                        onError: _PeekBroken(
-                            title: title, subtitle: subtitle, scheme: scheme),
-                      ),
+      // The actions are full-size rows now, so on a short screen the whole
+      // peek scrolls instead of squeezing them.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(22),
+              child: SizedBox(
+                height: (size.height * 0.5).clamp(180.0, 520.0),
+                child: Container(
+                  color: scheme.surfaceContainerHighest,
+                  child: video
+                      ? _VideoPeek(path: path, width: peekWidth)
+                      : SmartPhoto(
+                          path,
+                          fit: BoxFit.cover,
+                          cacheWidth: (peekWidth * dpr).round(),
+                          onError: _PeekBroken(
+                              title: title, subtitle: subtitle, scheme: scheme),
+                        ),
+                ),
               ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.95),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600)),
-                if (subtitle != null && subtitle!.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: Text(subtitle!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.65),
-                            fontSize: 12)),
-                  ),
-              ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.95),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600)),
+                  if (subtitle != null && subtitle!.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.65),
+                              fontSize: 12)),
+                    ),
+                ],
+              ),
             ),
-          ),
-          GlassPill(
-            radius: 22,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < actions.length; i++) ...[
-                  if (i > 0)
-                    Divider(
-                        height: 0.5,
-                        thickness: 0.5,
-                        color: scheme.outlineVariant.withValues(alpha: 0.6)),
-                  InkWell(
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      actions[i].onTap();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 15),
-                      child: Row(
-                        children: [
-                          Icon(actions[i].icon,
-                              size: 22,
+            // Rows the same shape and size as the app's own lists: a plain
+            // ListTile each, one divider between them, and the "More" row once
+            // at the end rather than after every action.
+            Material(
+              color: scheme.surfaceContainerHigh,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (var i = 0; i < actions.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(actions[i].icon,
+                          color: actions[i].danger
+                              ? scheme.error
+                              : scheme.onSurfaceVariant),
+                      title: Text(actions[i].label,
+                          style: TextStyle(
                               color: actions[i].danger
                                   ? scheme.error
-                                  : scheme.onSurfaceVariant),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Text(actions[i].label,
-                                style: TextStyle(
-                                    fontSize: 15,
-                                    color: actions[i].danger
-                                        ? scheme.error
-                                        : scheme.onSurface)),
-                          ),
-                        ],
-                      ),
+                                  : scheme.onSurface)),
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        actions[i].onTap();
+                      },
                     ),
-                  ),
-                  if (more.isNotEmpty || onMore != null)
-                    InkWell(
+                  ],
+                  if (more.isNotEmpty || onMore != null) ...[
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: Icon(Icons.more_horiz,
+                          color: scheme.onSurfaceVariant),
+                      title: Text('More',
+                          style: TextStyle(color: scheme.onSurface)),
                       onTap: () async {
                         final navigator = Navigator.of(context);
                         if (onMore != null) {
@@ -188,28 +185,13 @@ class PeekSheet extends StatelessWidget {
                         navigator.pop();
                         picked.onTap();
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 18, vertical: 15),
-                        child: Row(
-                          children: [
-                            Icon(Icons.more_horiz,
-                                size: 22, color: scheme.onSurfaceVariant),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Text('More',
-                                  style: TextStyle(
-                                      fontSize: 15, color: scheme.onSurface)),
-                            ),
-                          ],
-                        ),
-                      ),
                     ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -358,8 +340,7 @@ class _PeekBroken extends StatelessWidget {
   final String title;
   final String? subtitle;
   final ColorScheme scheme;
-  const _PeekBroken(
-      {required this.title, this.subtitle, required this.scheme});
+  const _PeekBroken({required this.title, this.subtitle, required this.scheme});
 
   @override
   Widget build(BuildContext context) {
@@ -369,7 +350,8 @@ class _PeekBroken extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.image_outlined, size: 40, color: scheme.onSurfaceVariant),
+            Icon(Icons.image_outlined,
+                size: 40, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
             Text(title,
                 maxLines: 2,
@@ -407,11 +389,12 @@ Future<void> showFileDetails(BuildContext context, String path) async {
     size = _size(stat.size);
     when = _date(stat.modified);
   } catch (_) {}
-  final folder = path.contains('/')
-      ? path.substring(0, path.lastIndexOf('/'))
-      : path;
+  final folder =
+      path.contains('/') ? path.substring(0, path.lastIndexOf('/')) : path;
   String pixels = '';
-  if (!path.toLowerCase().endsWith('.heic') && bytes > 0 && bytes < 24 * 1024 * 1024) {
+  if (!path.toLowerCase().endsWith('.heic') &&
+      bytes > 0 &&
+      bytes < 24 * 1024 * 1024) {
     try {
       final probe = await displayCopyOf(path, max: 64);
       if (probe != null) {
@@ -441,7 +424,8 @@ Future<void> showFileDetails(BuildContext context, String path) async {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        TextButton(
+            onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
       ],
     ),
   );

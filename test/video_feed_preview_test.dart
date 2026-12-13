@@ -34,6 +34,9 @@ class _StillPlayer implements FeedPlayer {
   @override
   Future<void> seek(Duration position) async {}
   @override
+  Stream<void> get completed => const Stream<void>.empty();
+
+  @override
   Duration get position => Duration.zero;
   @override
   Duration get duration => Duration.zero;

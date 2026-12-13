@@ -5,6 +5,51 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/peek.dart';
 
 void main() {
+  testWidgets('one More row, at the end, however many actions there are',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('peek_more_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/clip.mp4';
+    File(path).writeAsStringSync('x');
+    var opened = 0;
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showMediaPeek(context,
+                  path: path,
+                  title: 'clip.mp4',
+                  subtitle: '286 MB',
+                  video: true,
+                  actions: [
+                    PeekAction(Icons.play_arrow, 'Play', () {}),
+                    PeekAction(Icons.movie_edit, 'Video tools', () {}),
+                    PeekAction(Icons.share_outlined, 'Share', () {}),
+                    PeekAction(Icons.delete_outline, 'Delete', () {}, danger: true),
+                  ],
+                  onMore: () async => opened++),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('More'), findsOneWidget);
+    expect(find.byType(ListTile), findsNWidgets(5));
+
+    await tester.ensureVisible(find.text('More'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+  });
+
   testWidgets('the peek shows the item and its actions', (tester) async {
     final dir = Directory.systemTemp.createTempSync('peek_');
     addTearDown(() => dir.deleteSync(recursive: true));

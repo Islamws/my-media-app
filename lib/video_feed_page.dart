@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -24,6 +25,7 @@ abstract class FeedPlayer {
   Future<void> play();
   Future<void> pause();
   Future<void> seek(Duration position);
+  Stream<void> get completed;
   Duration get position;
   Duration get duration;
   void dispose();
@@ -34,16 +36,15 @@ class MediaKitFeedPlayer implements FeedPlayer {
   final mk.Player _p = mk.Player();
   late final VideoController controller = VideoController(_p);
 
-  MediaKitFeedPlayer() {
-    _p.setPlaylistMode(mk.PlaylistMode.loop);
-  }
-
+  /// Built exactly the way the full player builds its own surface: that one
+  /// is known to work on his phone, so nothing here is different for its own
+  /// sake.
   @override
   Widget view() => Video(
         controller: controller,
         controls: NoVideoControls,
+        subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
         fit: BoxFit.contain,
-        fill: Colors.black,
       );
 
   @override
@@ -58,6 +59,9 @@ class MediaKitFeedPlayer implements FeedPlayer {
 
   @override
   Future<void> seek(Duration position) => _p.seek(position);
+
+  @override
+  Stream<void> get completed => _p.stream.completed;
 
   @override
   Duration get position => _p.state.position;
@@ -104,8 +108,11 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   late int _index = widget.index.clamp(0, widget.paths.length - 1);
   VideoVersion? _version;
   bool _opened = false; // this video really started playing
+  bool _fellBack = false; // it never started, so the full player takes over
   int _openGen = 0;
   Timer? _saveTimer;
+  Timer? _watchdog;
+  StreamSubscription? _done;
 
   @override
   void initState() {
@@ -116,6 +123,18 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       // Nothing is playing, or no player exists yet.
     }
     _saveTimer = Timer.periodic(const Duration(seconds: 3), (_) => _save());
+    _done = _player.completed.listen((_) {
+      if (!mounted) return;
+      if (_index + 1 < widget.paths.length) {
+        _pages.nextPage(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut);
+      } else {
+        _player.seek(Duration.zero);
+        _player.play();
+      }
+    });
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     // The first video plays at once; where he stopped watching is picked up a
     // moment later. Nothing on disk is allowed to hold up a tap.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,6 +148,9 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   void dispose() {
     _save();
     _saveTimer?.cancel();
+    _watchdog?.cancel();
+    _done?.cancel();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _player.dispose();
     _pages.dispose();
     super.dispose();
@@ -172,6 +194,17 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     if (!mounted || gen != _openGen) return;
     await _player.play();
     if (!mounted || gen != _openGen) return;
+    // If this file has not even reported a length after four seconds, it is
+    // not going to play here. Hand it to the full player rather than leaving
+    // a dead black screen.
+    _watchdog?.cancel();
+    _watchdog = Timer(const Duration(seconds: 4), () {
+      if (!mounted || gen != _openGen || _fellBack) return;
+      if (_player.duration > Duration.zero) return;
+      _fellBack = true;
+      _openPlayer();
+    });
+    if (!mounted || gen != _openGen) return;
     setState(() => _opened = true);
     final version = _version;
     if (version != null) {
@@ -202,6 +235,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
 
   Future<void> _openPlayer() async {
     final index = _index;
+    _watchdog?.cancel();
     if (widget.onOpenPlayer != null) {
       widget.onOpenPlayer!(index);
       return;

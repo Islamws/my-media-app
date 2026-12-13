@@ -26,6 +26,9 @@ class _FakePlayer implements FeedPlayer {
   Future<void> seek(Duration position) async {}
 
   @override
+  Stream<void> get completed => const Stream<void>.empty();
+
+  @override
   Duration get position => Duration.zero;
 
   @override
