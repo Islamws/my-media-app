@@ -26,6 +26,7 @@ import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
 import 'photo_editor_page.dart';
+import 'global_search_page.dart';
 import 'peek.dart';
 import 'photo_display.dart';
 import 'photo_tools.dart';
@@ -1107,12 +1108,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         ),
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
-            icon: Icon(_searching ? Icons.close : Icons.search),
-            tooltip: _searching ? 'Close search' : 'Search',
-            onPressed: () => setState(() {
-              _searching = !_searching;
-              _query = '';
-            }),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search everything',
+            onPressed: () => openGlobalSearch(context),
           )
         else if (inFolder)
           IconButton(

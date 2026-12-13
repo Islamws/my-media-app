@@ -15,7 +15,9 @@ import 'video_page.dart' show videoLibrary;
 
 /// One search over everything on the phone: songs, photos, videos and files.
 class GlobalSearchPage extends StatefulWidget {
-  const GlobalSearchPage({super.key});
+  /// When the search was opened from inside a folder, it can be limited to it.
+  final String? folder;
+  const GlobalSearchPage({super.key, this.folder});
 
   @override
   State<GlobalSearchPage> createState() => _GlobalSearchPageState();
@@ -26,6 +28,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
   Timer? _debounce;
   String _query = '';
   bool _running = false;
+  late bool _inFolder = widget.folder != null;
 
   List<Track> _songs = const [];
   List<String> _photos = const [];
@@ -66,29 +69,41 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     _debounce = Timer(const Duration(milliseconds: 350), () => _run(query));
   }
 
+  bool _under(String path) {
+    final folder = widget.folder;
+    if (folder == null || !_inFolder) return true;
+    return path.startsWith('$folder/');
+  }
+
   Future<void> _run(String query) async {
     final needle = query.toLowerCase();
     final songs = [
       for (final t in musicLibrary.tracks)
-        if (t.title.toLowerCase().contains(needle) ||
+        if (_under(t.path) &&
+            (t.title.toLowerCase().contains(needle) ||
             t.artist.toLowerCase().contains(needle) ||
-            t.album.toLowerCase().contains(needle) ||
-            baseName(t.path).toLowerCase().contains(needle))
+                t.album.toLowerCase().contains(needle) ||
+                baseName(t.path).toLowerCase().contains(needle)))
           t
     ]..sort(compareFolderSongs);
     final photos = [
       for (final folder in photoLibrary.folders)
         for (final photo in folder.photos)
-          if (baseName(photo.path).toLowerCase().contains(needle)) photo.path
+          if (_under(photo.path) &&
+              baseName(photo.path).toLowerCase().contains(needle))
+            photo.path
     ];
     final videos = [
       for (final video in videoLibrary.files)
-        if (baseName(video.path).toLowerCase().contains(needle)) video.path
+        if (_under(video.path) &&
+            baseName(video.path).toLowerCase().contains(needle))
+          video.path
     ];
     List<SearchHit> files = const [];
     try {
       final roots = await findStorageRoots();
-      files = await findFiles(roots, query);
+      files = await findFiles(
+          _inFolder && widget.folder != null ? [widget.folder!] : roots, query);
     } catch (_) {}
     if (!mounted || _query.toLowerCase() != needle) return;
     final known = {
@@ -149,6 +164,26 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                   _onChanged('');
                 },
               ),
+              if (widget.folder != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                  child: Row(
+                    children: [
+                      FilterChip(
+                        label: Text(
+                            _inFolder
+                                ? 'Only in ${baseName(widget.folder!)}'
+                                : 'Everywhere',
+                            style: const TextStyle(fontSize: 12)),
+                        selected: _inFolder,
+                        onSelected: (v) {
+                          setState(() => _inFolder = v);
+                          if (_query.isNotEmpty) _run(_query);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
               Expanded(
                 child: _query.isEmpty
                     ? const HubEmptyState(
@@ -273,6 +308,7 @@ String _size(int bytes) {
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB';
 }
 
-/// Opens the one search.
-Future<void> openGlobalSearch(BuildContext context) => Navigator.of(context)
-    .push(MaterialPageRoute(builder: (_) => const GlobalSearchPage()));
+/// Opens the one search, optionally limited to [folder] to begin with.
+Future<void> openGlobalSearch(BuildContext context, {String? folder}) =>
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => GlobalSearchPage(folder: folder)));

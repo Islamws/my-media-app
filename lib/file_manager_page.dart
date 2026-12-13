@@ -827,12 +827,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
             ),
       actions: [
         IconButton(
-          icon: Icon(_searching ? Icons.close : Icons.search),
-          tooltip: _searching ? 'Close search' : 'Search this folder',
-          onPressed: () => setState(() {
-            _searching = !_searching;
-            _query = '';
-          }),
+          icon: const Icon(Icons.search),
+          tooltip: 'Search everything',
+          onPressed: () => openGlobalSearch(context, folder: _dir),
         ),
         IconButton(
           icon: Icon(_grid ? Icons.view_list : Icons.grid_view),

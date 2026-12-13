@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'global_search_page.dart';
 import 'office_page.dart';
 import 'dart:isolate';
 import 'package:flutter/material.dart';
@@ -415,11 +416,9 @@ class _DocumentsPageState extends State<DocumentsPage>
           : const Text('Documents'),
       actions: [
         IconButton(
-          icon: Icon(_searching ? Icons.close : Icons.search),
-          onPressed: () => setState(() {
-            _searching = !_searching;
-            _query = '';
-          }),
+          icon: const Icon(Icons.search),
+          tooltip: 'Search everything',
+          onPressed: () => openGlobalSearch(context),
         ),
         IconButton(
           icon: const Icon(Icons.refresh),
