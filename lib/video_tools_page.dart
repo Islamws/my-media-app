@@ -178,7 +178,11 @@ class _VideoToolPageState extends State<VideoToolPage> {
     _subs.add(_player.stream.playing.listen((v) {
       if (mounted) setState(() => _playing = v);
     }));
-    _player.open(mk.Media(widget.path), play: false);
+    // Same order as the player page: the picture surface is made now, the
+    // file is opened a frame later. Opening first leaves this preview black.
+    _video.platform.future.then((_) {
+      if (mounted) _player.open(mk.Media(widget.path), play: false);
+    }).catchError((_) {});
     mediaInfo(widget.path).then((i) {
       if (!mounted) return;
       setState(() {
@@ -272,7 +276,12 @@ class _VideoToolPageState extends State<VideoToolPage> {
 
   Future<void> _save() async {
     final i = _info;
-    if (i == null || _dur <= 0) return;
+    if (i == null || _dur <= 0) {
+      // Silence here looked like a dead button: the file's length was never
+      // read, so say so and stop.
+      _toast("Couldn't read this video's length. Try again in a moment.");
+      return;
+    }
     _player.pause();
     if (tool == VTool.cut && _endMs - _startMs < 300 && !_removePart) {
       _toast('Choose a longer part');
@@ -439,12 +448,18 @@ class _VideoToolPageState extends State<VideoToolPage> {
     var w = _even(i.width);
     var h = _even(i.height);
     var bitrate = _sourceBitrate;
-    Map<String, dynamic> clip(int s, int e) => {
-          'path': widget.path,
-          'startMs': s,
-          'endMs': e,
-          'outMs': e - s,
-        };
+    // A saved position or a rounded end can land past the real end, which the
+    // encoder refuses; keep every clip inside the file.
+    Map<String, dynamic> clip(int s, int e) {
+      final start = s.clamp(0, _dur);
+      final end = e.clamp(start + 1, _dur);
+      return {
+        'path': widget.path,
+        'startMs': start,
+        'endMs': end,
+        'outMs': end - start,
+      };
+    }
     final clips = <Map<String, dynamic>>[];
     final overlays = <Map<String, dynamic>>[];
     switch (tool) {
