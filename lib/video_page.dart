@@ -17,6 +17,7 @@ import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'delete_flow.dart';
+import 'diagnostics.dart';
 import 'global_search_page.dart';
 import 'peek.dart';
 import 'share_sheet.dart';
@@ -611,6 +612,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? PathTitle(top: _folderSummary(), main: folderLabel(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
+          const ReportAction(),
           IconButton(
             icon: const Icon(Icons.search),
             tooltip: 'Search everything',

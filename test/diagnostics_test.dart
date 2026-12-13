@@ -26,6 +26,26 @@ void main() {
     expect(ErrorLog.entries.first, isNot(contains('error 0')));
   });
 
+  testWidgets('one switch puts the bug button in any top bar', (tester) async {
+    reportButtonVisible.value = false;
+    addTearDown(() => reportButtonVisible.value = false);
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        appBar: null,
+        body: Row(children: [ReportAction()]),
+      ),
+    ));
+    expect(find.byIcon(Icons.bug_report_outlined), findsNothing);
+
+    reportButtonVisible.value = true;
+    await tester.pump();
+    expect(find.byIcon(Icons.bug_report_outlined), findsOneWidget);
+
+    reportButtonVisible.value = false;
+    await tester.pump();
+    expect(find.byIcon(Icons.bug_report_outlined), findsNothing);
+  });
+
   testWidgets('the sheet offers Copy and Share and shows the text',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(

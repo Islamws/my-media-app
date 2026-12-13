@@ -16,6 +16,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'share_sheet.dart';
 import 'library.dart';
 import 'app_look.dart';
+import 'diagnostics.dart';
 import 'nav_bar.dart' show FloatingNavBar;
 import 'selection_bar.dart';
 import 'music_folder_actions.dart';
@@ -280,6 +281,7 @@ List<Widget> musicBarActions(BuildContext context) {
   // While songs are ticked the top bar only carries the count and the X.
   if (musicSelection.selecting) return const [];
   return [
+    const ReportAction(),
     IconButton(
       icon: const Icon(Icons.search),
       tooltip: 'Search everything',

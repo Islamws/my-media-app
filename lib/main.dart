@@ -34,6 +34,7 @@ Future<void> main() async {
   MediaKit.ensureInitialized();
   // Keeps the last errors and steps for the Report sheet in the File Manager.
   ErrorLog.install();
+  await loadReportPref();
   // A photo grid scrolls through more pictures than the default cache holds,
   // and every evicted tile is decoded again on the way back.
   PaintingBinding.instance.imageCache

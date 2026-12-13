@@ -863,12 +863,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
               ],
             ),
       actions: [
-        if (_showReport)
-          IconButton(
-            icon: const Icon(Icons.bug_report_outlined),
-            tooltip: 'Report',
-            onPressed: () => showDiagnostics(context),
-          ),
+        const ReportAction(),
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search everything',
@@ -892,6 +887,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 setState(() => _showReport = !_showReport);
                 FmPrefs.reportButton = _showReport;
                 FmPrefs.save();
+                saveReportPref(_showReport);
               case 'look':
                 openAppearance(context);
               case 'about':

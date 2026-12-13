@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,7 +8,61 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:path_provider/path_provider.dart';
+
 import 'resume_store.dart' show DebugLog;
+
+/// The one Report switch for the whole app: File Manager flips it, and the bug
+/// button then sits in every top bar that offers it. Kept across restarts in
+/// the same file the File Manager's other switch uses.
+final reportButtonVisible = ValueNotifier<bool>(false);
+
+File? _prefsFile;
+
+Future<void> loadReportPref() async {
+  try {
+    _prefsFile = File('${(await getApplicationSupportDirectory()).path}/file_manager.json');
+    if (await _prefsFile!.exists()) {
+      final j = jsonDecode(await _prefsFile!.readAsString()) as Map;
+      reportButtonVisible.value = j['report'] == true;
+    }
+  } catch (_) {}
+}
+
+Future<void> saveReportPref(bool on) async {
+  reportButtonVisible.value = on;
+  try {
+    _prefsFile ??= File('${(await getApplicationSupportDirectory()).path}/file_manager.json');
+    Map<String, dynamic> j = {};
+    try {
+      if (await _prefsFile!.exists()) {
+        j = jsonDecode(await _prefsFile!.readAsString()) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    j['report'] = on;
+    await _prefsFile!.writeAsString(jsonEncode(j));
+  } catch (_) {}
+}
+
+/// The bug button for any top bar. It disappears by itself when the switch is
+/// off, so every screen only has to drop this one widget into its actions.
+class ReportAction extends StatelessWidget {
+  const ReportAction({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: reportButtonVisible,
+      builder: (context, on, _) => on
+          ? IconButton(
+              icon: const Icon(Icons.bug_report_outlined),
+              tooltip: 'Report',
+              onPressed: () => showDiagnostics(context),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
 
 /// The last errors this session, kept in memory so the Report sheet has
 /// something real to show rather than a canned message.

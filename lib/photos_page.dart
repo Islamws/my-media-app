@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
 import 'app_look.dart';
+import 'diagnostics.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'share_sheet.dart';
@@ -1144,6 +1145,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ? PathTitle(top: 'Photos/Albums/', main: folderLabel(folder.path))
           : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
       actions: [
+        const ReportAction(),
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
             icon: const Icon(Icons.search),
