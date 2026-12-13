@@ -103,6 +103,11 @@ class SmartPhoto extends StatefulWidget {
   final bool gapless;
   final Widget? onError;
 
+  /// What shows for the frame or two before the picture is decoded. A grid
+  /// tile wants a solid box; a full-screen viewer wants nothing at all, so the
+  /// screen does not flash grey as it opens.
+  final Color? placeholder;
+
   const SmartPhoto(
     this.path, {
     super.key,
@@ -110,6 +115,7 @@ class SmartPhoto extends StatefulWidget {
     this.cacheWidth,
     this.gapless = true,
     this.onError,
+    this.placeholder,
   });
 
   @override
@@ -158,7 +164,8 @@ class _SmartPhotoState extends State<SmartPhoto> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final placeholder = Container(color: scheme.surfaceContainerHighest);
+    final placeholder = Container(
+        color: widget.placeholder ?? scheme.surfaceContainerHighest);
     if (_failed) {
       return widget.onError ??
           Container(

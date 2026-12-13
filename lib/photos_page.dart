@@ -1599,6 +1599,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                             path,
                             key: ValueKey('$path#${photoVersion.value}'),
                             fit: BoxFit.contain,
+                            placeholder: Colors.transparent,
                             // Decode near screen size to keep memory reasonable.
                             cacheWidth: (box.maxWidth *
                                     MediaQuery.of(context).devicePixelRatio *
