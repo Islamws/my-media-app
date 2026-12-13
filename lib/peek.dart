@@ -327,8 +327,15 @@ class _VideoPeekState extends State<_VideoPeek> {
 
   Future<void> _start() async {
     final player = _player;
+    final controller = _controller;
     if (player == null || !mounted) return;
     try {
+      // The surface first, exactly as the feed does it: a file opened before
+      // the surface exists plays with no picture.
+      try {
+        await controller?.platform.future;
+      } catch (_) {}
+      if (!mounted) return;
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
       await player.open(mk.Media(widget.path), play: true);
@@ -354,8 +361,10 @@ class _VideoPeekState extends State<_VideoPeek> {
         t.cancel();
         return;
       }
-      if (player.state.duration > Duration.zero) await player.play();
-      if (++tries >= 10) t.cancel();
+      // No length gate: a big file can sit loading for a while, and a play
+      // asked for then is simply applied when it is ready.
+      await player.play();
+      if (++tries >= 12) t.cancel();
     });
   }
 

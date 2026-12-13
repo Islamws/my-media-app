@@ -35,15 +35,15 @@ void main() {
         body: Row(children: [ReportAction()]),
       ),
     ));
-    expect(find.byIcon(Icons.bug_report_outlined), findsNothing);
+    expect(find.byIcon(Icons.bug_report), findsNothing);
 
     reportButtonVisible.value = true;
     await tester.pump();
-    expect(find.byIcon(Icons.bug_report_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.bug_report), findsOneWidget);
 
     reportButtonVisible.value = false;
     await tester.pump();
-    expect(find.byIcon(Icons.bug_report_outlined), findsNothing);
+    expect(find.byIcon(Icons.bug_report), findsNothing);
   });
 
   testWidgets('the sheet offers Copy and Share and shows the text',

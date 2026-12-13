@@ -53,13 +53,20 @@ class ReportAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: reportButtonVisible,
-      builder: (context, on, _) => on
-          ? IconButton(
-              icon: const Icon(Icons.bug_report_outlined),
-              tooltip: 'Report',
-              onPressed: () => showDiagnostics(context),
-            )
-          : const SizedBox.shrink(),
+      builder: (context, on, _) {
+        if (!on) return const SizedBox.shrink();
+        // Same size, colour and weight as the icons it sits beside: a filled
+        // glyph at the bar's own colour, not a faint outline that reads as
+        // disabled next to a crisp search icon.
+        final colour = IconTheme.of(context).color ??
+            Theme.of(context).colorScheme.onSurface;
+        return IconButton(
+          icon: Icon(Icons.bug_report, color: colour),
+          iconSize: IconTheme.of(context).size ?? 24,
+          tooltip: 'Report',
+          onPressed: () => showDiagnostics(context),
+        );
+      },
     );
   }
 }
