@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -84,116 +85,135 @@ class PeekSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final peekWidth = size.width - 48;
+    final peekWidth = size.width - 32;
     final scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
-      // The actions are full-size rows now, so on a short screen the whole
-      // peek scrolls instead of squeezing them.
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(22),
-              child: SizedBox(
-                height: (size.height * 0.5).clamp(180.0, 520.0),
-                child: Container(
-                  color: scheme.surfaceContainerHighest,
-                  child: video
-                      ? _VideoPeek(path: path, width: peekWidth)
-                      : SmartPhoto(
-                          path,
-                          fit: BoxFit.cover,
-                          cacheWidth: (peekWidth * dpr).round(),
-                          onError: _PeekBroken(
-                              title: title, subtitle: subtitle, scheme: scheme),
-                        ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 10, 4, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
+
+    // One card, styled like the app's own bar: same rounded corners and the
+    // same width, holding the preview, the name and every row. It never grows
+    // past the screen; the preview gives up height instead, so no row is ever
+    // clipped at the bottom.
+    Widget row(IconData icon, String label, VoidCallback onTap,
+            {bool danger = false}) =>
+        InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+            child: Row(
+              children: [
+                Icon(icon,
+                    size: 20,
+                    color: danger ? scheme.error : scheme.onSurfaceVariant),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Text(label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.95),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600)),
-                  if (subtitle != null && subtitle!.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: Text(subtitle!,
+                          fontSize: 14,
+                          color: danger ? scheme.error : scheme.onSurface)),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    // The preview gives up height so that every row fits: the rows and the
+    // name are measured first, and the picture takes what is left, capped so a
+    // tall screen does not turn the peek into a full-page picture.
+    final rowCount =
+        actions.length + ((more.isNotEmpty || onMore != null) ? 1 : 0);
+    final rowsHeight = rowCount * 47.0 + rowCount; // a row and its divider
+    const titleHeight = 54.0;
+    // The sheet's own height is what really bounds the card, so it is measured
+    // here rather than assumed from the screen: that is what used to push the
+    // last rows off the bottom.
+    return LayoutBuilder(builder: (context, box) {
+      final available = box.maxHeight.isFinite ? box.maxHeight : size.height;
+      final cardLimit = (size.height * 0.86)
+          .clamp(0.0, (available - 12).clamp(0.0, available));
+      final imageHeight =
+          (cardLimit - rowsHeight - titleHeight).clamp(96.0, size.height * 0.5);
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: cardLimit),
+          child: Material(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(24),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  height: imageHeight,
+                  child: Container(
+                    color: scheme.surfaceContainerHighest,
+                    child: video
+                        ? _VideoPeek(path: path, width: peekWidth)
+                        : SmartPhoto(
+                            path,
+                            fit: BoxFit.cover,
+                            cacheWidth: (peekWidth * dpr).round(),
+                            onError: _PeekBroken(
+                                title: title,
+                                subtitle: subtitle,
+                                scheme: scheme),
+                          ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.65),
-                              fontSize: 12)),
-                    ),
+                              color: Colors.white.withValues(alpha: 0.95),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600)),
+                      if (subtitle != null && subtitle!.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(subtitle!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.65),
+                                  fontSize: 12)),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                for (final action in actions) ...[
+                  row(action.icon, action.label, () {
+                    Navigator.of(context).pop();
+                    action.onTap();
+                  }, danger: action.danger),
+                  const Divider(height: 1),
                 ],
-              ),
+                if (more.isNotEmpty || onMore != null)
+                  row(Icons.more_horiz, 'More', () async {
+                    final navigator = Navigator.of(context);
+                    if (onMore != null) {
+                      navigator.pop();
+                      await onMore!();
+                      return;
+                    }
+                    final picked = await _pickMore(context, more);
+                    if (picked == null) return;
+                    navigator.pop();
+                    picked.onTap();
+                  }),
+              ],
             ),
-            // Rows the same shape and size as the app's own lists: a plain
-            // ListTile each, one divider between them, and the "More" row once
-            // at the end rather than after every action.
-            Material(
-              color: scheme.surfaceContainerHigh,
-              clipBehavior: Clip.antiAlias,
-              borderRadius: BorderRadius.circular(18),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (var i = 0; i < actions.length; i++) ...[
-                    if (i > 0) const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(actions[i].icon,
-                          color: actions[i].danger
-                              ? scheme.error
-                              : scheme.onSurfaceVariant),
-                      title: Text(actions[i].label,
-                          style: TextStyle(
-                              color: actions[i].danger
-                                  ? scheme.error
-                                  : scheme.onSurface)),
-                      onTap: () {
-                        Navigator.of(context).pop();
-                        actions[i].onTap();
-                      },
-                    ),
-                  ],
-                  if (more.isNotEmpty || onMore != null) ...[
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(Icons.more_horiz,
-                          color: scheme.onSurfaceVariant),
-                      title: Text('More',
-                          style: TextStyle(color: scheme.onSurface)),
-                      onTap: () async {
-                        final navigator = Navigator.of(context);
-                        if (onMore != null) {
-                          navigator.pop();
-                          await onMore!();
-                          return;
-                        }
-                        final picked = await _pickMore(context, more);
-                        if (picked == null) return;
-                        navigator.pop();
-                        picked.onTap();
-                      },
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   /// The rest of the actions, in their own sheet.
@@ -244,6 +264,7 @@ class _VideoPeekState extends State<_VideoPeek> {
   bool _muted = true;
   String _poster = '';
   bool _failed = false;
+  Timer? _playCheck;
 
   @override
   void initState() {
@@ -271,13 +292,31 @@ class _VideoPeekState extends State<_VideoPeek> {
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
       await player.open(mk.Media(widget.path), play: true);
-      // Some clips accept play() while still loading and then sit paused.
-      await Future<void>.delayed(const Duration(milliseconds: 500));
-      if (!mounted) return;
-      if (!player.state.playing) await player.play();
+      // A play asked for while a file is still loading is often dropped, which
+      // leaves a still frame and no sound. Keep asking on a short leash until
+      // the player says it is running.
+      _keepPlaying();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
+  }
+
+  void _keepPlaying() {
+    _playCheck?.cancel();
+    var tries = 0;
+    _playCheck = Timer.periodic(const Duration(milliseconds: 400), (t) async {
+      final player = _player;
+      if (!mounted || player == null) {
+        t.cancel();
+        return;
+      }
+      if (player.state.playing) {
+        t.cancel();
+        return;
+      }
+      if (player.state.duration > Duration.zero) await player.play();
+      if (++tries >= 10) t.cancel();
+    });
   }
 
   Future<void> _toggleSound() async {
@@ -296,6 +335,7 @@ class _VideoPeekState extends State<_VideoPeek> {
 
   @override
   void dispose() {
+    _playCheck?.cancel();
     _player?.dispose();
     _player = null;
     _controller = null;

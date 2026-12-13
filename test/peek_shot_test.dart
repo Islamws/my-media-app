@@ -11,8 +11,8 @@ void main() {
   testWidgets('peek screenshot', (tester) async {
     // A local helper: it only writes where this machine keeps downloads.
     if (!Directory('/downloads').existsSync()) return;
-    tester.view.physicalSize = const Size(1080, 1600);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
     final dir = Directory.systemTemp.createTempSync('shot_');
@@ -35,33 +35,40 @@ void main() {
     });
 
     const key = Key('peek');
-    await tester.pumpWidget(MaterialApp(
-      theme: ThemeData(brightness: Brightness.dark),
-      home: Scaffold(
-        backgroundColor: Colors.black,
-        body: RepaintBoundary(
-          key: key,
-          child: PeekSheet(
-            path: path,
-            title: 'holiday by the sea.png',
-            subtitle: '2.4 MB · 12/12/2026',
-            actions: const [
-              PeekAction(Icons.share_outlined, 'Share', _noop),
-              PeekAction(Icons.delete_outline, 'Delete', _noop, danger: true),
-              PeekAction(Icons.drive_file_rename_outline, 'Rename', _noop),
-              PeekAction(Icons.info_outline, 'Details', _noop),
-            ],
+    // Open it the way the app opens it, as a sheet over a screen, at phone
+    // size: that is the only way to see whether the card really fits.
+    await tester.pumpWidget(RepaintBoundary(
+      key: key,
+      child: MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        home: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            body: Center(
+              child: TextButton(
+                onPressed: () => showMediaPeek(
+                  context,
+                  path: path,
+                  title: 'holiday by the sea.png',
+                  subtitle: '2.4 MB · 12/12/2026',
+                  actions: const [
+                    PeekAction(Icons.play_arrow, 'Play', _noop),
+                    PeekAction(Icons.movie_edit, 'Video tools', _noop),
+                    PeekAction(Icons.share_outlined, 'Share', _noop),
+                    PeekAction(Icons.delete_outline, 'Delete', _noop,
+                        danger: true),
+                  ],
+                  onMore: () async {},
+                ),
+                child: const Text('open'),
+              ),
+            ),
           ),
         ),
       ),
     ));
-    for (var i = 0; i < 6; i++) {
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 120));
-      });
-      await tester.pump();
-    }
-
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
     // Is the picture itself in the tree, and does it have a size?
     final images = find.byType(Image);
     debugPrint('images in peek: ${images.evaluate().length}');

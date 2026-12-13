@@ -41,7 +41,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('More'), findsOneWidget);
-    expect(find.byType(ListTile), findsNWidgets(5));
+    // Every action still has exactly one row.
+    for (final label in ['Play', 'Video tools', 'Share', 'Delete']) {
+      expect(find.text(label), findsOneWidget);
+    }
 
     await tester.ensureVisible(find.text('More'));
     await tester.pumpAndSettle();
