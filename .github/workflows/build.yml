@@ -65,6 +65,8 @@ jobs:
         run: dart run test/video_folder_icon_role_test.dart
       - name: Verify storage analyzer
         run: dart run test/storage_scan_test.dart
+      - name: Verify music hub helpers
+        run: dart run test/music_hub_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

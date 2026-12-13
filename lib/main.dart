@@ -15,7 +15,7 @@ import 'photos_page.dart';
 import 'selection_bar.dart';
 import 'nav_bar.dart';
 import 'file_manager_page.dart';
-import 'yt_music_page.dart';
+import 'music_hub_page.dart';
 import 'app_look.dart';
 import 'background_play.dart';
 import 'open_with.dart';
@@ -301,7 +301,7 @@ class _HomeShellState extends State<HomeShell> {
         VideoPage(isActive: cur == 'video'),
         PhotosPage(isActive: cur == 'photos'),
         FileManagerPage(isActive: cur == 'files'),
-        YtMusicPage(isActive: cur == 'yt'),
+        MusicHubPage(isActive: cur == 'yt'),
         const ActivityProfilePage(),
       ],
     );
@@ -375,7 +375,7 @@ class _HomeShellState extends State<HomeShell> {
               // The song bar shows on the Music tab only.
               player: sel != null
                   ? SelectionPill(actions: sel)
-                  : cur == 'music'
+                  : (cur == 'music' || cur == 'yt')
                       ? const MiniPlayer()
                       : const SizedBox.shrink(),
               onLongPress: _customizeBar,

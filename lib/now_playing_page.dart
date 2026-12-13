@@ -8,7 +8,9 @@ import 'app_look.dart';
 import 'background_play.dart';
 import 'cover_picker.dart';
 import 'library.dart';
+import 'music_sheets.dart';
 import 'nav_bar.dart' show GlassPill;
+import 'sleep_timer.dart';
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
 Future<void> openNowPlaying(BuildContext context) =>
@@ -221,6 +223,28 @@ class NowPlayingPage extends StatelessWidget {
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: const Text('Now playing'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.queue_music),
+            tooltip: 'Queue',
+            onPressed: () => showQueueSheet(context),
+          ),
+          IconButton(
+            icon: const Icon(Icons.lyrics_outlined),
+            tooltip: 'Lyrics',
+            onPressed: () => showLyricsSheet(context),
+          ),
+          ListenableBuilder(
+            listenable: sleepTimer,
+            builder: (context, _) => IconButton(
+              icon: Icon(sleepTimer.active
+                  ? Icons.bedtime
+                  : Icons.bedtime_outlined),
+              tooltip: 'Sleep timer',
+              onPressed: () => showSleepSheet(context),
+            ),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),

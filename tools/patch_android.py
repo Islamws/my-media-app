@@ -73,6 +73,11 @@ if '<!-- Open with files -->' not in s:
 
 s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
 
+# Many internet radio stations stream over plain http, which Android blocks
+# for apps unless the app says otherwise.
+if 'android:usesCleartextTraffic' not in s:
+    s = re.sub(r'<application\b', '<application\n        android:usesCleartextTraffic="true"', s, count=1)
+
 # A provider so shared files can be handed to other apps as content URIs.
 if 'androidx.core.content.FileProvider' not in s:
     s = s.replace('</application>', '''
