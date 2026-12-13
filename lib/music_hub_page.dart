@@ -12,6 +12,7 @@ import 'music_playback.dart';
 import 'music_podcast_store.dart';
 import 'music_podcasts.dart';
 import 'music_radio.dart';
+import 'nav_bar.dart' show FloatingNavBar;
 import 'music_sheets.dart';
 import 'net_json.dart';
 import 'playlists.dart';
@@ -500,7 +501,9 @@ class _LibrarySectionState extends State<_LibrarySection> {
                     )
                   : ListView.builder(
                       padding: EdgeInsets.only(
-                          bottom: MediaQuery.paddingOf(context).bottom + 24),
+                          bottom: MediaQuery.paddingOf(context).bottom +
+                              FloatingNavBar.height +
+                              24),
                       itemCount: songs.length,
                       itemBuilder: (context, i) {
                         final song = songs[i];
@@ -822,7 +825,9 @@ class _RadioSectionState extends State<_RadioSection> {
                             )
                           : ListView.builder(
                               padding: EdgeInsets.only(
-                                  bottom: MediaQuery.paddingOf(context).bottom + 24),
+                                  bottom: MediaQuery.paddingOf(context).bottom +
+                                      FloatingNavBar.height +
+                                      24),
                               itemCount: list.length,
                               itemBuilder: (context, i) {
                                 final s = list[i];
@@ -1046,7 +1051,9 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
                             )
                           : ListView.builder(
                               padding: EdgeInsets.only(
-                                  bottom: MediaQuery.paddingOf(context).bottom + 24),
+                                  bottom: MediaQuery.paddingOf(context).bottom +
+                                      FloatingNavBar.height +
+                                      24),
                               itemCount: _results.length,
                               itemBuilder: (context, i) {
                                 final p = _results[i];

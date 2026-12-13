@@ -14,7 +14,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'share_sheet.dart';
 import 'library.dart';
 import 'app_look.dart';
-import 'nav_bar.dart' show GlassPill, FloatingNavBar;
+import 'nav_bar.dart' show FloatingNavBar;
 import 'selection_bar.dart';
 import 'music_folder_actions.dart';
 import 'song_actions.dart';
@@ -1480,13 +1480,27 @@ class MiniPlayer extends StatelessWidget {
       valueListenable: miniPlayerClosed,
       builder: (context, closed, _) => closed
           ? const SizedBox.shrink()
-          : StreamBuilder<SequenceState?>(
-      stream: player.sequenceStateStream,
-      initialData: player.sequenceState,
-      builder: (context, snap) {
-        final tag = snap.data?.currentSource?.tag;
-        if (tag is! MediaItem) return const SizedBox.shrink();
-        return MiniPlayerPill(tag: tag);
+          : StreamBuilder<PlayerState>(
+      stream: player.playerStateStream,
+      initialData: player.playerState,
+      builder: (context, stateSnap) {
+        final state = stateSnap.data?.processingState;
+        // Nothing loaded, or a stream that never started: show nothing at all
+        // instead of an empty bar.
+        if (state == null ||
+            state == ProcessingState.idle ||
+            state == ProcessingState.loading) {
+          return const SizedBox.shrink();
+        }
+        return StreamBuilder<SequenceState?>(
+          stream: player.sequenceStateStream,
+          initialData: player.sequenceState,
+          builder: (context, snap) {
+            final tag = snap.data?.currentSource?.tag;
+            if (tag is! MediaItem) return const SizedBox.shrink();
+            return MiniPlayerPill(tag: tag);
+          },
+        );
       },
     ),
     );
@@ -1509,9 +1523,16 @@ class MiniPlayerPill extends StatelessWidget {
               icon: Icon(icon, size: size),
               onPressed: onTap,
             );
-        // Same frosted pill and height as the tabs bar below it.
-        return GlassPill(
-          radius: FloatingNavBar.height / 2,
+        // Same size and shape as the tabs bar below it, but a solid surface:
+        // over a bright picture the frosted version left the title and the
+        // buttons looking like an empty bar.
+        return Container(
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh.withValues(alpha: 0.97),
+            borderRadius: BorderRadius.circular(FloatingNavBar.height / 2),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+          ),
+          clipBehavior: Clip.antiAlias,
           child: SizedBox(
             height: FloatingNavBar.height,
             child: Stack(
