@@ -831,14 +831,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
           tooltip: 'Search everything',
           onPressed: () => openGlobalSearch(context, folder: _dir),
         ),
-        IconButton(
-          icon: Icon(_grid ? Icons.view_list : Icons.grid_view),
-          tooltip: _grid ? 'List view' : 'Grid view',
-          onPressed: _toggleGrid,
-        ),
         PopupMenuButton<String>(
           onSelected: (v) {
             switch (v) {
+              case 'view':
+                _toggleGrid();
               case 'new':
                 _newFolder();
               case 'storage':
@@ -867,6 +864,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
             }
           },
           itemBuilder: (_) => [
+            PopupMenuItem(
+                value: 'view',
+                child: ListTile(
+                    leading: Icon(_grid ? Icons.view_list : Icons.grid_view),
+                    title: Text(_grid ? 'List view' : 'Grid view'))),
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
             const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Storage analyzer'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),

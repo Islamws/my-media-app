@@ -16,6 +16,7 @@ import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'delete_flow.dart';
+import 'global_search_page.dart';
 import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_folder_actions.dart';
@@ -587,32 +588,56 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             ? PathTitle(top: _folderSummary(), main: folderLabel(openFolder!))
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
-          if (inFolder)
-            IconButton(
-              icon: const Icon(Icons.more_vert),
-              tooltip: 'Folder options',
-              onPressed: () => showVideoFolderActions(context, openFolder!,
-                  onChanged: (to) => setState(() => openFolder = to)),
-            ),
           IconButton(
-            icon: const Icon(Icons.movie_edit),
-            tooltip: 'Video editor',
-            onPressed: () => openVideoEditor(context),
+            icon: const Icon(Icons.search),
+            tooltip: 'Search everything',
+            onPressed: () => openGlobalSearch(context,
+                folder: inFolder ? openFolder : null),
           ),
-          IconButton(
-            icon: const Icon(Icons.tune),
-            tooltip: 'View & sort',
-            onPressed: () => showMediaViewSettings(context, videoView),
-          ),
-          IconButton(
-            icon: const Icon(Icons.palette_outlined),
-            tooltip: 'Appearance',
-            onPressed: () => openAppearance(context),
-          ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Rescan',
-            onPressed: videoLibrary.scan,
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) {
+              switch (v) {
+                case 'folder':
+                  showVideoFolderActions(context, openFolder!,
+                      onChanged: (to) => setState(() => openFolder = to));
+                case 'editor':
+                  openVideoEditor(context);
+                case 'view':
+                  showMediaViewSettings(context, videoView);
+                case 'look':
+                  openAppearance(context);
+                case 'rescan':
+                  videoLibrary.scan();
+              }
+            },
+            itemBuilder: (_) => [
+              if (inFolder)
+                const PopupMenuItem(
+                    value: 'folder',
+                    child: ListTile(
+                        leading: Icon(Icons.folder_outlined),
+                        title: Text('Folder options'))),
+              const PopupMenuItem(
+                  value: 'editor',
+                  child: ListTile(
+                      leading: Icon(Icons.movie_edit),
+                      title: Text('Video editor'))),
+              const PopupMenuItem(
+                  value: 'view',
+                  child: ListTile(
+                      leading: Icon(Icons.tune), title: Text('View & sort'))),
+              const PopupMenuItem(
+                  value: 'look',
+                  child: ListTile(
+                      leading: Icon(Icons.palette_outlined),
+                      title: Text('Appearance'))),
+              const PopupMenuItem(
+                  value: 'rescan',
+                  child: ListTile(
+                      leading: Icon(Icons.refresh), title: Text('Rescan'))),
+            ],
           ),
         ],
       );

@@ -275,43 +275,59 @@ class MusicBarTitle extends StatelessWidget {
   }
 }
 
-/// Search, view settings and rescan, shown in the top bar.
+/// The Music top bar carries search and one menu; everything else lives in it.
 List<Widget> musicBarActions(BuildContext context) {
   // While songs are ticked the top bar only carries the count and the X.
   if (musicSelection.selecting) return const [];
   return [
-      IconButton(
-        icon: const Icon(Icons.search),
-        tooltip: 'Search everything',
-        onPressed: () => openGlobalSearch(context,
-            folder: musicNav.path == musicRoot ? null : musicNav.path),
-      ),
-      IconButton(
-        icon: const Icon(Icons.tune),
-        tooltip: 'View',
-        onPressed: () => showMusicViewSettings(context),
-      ),
-      IconButton(
-        icon: const Icon(Icons.graphic_eq),
-        tooltip: 'Equalizer',
-        onPressed: () => openMusicEqualizer(context),
-      ),
-      IconButton(
-        icon: const Icon(Icons.palette_outlined),
-        tooltip: 'Appearance',
-        onPressed: () => openAppearance(context),
-      ),
-      IconButton(
-        icon: const Icon(Icons.refresh),
-        tooltip: 'Rescan',
-        onPressed: musicLibrary.scan,
-      ),
-      IconButton(
-        icon: const Icon(Icons.more_vert),
-        tooltip: 'Music tabs',
-        onPressed: () => showMusicTabsSheet(context),
-      ),
-    ];
+    IconButton(
+      icon: const Icon(Icons.search),
+      tooltip: 'Search everything',
+      onPressed: () => openGlobalSearch(context,
+          folder: musicNav.path == musicRoot ? null : musicNav.path),
+    ),
+    PopupMenuButton<String>(
+      tooltip: 'More',
+      icon: const Icon(Icons.more_vert),
+      onSelected: (v) {
+        switch (v) {
+          case 'view':
+            showMusicViewSettings(context);
+          case 'eq':
+            openMusicEqualizer(context);
+          case 'look':
+            openAppearance(context);
+          case 'rescan':
+            musicLibrary.scan();
+          case 'tabs':
+            showMusicTabsSheet(context);
+        }
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(
+            value: 'view',
+            child: ListTile(
+                leading: Icon(Icons.tune), title: Text('View & sort'))),
+        PopupMenuItem(
+            value: 'eq',
+            child: ListTile(
+                leading: Icon(Icons.graphic_eq), title: Text('Equalizer'))),
+        PopupMenuItem(
+            value: 'look',
+            child: ListTile(
+                leading: Icon(Icons.palette_outlined),
+                title: Text('Appearance'))),
+        PopupMenuItem(
+            value: 'rescan',
+            child: ListTile(
+                leading: Icon(Icons.refresh), title: Text('Rescan songs'))),
+        PopupMenuItem(
+            value: 'tabs',
+            child: ListTile(
+                leading: Icon(Icons.tab), title: Text('Music tabs'))),
+      ],
+    ),
+  ];
 }
 
 /// View settings for the folder being shown.

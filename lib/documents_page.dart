@@ -114,8 +114,6 @@ class _DocumentsPageState extends State<DocumentsPage>
   List<DocFile>? _docs = _cache;
   bool _scanning = false;
   _DocSort _sort = _DocSort.newest;
-  bool _searching = false;
-  String _query = '';
   late final TabController _tabs;
   final Set<String> _selected = {};
   _Clip? _clip;
@@ -151,7 +149,7 @@ class _DocumentsPageState extends State<DocumentsPage>
 
   List<DocFile> _inCat(int cat) {
     final list = (_docs ?? [])
-        .where((d) => d.cat == cat && (_query.isEmpty || d.name.toLowerCase().contains(_query)))
+        .where((d) => d.cat == cat)
         .toList();
     switch (_sort) {
       case _DocSort.newest:
@@ -349,7 +347,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       return Center(
         child: _docs == null || _scanning
             ? const CircularProgressIndicator()
-            : Text(_query.isEmpty ? 'No ${docCategories[cat].label} files' : 'No matches'),
+            : Text('No ${docCategories[cat].label} files'),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -406,35 +404,46 @@ class _DocumentsPageState extends State<DocumentsPage>
 
   PreferredSizeWidget _appBar() {
     return AppBar(
-      title: _searching
-          ? TextField(
-              autofocus: true,
-              onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-              decoration:
-                  const InputDecoration(hintText: 'Search documents', border: InputBorder.none),
-            )
-          : const Text('Documents'),
+      title: const Text('Documents'),
       actions: [
         IconButton(
           icon: const Icon(Icons.search),
           tooltip: 'Search everything',
           onPressed: () => openGlobalSearch(context),
         ),
-        IconButton(
-          icon: const Icon(Icons.refresh),
-          tooltip: 'Scan again',
-          onPressed: _scanning ? null : _scan,
-        ),
-        PopupMenuButton<_DocSort>(
-          icon: const Icon(Icons.sort),
-          onSelected: (s) => setState(() => _sort = s),
+        PopupMenuButton<String>(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_vert),
+          onSelected: (v) {
+            switch (v) {
+              case 'newest':
+                setState(() => _sort = _DocSort.newest);
+              case 'name':
+                setState(() => _sort = _DocSort.name);
+              case 'largest':
+                setState(() => _sort = _DocSort.largest);
+              case 'rescan':
+                if (!_scanning) _scan();
+            }
+          },
           itemBuilder: (_) => [
-            for (final (s, label) in [
-              (_DocSort.newest, 'Newest first'),
-              (_DocSort.name, 'By name'),
-              (_DocSort.largest, 'Largest first'),
-            ])
-              CheckedPopupMenuItem(value: s, checked: _sort == s, child: Text(label)),
+            CheckedPopupMenuItem(
+                value: 'newest',
+                checked: _sort == _DocSort.newest,
+                child: const Text('Newest first')),
+            CheckedPopupMenuItem(
+                value: 'name',
+                checked: _sort == _DocSort.name,
+                child: const Text('By name')),
+            CheckedPopupMenuItem(
+                value: 'largest',
+                checked: _sort == _DocSort.largest,
+                child: const Text('Largest first')),
+            const PopupMenuDivider(),
+            const PopupMenuItem(
+                value: 'rescan',
+                child: ListTile(
+                    leading: Icon(Icons.refresh), title: Text('Scan again'))),
           ],
         ),
       ],
@@ -445,7 +454,7 @@ class _DocumentsPageState extends State<DocumentsPage>
   Widget build(BuildContext context) {
     final counts = List.filled(docCategories.length, 0);
     for (final d in _docs ?? const <DocFile>[]) {
-      if (_query.isEmpty || d.name.toLowerCase().contains(_query)) counts[d.cat]++;
+      counts[d.cat]++;
     }
     final clip = _clip;
     return PopScope(

@@ -1119,16 +1119,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ? PathTitle(top: 'Photos/Albums/', main: folderLabel(folder.path))
           : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.tune),
-          tooltip: 'View & sort',
-          onPressed: () => showMediaViewSettings(context, photoView),
-        ),
-        IconButton(
-          icon: const Icon(Icons.auto_awesome_mosaic_outlined),
-          tooltip: 'Collage',
-          onPressed: _openCollage,
-        ),
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
             icon: const Icon(Icons.search),
@@ -1145,6 +1135,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'bin') _openTrash();
+              if (v == 'view') showMediaViewSettings(context, photoView);
+              if (v == 'collage') _openCollage();
               if (v == 'rescan') photoLibrary.scan();
               if (v == 'hidden') setState(() => _showHidden = !_showHidden);
               if (v == 'look') openAppearance(context);
@@ -1159,6 +1151,15 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                   child: ListTile(
                       leading: Icon(Icons.delete_sweep_outlined),
                       title: Text('Recycle Bin'))),
+              const PopupMenuItem(
+                  value: 'view',
+                  child: ListTile(
+                      leading: Icon(Icons.tune), title: Text('View & sort'))),
+              const PopupMenuItem(
+                  value: 'collage',
+                  child: ListTile(
+                      leading: Icon(Icons.auto_awesome_mosaic_outlined),
+                      title: Text('Collage'))),
               const PopupMenuItem(value: 'hiddenPhotos', child: Text('Hidden photos')),
               const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
               const PopupMenuItem(value: 'look', child: Text('Appearance')),
