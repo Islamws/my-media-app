@@ -431,15 +431,15 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final selecting = _sel.isNotEmpty;
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
-    // A tap plays the video in the full player, as it always did. The feed
-    // lives behind a long press.
+    // A tap plays the video in the full player, and a long press shows the same
+    // peek card a photo gets. The feed is in the ⋮ sheet for now.
     void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
     void longPress(int i) {
       if (_sel.isNotEmpty) {
         _toggle(paths[i]);
         return;
       }
-      _openFeed(sorted, i);
+      _peekVideo(sorted[i]);
     }
     void menu(int i) => _openVideoActions([sorted[i]]);
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
@@ -561,6 +561,12 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       bytes: files.fold(0, (n, f) => n + f.size),
       onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
       onSelect: () => setState(() => _sel.addAll([for (final f in files) f.path])),
+      onFeed: files.length == 1
+          ? () {
+              final i = _shown.indexWhere((f) => f.path == files.single.path);
+              if (i >= 0) _openFeed(_shown, i);
+            }
+          : null,
       allSelected: _sel.length == scope.length,
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
       onClearSelection: _sel.isEmpty ? null : _clearSelection,
