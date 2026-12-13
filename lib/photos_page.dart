@@ -54,10 +54,11 @@ String _fmtSize(int b) {
 }
 
 
-/// Which way the photo viewer pages: up and down (the phone gallery way) or
-/// side to side. Kept across restarts and applied to the next photo opened.
+/// Which way the photo viewer pages: side to side, as it always was, or up and
+/// down if he picks it in the menu. Kept across restarts and applied to the
+/// next photo opened.
 class ViewerPrefs {
-  static bool vertical = true;
+  static bool vertical = false;
   static File? _file;
 
   static Future<void> load() async {
@@ -65,7 +66,7 @@ class ViewerPrefs {
       _file = File('${(await getApplicationSupportDirectory()).path}/photo_viewer.json');
       if (await _file!.exists()) {
         final j = jsonDecode(await _file!.readAsString()) as Map;
-        vertical = j['vertical'] != false;
+        vertical = j['vertical'] == true;
       }
     } catch (_) {}
   }
@@ -1552,8 +1553,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               builder: (context, box) => PageView.builder(
                 key: ObjectKey(_pages),
                 controller: _pages,
-                // Up and down by default, the way a phone's own gallery
-                // moves; side to side if he picks that in the menu.
+                // Side to side by default; up and down if he picks it in the
+                // viewer's menu.
                 scrollDirection: _vertical ? Axis.vertical : Axis.horizontal,
                 physics: (_zoomed || _fingers >= 2)
                     ? const NeverScrollableScrollPhysics()
