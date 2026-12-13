@@ -538,21 +538,22 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         title: titleOf(f.path),
         subtitle: niceSize(f.size),
         video: true,
+        // The same five a photo gets, in the same order. Everything else is in
+        // More, which is the video action sheet.
         actions: [
           PeekAction(Icons.play_arrow_rounded, 'Play',
               () => _playFile(_shown, f.path)),
-          PeekAction(Icons.slideshow, 'Play as a feed', () {
-            final i = _shown.indexWhere((x) => x.path == f.path);
-            if (i >= 0) _openFeed(_shown, i);
-          }),
           PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
+          PeekAction(Icons.drive_file_rename_outline, 'Rename', () async {
+            if (await renameVideo(context, f.path)) {
+              videoLibrary.scan();
+            }
+          }),
           PeekAction(Icons.delete_outline, 'Delete', () {
             binPaths(context, [f.path],
                 afterDelete: (_) => videoLibrary.removeFiles([f.path]));
           }, danger: true),
         ],
-        // Everything else the app already offers for a video lives in its own
-        // action sheet: edit, open with, rename, copy, cut, details, favourite.
         onMore: () async => _openVideoActions([f]));
   }
 
@@ -563,6 +564,12 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       bytes: files.fold(0, (n, f) => n + f.size),
       onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
       onSelect: () => setState(() => _sel.addAll([for (final f in files) f.path])),
+      onFeed: files.length == 1
+          ? () {
+              final i = _shown.indexWhere((f) => f.path == files.single.path);
+              if (i >= 0) _openFeed(_shown, i);
+            }
+          : null,
       allSelected: _sel.length == scope.length,
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
       onClearSelection: _sel.isEmpty ? null : _clearSelection,

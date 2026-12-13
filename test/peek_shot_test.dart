@@ -87,6 +87,57 @@ void main() {
     });
     expect(File('/downloads/peek-preview.png').existsSync(), isTrue);
   });
+
+  testWidgets('video peek screenshot', (tester) async {
+    if (!Directory('/downloads').existsSync()) return;
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+
+    const key = Key('peek_video');
+    await tester.pumpWidget(RepaintBoundary(
+      key: key,
+      child: MaterialApp(
+        theme: ThemeData(brightness: Brightness.dark),
+        home: Builder(
+          builder: (context) => Scaffold(
+            backgroundColor: Colors.black,
+            body: Center(
+              child: TextButton(
+                onPressed: () => showMediaPeek(
+                  context,
+                  path: '/nonexistent/clip.mp4',
+                  title: 'WandaVision - الحلقة 5.mp4',
+                  subtitle: '286 MB · MP4',
+                  video: true,
+                  actions: const [
+                    PeekAction(Icons.play_arrow_rounded, 'Play', _noop),
+                    PeekAction(Icons.share_outlined, 'Share', _noop),
+                    PeekAction(Icons.drive_file_rename_outline, 'Rename', _noop),
+                    PeekAction(Icons.delete_outline, 'Delete', _noop,
+                        danger: true),
+                  ],
+                  onMore: () async {},
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    final boundary =
+        tester.renderObject<RenderRepaintBoundary>(find.byKey(key));
+    await tester.runAsync(() async {
+      final shot = await boundary.toImage(pixelRatio: 1.0);
+      final png = await shot.toByteData(format: ui.ImageByteFormat.png);
+      File('/downloads/peek-video-preview.png')
+          .writeAsBytesSync(png!.buffer.asUint8List());
+    });
+    expect(File('/downloads/peek-video-preview.png').existsSync(), isTrue);
+  });
 }
 
 void _noop() {}
