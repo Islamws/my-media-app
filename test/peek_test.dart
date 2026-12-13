@@ -2,7 +2,20 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:all_in_one/nav_bar.dart';
 import 'package:all_in_one/peek.dart';
+
+Future<Uint8List> _tallPng() async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder).drawRect(
+      const Rect.fromLTWH(0, 0, 300, 900), Paint()..color = const Color(0xFF335577));
+  final image = await recorder.endRecording().toImage(300, 900);
+  final data = await image.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
+}
 
 void main() {
   testWidgets('one More row, at the end, however many actions there are',
@@ -164,6 +177,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, isTrue);
     expect(find.text('Play'), findsNothing);
+  });
+
+  testWidgets('a tall picture never pushes the bar onto the bottom nav',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    final dir = Directory.systemTemp.createTempSync('peek_tall_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/tall.png';
+    await tester.runAsync(() async {
+      File(path).writeAsBytesSync(await _tallPng());
+    });
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showMediaPeek(context,
+                  path: path,
+                  title: 'tall.png',
+                  subtitle: '2.0 MB',
+                  actions: [
+                    PeekAction(Icons.fullscreen, 'Open', () {}),
+                    PeekAction(Icons.share_outlined, 'Share', () {}),
+                    PeekAction(Icons.delete_outline, 'Delete', () {},
+                        danger: true),
+                  ]),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    final bar = tester.getRect(find.byType(FloatingActionPill));
+    final navZone = 640 - (FloatingNavBar.height + 16);
+    expect(bar.bottom, lessThanOrEqualTo(navZone),
+        reason: 'the peek bar must sit above the app bottom bar');
   });
 
   testWidgets('tapping outside closes the peek without running anything',

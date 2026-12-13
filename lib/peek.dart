@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'diagnostics.dart';
 import 'editor/editor_native.dart' show mediaInfo;
 import 'nav_bar.dart';
 
@@ -161,12 +162,18 @@ class _PeekSheetState extends State<PeekSheet> {
       final available = box.maxHeight.isFinite ? box.maxHeight : size.height;
       const nameHeight = 54.0;
       final pillHeight = FloatingNavBar.height + 18;
+      // The card and its bar must fit in the room above the app's bottom bar,
+      // whatever shape the picture is: a portrait clip gives up preview height
+      // instead of pushing the bar down onto the nav.
+      final navClearance =
+          FloatingNavBar.height + 16 + MediaQuery.paddingOf(context).bottom;
       // The picture keeps its own shape and takes what is left after the name
       // and the bar, so the card is never taller than the screen and never
       // stretched to fill it.
       final maxWidth = size.width - 32;
       final maxHeight =
-          (available - nameHeight - pillHeight - 12).clamp(96.0, size.height);
+          (available - navClearance - nameHeight - pillHeight - 12)
+              .clamp(96.0, size.height);
       final ratio = _ratio ?? 4 / 3;
       var w = maxWidth;
       var h = w / ratio;
@@ -181,7 +188,7 @@ class _PeekSheetState extends State<PeekSheet> {
         onTap: () => Navigator.of(context).maybePop(),
         child: Center(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            padding: EdgeInsets.fromLTRB(16, 0, 16, navClearance),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -197,19 +204,44 @@ class _PeekSheetState extends State<PeekSheet> {
                       children: [
                         SizedBox(
                           height: h,
-                          child: Container(
-                            color: scheme.surfaceContainerHighest,
-                            child: video
-                                ? _VideoPeek(path: path, width: w)
-                                : SmartPhoto(
-                                    path,
-                                    fit: BoxFit.cover,
-                                    cacheWidth: (w * dpr).round(),
-                                    onError: _PeekBroken(
-                                        title: title,
-                                        subtitle: subtitle,
-                                        scheme: scheme),
-                                  ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Container(
+                                color: scheme.surfaceContainerHighest,
+                                child: video
+                                    ? _VideoPeek(path: path, width: w)
+                                    : SmartPhoto(
+                                        path,
+                                        fit: BoxFit.cover,
+                                        cacheWidth: (w * dpr).round(),
+                                        onError: _PeekBroken(
+                                            title: title,
+                                            subtitle: subtitle,
+                                            scheme: scheme),
+                                      ),
+                              ),
+                              // Anything he has to tap inside a peek has to be
+                              // above the scrim, so the Report button travels
+                              // with the card rather than sitting in the bar
+                              // behind it.
+                              Positioned(
+                                top: 6,
+                                right: 6,
+                                child: ValueListenableBuilder<bool>(
+                                  valueListenable: reportButtonVisible,
+                                  builder: (context, on, _) => on
+                                      ? Material(
+                                          color: Colors.black45,
+                                          shape: const CircleBorder(),
+                                          clipBehavior: Clip.antiAlias,
+                                          child: const ReportAction(
+                                              color: Colors.white, size: 20),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         Padding(
