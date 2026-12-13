@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import 'photo_display.dart';
 
@@ -23,6 +25,20 @@ class PerfStats extends ChangeNotifier {
   int worstBuildUs = 0;
   int worstRasterUs = 0;
   int decodes = 0;
+  String _appVersion = '';
+  String _androidSdk = '';
+  ({double width, double height, double dpr})? _screenSize;
+
+  void setEnvironment({
+    required String appVersion,
+    required String androidSdk,
+    required ({double width, double height, double dpr})? screen,
+  }) {
+    _appVersion = appVersion;
+    _androidSdk = androidSdk;
+    _screenSize = screen;
+  }
+
 
   void addFrame(FrameTiming timing) {
     _frames.add(timing);
@@ -66,23 +82,52 @@ class PerfStats extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The text the Copy button puts on the clipboard.
+  /// The exact text the Copy button puts on the clipboard: the build, the
+  /// Android version and a coarse device class, aggregate frame timings, and
+  /// the picture cache numbers. No file names, paths, titles, addresses or
+  /// device identifiers ever go in here.
   String report() {
     final cache = PaintingBinding.instance.imageCache;
+    final builds = [for (final f in _frames) f.buildDuration.inMicroseconds]
+      ..sort();
+    final rasters = [for (final f in _frames) f.rasterDuration.inMicroseconds]
+      ..sort();
+    int p95(List<int> values) => values.isEmpty
+        ? 0
+        : values[math.min(values.length - 1, (values.length * 0.95).floor())];
+    final missed = _frames.isEmpty
+        ? 0
+        : (jankCount * 100 / _frames.length).round();
+    final slow = jankCount;
     return [
-      'All-in-One performance report',
-      'screen: ${perfSurface.value}',
-      'frames counted: $frameCount',
-      'build: avg ${averageBuildMs.toStringAsFixed(1)} ms, worst ${worstBuildMs.toStringAsFixed(1)} ms',
-      'raster: avg ${averageRasterMs.toStringAsFixed(1)} ms, worst ${worstRasterMs.toStringAsFixed(1)} ms',
-      'slow frames (>16.7 ms): $jankCount',
-      'picture decodes since reset: $decodes (cache hits: $photoCacheHits)',
-      'image cache: ${cache.currentSize} pictures, '
-          '${(cache.currentSizeBytes / (1024 * 1024)).toStringAsFixed(1)} MB '
-          'of ${(cache.maximumSizeBytes / (1024 * 1024)).round()} MB, '
-          'live ${cache.liveImageCount}',
+      'All-in-One scroll report',
+      'build: ${_appVersion.isEmpty ? 'unknown' : _appVersion}',
+      'Android: SDK ${_androidSdk.isEmpty ? 'unknown' : _androidSdk}'
+          ' · ${_deviceClass()}',
+      'frames: ${_frames.length} · slow frames: $slow ($missed%)',
+      'build p95: ${(p95(builds) / 1000).toStringAsFixed(1)} ms',
+      'raster p95: ${(p95(rasters) / 1000).toStringAsFixed(1)} ms',
+      'worst build: ${(worstBuildUs / 1000).toStringAsFixed(1)} ms · '
+          'worst raster: ${(worstRasterUs / 1000).toStringAsFixed(1)} ms',
+      'picture decodes: $decodes · cache hits: $photoCacheHits',
+      'image cache: ${cache.currentSize} of ${cache.maximumSize} pictures, '
+          '${(cache.currentSizeBytes / (1024 * 1024)).round()} of '
+          '${(cache.maximumSizeBytes / (1024 * 1024)).round()} MB',
     ].join('\n');
   }
+
+  /// A coarse class, never the phone's name or any identifier.
+  String _deviceClass() {
+    final cores = Platform.numberOfProcessors;
+    final size = _screenSize;
+    final bits = <String>[
+      if (cores > 0) '$cores cores',
+      if (size != null)
+        '${size.width.round()}x${size.height.round()} @${size.dpr.toStringAsFixed(1)}x',
+    ];
+    return bits.isEmpty ? 'device class unknown' : bits.join(' · ');
+  }
+
 }
 
 final perfStats = PerfStats();
@@ -98,10 +143,16 @@ class PerfWatcher extends StatefulWidget {
 
 class _PerfWatcherState extends State<PerfWatcher> {
   Timer? _tick;
+  bool _envSet = false;
 
   @override
   void initState() {
     super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      _appVersion = '${info.version} (build ${info.buildNumber})';
+      _applyEnv();
+    }).catchError((Object _) {});
+    _androidSdk = _androidVersion();
     SchedulerBinding.instance.addTimingsCallback((timings) {
       for (final timing in timings) {
         perfStats.addFrame(timing);
@@ -114,6 +165,26 @@ class _PerfWatcherState extends State<PerfWatcher> {
     });
   }
 
+  String _appVersion = '';
+  String _androidSdk = '';
+
+  /// "Android 13 (API 33)" without anything that could name the phone.
+  String _androidVersion() {
+    final raw = Platform.operatingSystemVersion;
+    final match = RegExp(r'Android[^,;)]*').firstMatch(raw);
+    return match?.group(0)?.trim() ?? 'Android';
+  }
+
+  void _applyEnv() {
+    perfStats.setEnvironment(
+      appVersion: _appVersion,
+      androidSdk: _androidSdk,
+      screen: _screen,
+    );
+  }
+
+  ({double width, double height, double dpr})? _screen;
+
   @override
   void dispose() {
     _tick?.cancel();
@@ -121,7 +192,15 @@ class _PerfWatcherState extends State<PerfWatcher> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) {
+    if (!_envSet) {
+      final size = MediaQuery.sizeOf(context);
+      _screen = (width: size.width, height: size.height, dpr: MediaQuery.devicePixelRatioOf(context));
+      _envSet = true;
+      _applyEnv();
+    }
+    return widget.child;
+  }
 }
 
 /// The hidden panel itself. It only exists on screen when opened.
@@ -244,6 +323,26 @@ class _CopyButtonState extends State<_CopyButton> {
 
   Future<void> _copy() async {
     final report = perfStats.report();
+    // Show exactly what will leave the phone first.
+    final go = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('This is what will be copied'),
+        content: SingleChildScrollView(
+          child: SelectableText(report,
+              style: const TextStyle(fontSize: 12, height: 1.45)),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Copy')),
+        ],
+      ),
+    );
+    if (go != true || !mounted) return;
     // Not awaited: the button answers straight away even if the clipboard is
     // slow, and a failure there must not lose the report the user just asked
     // for.

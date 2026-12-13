@@ -32,13 +32,21 @@ void main() {
     expect(find.textContaining('cache 0/'), findsOneWidget);
 
     final report = perfStats.report();
-    expect(report, contains('All-in-One performance report'));
-    expect(report, contains('screen: Photos'));
+    expect(report, contains('All-in-One scroll report'));
     expect(report, contains('build:'));
+    expect(report, contains('build p95:'));
+    expect(report, contains('raster p95:'));
     expect(report, contains('image cache:'));
+    // Nothing that could name the phone, a file or a person.
+    expect(report, isNot(contains('/storage')));
+    expect(report, isNot(contains('Photos')));
 
+    // The preview comes before anything is copied.
     await tester.tap(find.text('Copy report'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.text('This is what will be copied'), findsOneWidget);
+    await tester.tap(find.text('Copy'));
+    await tester.pumpAndSettle();
     expect(find.text('Copied'), findsOneWidget);
   });
 
