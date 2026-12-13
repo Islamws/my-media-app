@@ -69,6 +69,8 @@ jobs:
         run: dart run test/music_hub_test.dart
       - name: Verify the music hub screen opens
         run: flutter test test/hub_widget_test.dart
+      - name: Verify now playing artwork
+        run: flutter test test/now_playing_art_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

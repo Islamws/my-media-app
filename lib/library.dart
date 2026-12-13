@@ -89,6 +89,35 @@ class Track {
       );
 }
 
+/// The picture file behind a [MediaItem]'s artwork, when it is a file on the
+/// phone. A stream's artwork is a web address, and asking a web address for a
+/// file path throws, which used to leave the player with a broken panel.
+String? artworkFileOf(MediaItem? item) {
+  final uri = item?.artUri;
+  if (uri == null || uri.scheme != 'file') return null;
+  try {
+    return uri.toFilePath();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// A picture on the web for a [MediaItem] (a station logo), when there is one.
+String? artworkUrlOf(MediaItem? item) {
+  final uri = item?.artUri;
+  if (uri == null) return null;
+  final scheme = uri.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https') return null;
+  return uri.toString();
+}
+
+/// True when what is playing is a stream (radio, a podcast episode) rather
+/// than a file on the phone.
+bool isStreamItem(MediaItem? item) {
+  final id = item?.id;
+  return id != null && !id.startsWith('/');
+}
+
 /// The order used by both the folder list and the Now playing sheet.
 int compareFolderSongs(Track a, Track b) {
   final title = a.title.toLowerCase().compareTo(b.title.toLowerCase());

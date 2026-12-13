@@ -1548,7 +1548,8 @@ class MiniPlayerPill extends StatelessWidget {
                           ListenableBuilder(
                             listenable: musicLibrary,
                             builder: (_, __) => Cover(
-                                path: musicLibrary.trackFor(tag.id).cover ?? tag.artUri?.toFilePath(),
+                                path: musicLibrary.trackFor(tag.id).cover ??
+                                    artworkFileOf(tag),
                                 size: 44,
                                 radius: 22),
                           ),

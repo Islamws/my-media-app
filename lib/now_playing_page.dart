@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -10,6 +9,7 @@ import 'cover_picker.dart';
 import 'library.dart';
 import 'music_sheets.dart';
 import 'nav_bar.dart' show GlassPill;
+import 'now_playing_art.dart';
 import 'sleep_timer.dart';
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
@@ -280,7 +280,15 @@ class NowPlayingPage extends StatelessWidget {
               },
             ),
             const SizedBox(height: 16),
-            StreamBuilder<Duration>(
+            StreamBuilder<SequenceState?>(
+              stream: player.sequenceStateStream,
+              initialData: player.sequenceState,
+              builder: (context, seqSnap) {
+                final tag = seqSnap.data?.currentSource?.tag;
+                if (tag is MediaItem && isStreamItem(tag)) {
+                  return const _LiveLine();
+                }
+                return StreamBuilder<Duration>(
               stream: player.positionStream,
               builder: (context, ps) {
                 final total = player.duration ?? Duration.zero;
@@ -309,6 +317,8 @@ class NowPlayingPage extends StatelessWidget {
                   ],
                 );
               },
+                );
+              },
             ),
             const VolumeBar(),
             const SizedBox(height: 8),
@@ -329,11 +339,7 @@ class NowPlayingPage extends StatelessWidget {
                     );
                   },
                 ),
-                IconButton(
-                  iconSize: 40,
-                  icon: const Icon(Icons.skip_previous),
-                  onPressed: player.seekToPrevious,
-                ),
+                const _SkipButton(forward: false),
                 StreamBuilder<PlayerState>(
                   stream: player.playerStateStream,
                   builder: (context, st) {
@@ -345,11 +351,7 @@ class NowPlayingPage extends StatelessWidget {
                     );
                   },
                 ),
-                IconButton(
-                  iconSize: 40,
-                  icon: const Icon(Icons.skip_next),
-                  onPressed: player.seekToNext,
-                ),
+                const _SkipButton(forward: true),
                 StreamBuilder<LoopMode>(
                   stream: player.loopModeStream,
                   builder: (context, s) {
@@ -385,58 +387,22 @@ class _Art extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return StreamBuilder<SequenceState?>(
       stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
       builder: (context, snap) {
         final tag = snap.data?.currentSource?.tag;
-        final id = tag is MediaItem ? tag.id : null;
+        final media = tag is MediaItem ? tag : null;
+        final id = media?.id;
+        final stream = isStreamItem(media);
         return ListenableBuilder(
           listenable: musicLibrary,
           builder: (context, _) {
-            final t = id == null ? null : musicLibrary.trackFor(id);
-            final cover = t?.cover ?? (tag is MediaItem ? tag.artUri?.toFilePath() : null);
-            final empty = Container(
-              color: scheme.surfaceContainerHigh,
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.music_note, size: 110, color: scheme.primary),
-                  if (t != null) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.add_photo_alternate_outlined, size: 18, color: scheme.onSurfaceVariant),
-                        const SizedBox(width: 6),
-                        Text('Tap to add a cover', style: TextStyle(color: scheme.onSurfaceVariant)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            );
-            return Flexible(
-              flex: 6,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: Material(
-                  borderRadius: BorderRadius.circular(24),
-                  clipBehavior: Clip.antiAlias,
-                  elevation: 6,
-                  child: InkWell(
-                    onTap: t == null ? null : () => changeCover(context, t),
-                    child: cover == null
-                        ? empty
-                        : Image.file(
-                            File(cover),
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            errorBuilder: (_, __, ___) => empty,
-                          ),
-                  ),
-                ),
-              ),
+            final t = (id == null || stream) ? null : musicLibrary.trackFor(id);
+            return ArtworkPanel(
+              media: media,
+              track: t,
+              onTapCover: t == null ? null : () => changeCover(context, t),
             );
           },
         );
@@ -579,6 +545,65 @@ class _NotificationWarningState extends State<_NotificationWarning> {
         subtitle: Text('Open Settings → Keep music playing for help',
             style: TextStyle(color: scheme.onErrorContainer)),
       ),
+    );
+  }
+}
+
+/// A live stream has no length to slide through, so it shows a LIVE marker
+/// where a song shows its seek bar.
+class _LiveLine extends StatelessWidget {
+  const _LiveLine();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 22),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 9,
+            height: 9,
+            decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            'LIVE',
+            style: TextStyle(
+              color: scheme.error,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Next and previous only mean something in a queue, so they are greyed out
+/// while a single live stream is playing.
+class _SkipButton extends StatelessWidget {
+  final bool forward;
+  const _SkipButton({required this.forward});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
+      builder: (context, snap) {
+        final tag = snap.data?.currentSource?.tag;
+        final stream = tag is MediaItem && isStreamItem(tag);
+        return IconButton(
+          iconSize: 40,
+          icon: Icon(forward ? Icons.skip_next : Icons.skip_previous),
+          onPressed: stream
+              ? null
+              : (forward ? player.seekToNext : player.seekToPrevious),
+        );
+      },
     );
   }
 }
