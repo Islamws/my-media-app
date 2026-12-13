@@ -7,7 +7,7 @@ import 'file_ops.dart';
 import 'library.dart';
 import 'music_page.dart' show MusicNode, compareSongs;
 import 'song_actions.dart' show FolderPickerPage, askName;
-import 'trash.dart';
+import 'delete_flow.dart';
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -126,35 +126,20 @@ Future<void> _copyOrMove(BuildContext context, MusicNode node, {required bool mo
 }
 
 Future<void> _delete(BuildContext context, MusicNode node, int count) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.delete_outline),
-      title: const Text('Delete folder?'),
-      content: Text('"${node.name}" and everything in it ($count songs) will go to the '
-          'Recycle Bin for ${Trash.keepDays} days. You can restore it from Files ▸ ⋮ ▸ Recycle Bin.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
-  );
-  if (ok != true || !context.mounted) return;
-  try {
-    // Stop the music if it is playing a song from this folder.
-    final tag = player.sequenceState?.currentSource?.tag;
-    final playingPath = tag is MediaItem ? tag.id : null;
-    if (playingPath != null && playingPath.startsWith('${node.path}/')) await closePlayer();
-    await Trash.moveToTrash(node.path);
-    musicLibrary.removeFolder(node.path);
-    if (context.mounted) _snack(context, 'Moved to the Recycle Bin');
-  } catch (_) {
-    if (context.mounted) _snack(context, "Couldn't delete");
+  // Stop the music if it is playing a song from this folder.
+  final tag = player.sequenceState?.currentSource?.tag;
+  final playingPath = tag is MediaItem ? tag.id : null;
+  if (playingPath != null && playingPath.startsWith('${node.path}/')) {
+    await closePlayer();
   }
+  await binPaths(
+    context,
+    [node.path],
+    afterDelete: (_) => musicLibrary.removeFolder(node.path),
+    afterUndo: (restored) async {
+      if (restored.isNotEmpty) await musicLibrary.addFolder(restored.first);
+    },
+  );
 }
 
 // ------------------------------------------------------ tag & rename ---

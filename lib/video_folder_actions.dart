@@ -10,7 +10,7 @@ import 'editor/editor_page.dart';
 import 'file_ops.dart';
 import 'library.dart' show baseName;
 import 'song_actions.dart' show FolderPickerPage, askName;
-import 'trash.dart';
+import 'delete_flow.dart';
 import 'video_page.dart' show videoLibrary;
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
@@ -219,32 +219,19 @@ Future<void> _details(BuildContext context, String dir, int count, Future<(int, 
 }
 
 Future<void> _delete(BuildContext context, String dir, int count, void Function(String?)? onChanged) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.delete_outline),
-      title: const Text('Delete folder?'),
-      content: Text('"${baseName(dir)}" and everything in it ($count videos) will go to the '
-          'Recycle Bin for ${Trash.keepDays} days. You can restore it from Files ▸ ⋮ ▸ Recycle Bin.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  await binPaths(
+    context,
+    [dir],
+    afterDelete: (_) {
+      videoLibrary.removeFolder(dir);
+      onChanged?.call(null);
+    },
+    afterUndo: (restored) async {
+      if (restored.isEmpty) return;
+      await videoLibrary.addFolder(restored.first);
+      onChanged?.call(restored.first);
+    },
   );
-  if (ok != true || !context.mounted) return;
-  try {
-    await Trash.moveToTrash(dir);
-    videoLibrary.removeFolder(dir);
-    onChanged?.call(null);
-    if (context.mounted) _snack(context, 'Moved to the Recycle Bin');
-  } catch (_) {
-    if (context.mounted) _snack(context, "Couldn't delete");
-  }
 }
 
 // ------------------------------------------------------------ files ---
@@ -419,37 +406,15 @@ Future<bool> copyOrMoveVideos(BuildContext context, List<String> paths, {require
 
 Future<bool> deleteVideos(BuildContext context, List<String> paths) async {
   if (paths.isEmpty) return false;
-  final n = paths.length;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.delete_outline),
-      title: Text(n == 1 ? 'Delete video?' : 'Delete $n videos?'),
-      content: Text('${n == 1 ? '"${baseName(paths.first)}"' : 'They'} will go to the Recycle Bin for '
-          '${Trash.keepDays} days. You can restore from Files ▸ ⋮ ▸ Recycle Bin.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Theme.of(ctx).colorScheme.error),
-          onPressed: () => Navigator.pop(ctx, true),
-          child: const Text('Delete'),
-        ),
-      ],
-    ),
+  // No question: the videos go to the Recycle Bin and the message offers
+  // Undo.
+  final moved = await binPaths(
+    context,
+    paths,
+    afterDelete: (p) => videoLibrary.removeFiles([p]),
+    afterUndo: (restored) => videoLibrary.addIndexed(restored),
   );
-  if (ok != true || !context.mounted) return false;
-  final gone = <String>[];
-  for (final p in paths) {
-    try {
-      await Trash.moveToTrash(p);
-      gone.add(p);
-    } catch (_) {}
-  }
-  videoLibrary.removeFiles(gone);
-  if (context.mounted) {
-    _snack(context, gone.length == n ? 'Moved to the Recycle Bin' : 'Deleted ${gone.length} of $n');
-  }
-  return gone.isNotEmpty;
+  return moved > 0;
 }
 
 /// Size (and for one video: length, resolution, date, place).

@@ -7,7 +7,7 @@ import 'file_manager_page.dart' show fmSize, fmDate;
 import 'file_ops.dart';
 import 'library.dart';
 import 'playlists.dart';
-import 'trash.dart';
+import 'delete_flow.dart';
 import 'trim_page.dart';
 
 const storageRoot = '/storage/emulated/0';
@@ -424,26 +424,14 @@ Future<void> _details(BuildContext context, Track t) async {
 }
 
 Future<void> _delete(BuildContext context, Track t) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: const Text('Delete song?'),
-      content: Text('"${baseName(t.path)}" will go to the Recycle Bin '
-          'for ${Trash.keepDays} days. You can restore it from Files ▸ ⋮ ▸ Recycle Bin.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-      ],
-    ),
+  // No question: it goes to the Recycle Bin straight away, and the message
+  // that follows offers Undo.
+  await binPaths(
+    context,
+    [t.path],
+    afterDelete: (p) => musicLibrary.removePaths([p]),
+    afterUndo: (restored) => musicLibrary.addIndexed(restored),
   );
-  if (ok != true || !context.mounted) return;
-  try {
-    await Trash.moveToTrash(t.path);
-    musicLibrary.removePaths([t.path]);
-    if (context.mounted) _snack(context, 'Moved to the Recycle Bin');
-  } catch (_) {
-    if (context.mounted) _snack(context, "Couldn't delete");
-  }
 }
 
 // ------------------------------------------------- many songs at once ---
@@ -451,38 +439,12 @@ Future<void> _delete(BuildContext context, Track t) async {
 /// Deletes several songs to the Recycle Bin, like the single delete does.
 Future<void> deleteSongs(BuildContext context, List<Track> tracks) async {
   if (tracks.isEmpty) return;
-  final many = tracks.length > 1;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(many ? 'Delete ${tracks.length} songs?' : 'Delete song?'),
-      content: Text(many
-          ? 'They will go to the Recycle Bin for ${Trash.keepDays} days. '
-              'You can restore them from Files ▸ ⋮ ▸ Recycle Bin.'
-          : '"${baseName(tracks.first.path)}" will go to the Recycle Bin '
-              'for ${Trash.keepDays} days. '
-              'You can restore it from Files ▸ ⋮ ▸ Recycle Bin.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-      ],
-    ),
+  await binPaths(
+    context,
+    [for (final t in tracks) t.path],
+    afterDelete: (p) => musicLibrary.removePaths([p]),
+    afterUndo: (restored) => musicLibrary.addIndexed(restored),
   );
-  if (ok != true || !context.mounted) return;
-  final done = <String>[];
-  for (final t in tracks) {
-    try {
-      await Trash.moveToTrash(t.path);
-      done.add(t.path);
-    } catch (_) {}
-  }
-  musicLibrary.removePaths(done);
-  if (!context.mounted) return;
-  _snack(
-      context,
-      done.length == tracks.length
-          ? (many ? '${done.length} songs moved to the Recycle Bin' : 'Moved to the Recycle Bin')
-          : "${tracks.length - done.length} song(s) couldn't be deleted");
 }
 
 /// Copies or moves several songs into a folder the user picks.

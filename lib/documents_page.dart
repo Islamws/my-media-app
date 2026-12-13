@@ -9,6 +9,7 @@ import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
 import 'file_ops.dart' show copyInto, moveInto;
 import 'library.dart' show baseName;
 import 'selection_bar.dart' show SelAction, BottomSelectionPill;
+import 'delete_flow.dart';
 import 'trash.dart';
 
 /// One tab on the Documents screen.
@@ -205,28 +206,17 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   Future<void> _delete(DocFile d) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete "${d.name}"?'),
-        content: Text('It will go to the Recycle Bin for ${Trash.keepDays} days.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
+    await binPaths(
+      context,
+      [d.path],
+      afterDelete: (_) {
+        setState(() {
+          _docs = [..._docs!]..remove(d);
+          _cache = _docs;
+        });
+      },
+      afterUndo: (_) => _scan(),
     );
-    if (ok != true) return;
-    try {
-      await Trash.moveToTrash(d.path);
-      setState(() {
-        _docs = [..._docs!]..remove(d);
-        _cache = _docs;
-      });
-      _snack('Moved to Recycle Bin', brief: true);
-    } catch (_) {
-      _snack("Couldn't delete");
-    }
   }
 
   // ---------------------------------------------------- selecting many
@@ -240,20 +230,7 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   Future<void> _deleteSelected(List<String> paths) async {
-    final many = paths.length > 1;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(many ? 'Delete ${paths.length} files?' : 'Delete "${baseName(paths.first)}"?'),
-        content: Text('They will go to the Recycle Bin, where you can restore them '
-            'for ${Trash.keepDays} days.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    // No question: straight to the Recycle Bin.
     var moved = 0;
     await _busy('Deleting...', () async {
       for (final p in paths) {
@@ -272,9 +249,12 @@ class _DocumentsPageState extends State<DocumentsPage>
       _cache = _docs;
       _selected.clear();
     });
-    _snack(moved == paths.length
-        ? (many ? '$moved files moved to Recycle Bin' : 'Moved to Recycle Bin')
-        : "${paths.length - moved} file(s) couldn't be deleted",
+    _snack(
+        moved == paths.length
+            ? (paths.length > 1
+                ? '$moved files moved to Recycle Bin'
+                : 'Moved to Recycle Bin')
+            : "${paths.length - moved} file(s) couldn't be deleted",
         brief: moved == paths.length);
   }
 

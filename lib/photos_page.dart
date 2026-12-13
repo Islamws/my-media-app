@@ -19,6 +19,7 @@ import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
+import 'delete_flow.dart';
 import 'trash.dart';
 import 'collage_page.dart';
 import 'photo_editor_page.dart';
@@ -284,42 +285,12 @@ Future<void> _share(List<String> paths) async {
 /// Asks, then moves [paths] to the bin. Returns how many were moved.
 Future<int> _confirmAndTrash(BuildContext context, List<String> paths) async {
   if (paths.isEmpty) return 0;
-  final many = paths.length > 1;
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(many ? 'Delete ${paths.length} photos?' : 'Delete this photo?'),
-      content: const Text(
-          'It will go to the Recycle Bin. You can restore it from there '
-          'for ${Trash.keepDays} days.'),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel')),
-        FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Delete')),
-      ],
-    ),
+  return binPaths(
+    context,
+    paths,
+    afterDelete: photoLibrary.remove,
+    afterUndo: (restored) => photoLibrary.addIndexed(restored),
   );
-  if (ok != true) return 0;
-  var moved = 0;
-  for (final p in paths) {
-    try {
-      await Trash.moveToTrash(p);
-      photoLibrary.remove(p);
-      moved++;
-    } catch (_) {}
-  }
-  if (context.mounted) {
-    final failed = paths.length - moved;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(failed == 0
-          ? (many ? '$moved photos moved to Recycle Bin' : 'Moved to Recycle Bin')
-          : "$failed photo(s) couldn't be deleted"),
-    ));
-  }
-  return moved;
 }
 
 /// Small, memory-friendly thumbnail of a photo file.
@@ -619,22 +590,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         if (!(e is File && _isPhoto(e.path))) others++;
       }
     } catch (_) {}
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Delete album "${baseName(f.path)}"?'),
-        content: Text(others == 0
-            ? 'The album and its ${f.photos.length} photos will go to the Recycle Bin '
-                'for ${Trash.keepDays} days.'
-            : 'Its ${f.photos.length} photos will go to the Recycle Bin for ${Trash.keepDays} days. '
-                'The folder also has $others other item(s) (not photos); they are kept.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
     var failed = 0;
     await _busy('Deleting...', () async {
       if (others == 0) {

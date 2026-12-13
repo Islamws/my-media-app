@@ -22,7 +22,7 @@ import 'editor/editor_native.dart' show Poster, videoPoster;
 import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
-import 'trash.dart';
+import 'delete_flow.dart';
 import 'video_player_page.dart';
 
 const String _internal = '/storage/emulated/0';
@@ -412,37 +412,20 @@ class _FileManagerPageState extends State<FileManagerPage> {
   }
 
   Future<void> _delete(List<String> paths) async {
-    final many = paths.length > 1;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(many ? 'Delete ${paths.length} items?' : 'Delete "${baseName(paths.first)}"?'),
-        content: Text('They will go to the Recycle Bin, where you can restore them '
-            'for ${Trash.keepDays} days.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
+    await binPaths(
+      context,
+      paths,
+      afterDelete: (p) {
+        if (kindOf(p) == Kind.image) photoLibrary.remove(p);
+      },
+      afterUndo: (restored) async {
+        await photoLibrary.addIndexed(restored);
+        await _load(keepScroll: true);
+      },
     );
-    if (ok != true) return;
-    var moved = 0;
-    await _busy('Deleting...', () async {
-      for (final p in paths) {
-        try {
-          await Trash.moveToTrash(p);
-          if (kindOf(p) == Kind.image) photoLibrary.remove(p);
-          moved++;
-        } catch (_) {}
-      }
-    });
     if (!mounted) return;
     setState(() => _selected.clear());
     await _load(keepScroll: true);
-    _snack(moved == paths.length
-        ? (many ? '$moved items moved to Recycle Bin' : 'Moved to Recycle Bin')
-        : "${paths.length - moved} item(s) couldn't be deleted",
-        brief: moved == paths.length);
   }
 
   void _copyOrCut(bool cut) {
