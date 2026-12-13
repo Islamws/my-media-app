@@ -19,6 +19,8 @@ import 'music_hub_page.dart';
 import 'app_look.dart';
 import 'background_play.dart';
 import 'open_with.dart';
+import 'share_target.dart';
+import 'tab_request.dart';
 import 'media_refresh.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
@@ -83,7 +85,7 @@ class AllInOneApp extends StatelessWidget {
                 : null,
           ),
           builder: (context, child) => AppBackground(child: child ?? const SizedBox()),
-          home: const OpenWith(child: HomeShell()),
+          home: const ShareTarget(child: OpenWith(child: HomeShell())),
         );
       },
     );
@@ -164,9 +166,18 @@ class _HomeShellState extends State<HomeShell> {
     _lastMusic = tag.id;
   }
 
+  void _applyTabRequest() {
+    final wanted = tabRequest.value;
+    if (wanted == null || !mounted) return;
+    tabRequest.value = null;
+    if (!_order.contains(wanted) || _current == wanted) return;
+    setState(() => _current = wanted);
+  }
+
   @override
   void initState() {
     super.initState();
+    tabRequest.addListener(_applyTabRequest);
     musicNav.addListener(_refresh);
     musicSelection.addListener(_refresh);
     startKeepAwake();
@@ -199,6 +210,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   void dispose() {
+    tabRequest.removeListener(_applyTabRequest);
     _playing?.cancel();
     _listenTimer?.cancel();
     _mediaRefresh.dispose();

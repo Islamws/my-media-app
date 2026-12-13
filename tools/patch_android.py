@@ -53,6 +53,16 @@ if '<!-- Open with files -->' not in s:
     data = '\n'.join(f'                <data android:mimeType="{mime}"/>'
                      for family in open_types.values() for mime in family)
     filters = f'''
+            <!-- Receive shared photos, videos and files -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+                <data android:mimeType="video/*"/>
+                <data android:mimeType="audio/*"/>
+                <data android:mimeType="application/*"/>
+            </intent-filter>
             <!-- Open with files -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -310,6 +320,7 @@ import android.media.MediaScannerConnection
 import android.media.RingtoneManager
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import java.util.concurrent.CountDownLatch
 import net.sf.sevenzipjbinding.ExtractAskMode
 import net.sf.sevenzipjbinding.ExtractOperationResult
@@ -444,6 +455,71 @@ __OPEN_WITH_MIMES__
         pendingWidgetPath = path
     }
 
+    private val pendingShares = ArrayDeque<Map<String, String>>()
+    private var shareChannel: MethodChannel? = null
+
+    /// Photos, videos and files shared into the app from another app.
+    @Suppress("DEPRECATION")
+    private fun queueShare(source: Intent?) {
+        if (source == null) return
+        val action = source.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        if ((source.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) == 0) return
+        val uris = linkedSetOf<Uri>()
+        source.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.add(it) }
+        source.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)?.let { uris.addAll(it) }
+        source.clipData?.let { clip ->
+            for (i in 0 until clip.itemCount) clip.getItemAt(i)?.uri?.let { uris.add(it) }
+        }
+        var added = false
+        for (uri in uris) {
+            // Only read what the sending app handed over, never our own files.
+            if (uri.scheme != "content") continue
+            if (uri.authority == packageName || uri.authority?.startsWith("$packageName.") == true) continue
+            if (pendingShares.size >= 20) break
+            try {
+                pendingShares.addLast(copyShared(uri))
+                added = true
+            } catch (e: Exception) {
+                // One unreadable item must not lose the rest.
+            }
+        }
+        if (added) shareChannel?.invokeMethod("ready", null)
+    }
+
+    /// Copies one shared item into our own cache and says where it landed.
+    private fun copyShared(uri: Uri): Map<String, String> {
+        val mime = contentResolver.getType(uri)?.lowercase(Locale.ROOT) ?: ""
+        val display = contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null }
+        var name = (display ?: "Shared file").replace(Regex("[^\\p{L}\\p{N} ._()-]"), "_")
+            .trim(' ', '.').takeLast(120).ifEmpty { "Shared file" }
+        if (!name.contains('.')) {
+            val ext = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime)
+            if (ext != null) name = "$name.$ext"
+        }
+        val folder = File(File(cacheDir, "share-in"), UUID.randomUUID().toString())
+        if (!folder.mkdirs()) throw java.io.IOException("No room for the shared file")
+        val file = File(folder, name)
+        val input = contentResolver.openInputStream(uri)
+            ?: throw java.io.IOException("Couldn't read the shared file")
+        input.use { src ->
+            file.outputStream().use { out ->
+                val buf = ByteArray(128 * 1024)
+                var total = 0L
+                val limit = minOf(8L * 1024 * 1024 * 1024, cacheDir.usableSpace - 128L * 1024 * 1024)
+                while (true) {
+                    val n = src.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > limit) throw java.io.IOException("Not enough space for the shared file")
+                    out.write(buf, 0, n)
+                }
+            }
+        }
+        return mapOf("path" to file.absolutePath, "name" to name, "mime" to mime)
+    }
+
     private fun queueOpen(source: Intent?) {
         if (source == null || source.action != Intent.ACTION_VIEW) return
         val uri = source.data ?: return
@@ -462,6 +538,7 @@ __OPEN_WITH_MIMES__
         setIntent(intent)
         queueWidgetOpen(intent)
         queueOpen(intent)
+        queueShare(intent)
     }
 
     private fun importOpen(uri: Uri, declaredMime: String?): Map<String, String> {
@@ -699,6 +776,18 @@ __OPEN_WITH_MIMES__
         }
         queueOpen(intent)
         queueWidgetOpen(intent)
+        val shareIn = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/share-in")
+        shareChannel = shareIn
+        shareIn.setMethodCallHandler { call, result ->
+            if (call.method != "next") {
+                result.notImplemented()
+            } else if (pendingShares.isEmpty()) {
+                result.success(null)
+            } else {
+                result.success(pendingShares.removeFirst())
+            }
+        }
+        queueShare(intent)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/apps")
             .setMethodCallHandler { call, result ->
                 val pkg: String = call.argument<String>("package") ?: ""
