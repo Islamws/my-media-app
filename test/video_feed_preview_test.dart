@@ -40,6 +40,9 @@ class _StillPlayer implements FeedPlayer {
   Stream<void> get completed => const Stream<void>.empty();
 
   @override
+  bool get isPlaying => true;
+
+  @override
   Duration get position => Duration.zero;
   @override
   Duration get duration => Duration.zero;

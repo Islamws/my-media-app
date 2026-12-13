@@ -30,6 +30,7 @@ abstract class FeedPlayer {
   Future<void> pause();
   Future<void> seek(Duration position);
   Stream<void> get completed;
+  bool get isPlaying;
   Duration get position;
   Duration get duration;
   void dispose();
@@ -82,6 +83,9 @@ class MediaKitFeedPlayer implements FeedPlayer {
   Stream<void> get completed => _p.stream.completed;
 
   @override
+  bool get isPlaying => _p.state.playing;
+
+  @override
   Duration get position => _p.state.position;
 
   @override
@@ -130,6 +134,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   int _openGen = 0;
   Timer? _saveTimer;
   Timer? _watchdog;
+  Timer? _playCheck;
   StreamSubscription? _done;
 
   @override
@@ -169,11 +174,32 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     _save();
     _saveTimer?.cancel();
     _watchdog?.cancel();
+    _playCheck?.cancel();
     _done?.cancel();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     _player.dispose();
     _pages.dispose();
     super.dispose();
+  }
+
+  /// A play asked for while a file is still loading is often dropped, which
+  /// leaves the first frame drawn and nothing moving. This keeps asking, on a
+  /// short leash, until the player says it is running.
+  void _keepPlaying(int gen) {
+    _playCheck?.cancel();
+    var tries = 0;
+    _playCheck = Timer.periodic(const Duration(milliseconds: 400), (t) async {
+      if (!mounted || gen != _openGen) {
+        t.cancel();
+        return;
+      }
+      if (_player.isPlaying) {
+        t.cancel();
+        return;
+      }
+      if (_player.duration > Duration.zero) await _player.play();
+      if (++tries >= 10) t.cancel();
+    });
   }
 
   /// Reads the saved positions and watch marks, then jumps to the spot he
@@ -221,6 +247,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     if (!mounted || gen != _openGen) return;
     await _player.play();
     if (!mounted || gen != _openGen) return;
+    _keepPlaying(gen);
     // If this file has not even reported a length after four seconds, it is
     // not going to play here. Hand it to the full player rather than leaving
     // a dead black screen.

@@ -34,6 +34,9 @@ class _FakePlayer implements FeedPlayer {
   Stream<void> get completed => const Stream<void>.empty();
 
   @override
+  bool get isPlaying => true;
+
+  @override
   Duration get position => Duration.zero;
 
   @override
@@ -41,6 +44,35 @@ class _FakePlayer implements FeedPlayer {
 
   @override
   void dispose() {}
+}
+
+/// Stands in for a player that drops the first one or two play asks while the
+/// file is still loading, which is what leaves the first frame drawn and
+/// nothing moving.
+class _LazyPlayer extends _FakePlayer {
+  bool _playing = false;
+  int _asked = 0;
+  bool _opened = false;
+
+  @override
+  Future<void> open(String path, {Duration start = Duration.zero}) async {
+    await super.open(path, start: start);
+    _opened = true;
+  }
+
+  @override
+  Future<void> play() async {
+    await super.play();
+    _asked++;
+    // The first two asks land before the file is ready and are dropped.
+    if (_asked >= 3) _playing = true;
+  }
+
+  @override
+  bool get isPlaying => _playing;
+
+  @override
+  Duration get duration => _opened ? const Duration(seconds: 30) : Duration.zero;
 }
 
 const _paths = ['/v/a.mp4', '/v/b.mp4', '/v/c.mp4'];
@@ -96,6 +128,26 @@ void main() {
     // Opening a file first is what left the feed and the peek black while the
     // full player, which waits a frame, played fine.
     expect(fake.order, ['ready', 'open']);
+  });
+
+  testWidgets('playback starts even when the first play asks are dropped',
+      (tester) async {
+    final lazy = _LazyPlayer();
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: _paths,
+        index: 0,
+        playerFactory: () => lazy,
+        onOpenPlayer: (_) {},
+      ),
+    ));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    // Drawn but standing still, the way it looked on his phone.
+    expect(lazy.isPlaying, isFalse);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(lazy.isPlaying, isTrue);
   });
 
   testWidgets('the feed starts on the video that was tapped', (tester) async {
