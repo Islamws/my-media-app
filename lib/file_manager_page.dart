@@ -27,6 +27,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'backup.dart';
 import 'global_search_page.dart';
+import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
 
@@ -1278,13 +1279,11 @@ class FileEntryIcon extends StatelessWidget {
     if (entry.kind == Kind.image) {
       return ClipRRect(
         borderRadius: BorderRadius.circular(size * 0.2),
-        child: Image.file(
-          File(entry.path),
-          width: size,
-          height: size,
+        child: SmartPhoto(
+          entry.path,
           fit: BoxFit.cover,
           cacheWidth: (size * MediaQuery.of(context).devicePixelRatio).round(),
-          errorBuilder: (_, __, ___) => fallback,
+          onError: fallback,
         ),
       );
     }

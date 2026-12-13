@@ -782,7 +782,9 @@ Future<Uint8List?> _pdfImageBytes(String path, bool small) async {
   try {
     final lower = path.toLowerCase();
     final jpg = lower.endsWith('.jpg') || lower.endsWith('.jpeg');
-    final raw = await File(path).readAsBytes();
+    // A HEIC photo has to go through the phone's decoder first.
+    final source = await displayCopyOf(path, max: 2400) ?? path;
+    final raw = await File(source).readAsBytes();
     if (jpg && (!small || raw.length < 600 * 1024)) return raw;
     const maxSide = 2000;
     final buf = await ui.ImmutableBuffer.fromUint8List(raw);
