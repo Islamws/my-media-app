@@ -53,6 +53,30 @@ String _fmtSize(int b) {
   return '$b B';
 }
 
+
+/// Which way the photo viewer pages: up and down (the phone gallery way) or
+/// side to side. Kept across restarts and applied to the next photo opened.
+class ViewerPrefs {
+  static bool vertical = true;
+  static File? _file;
+
+  static Future<void> load() async {
+    try {
+      _file = File('${(await getApplicationSupportDirectory()).path}/photo_viewer.json');
+      if (await _file!.exists()) {
+        final j = jsonDecode(await _file!.readAsString()) as Map;
+        vertical = j['vertical'] != false;
+      }
+    } catch (_) {}
+  }
+
+  static void save() {
+    try {
+      _file?.writeAsString(jsonEncode({'vertical': vertical}));
+    } catch (_) {}
+  }
+}
+
 class PhotoFile {
   final String path;
   final int size;
@@ -1274,6 +1298,7 @@ class PhotoViewerPage extends StatefulWidget {
 }
 
 class _PhotoViewerPageState extends State<PhotoViewerPage> {
+  bool _vertical = ViewerPrefs.vertical;
   late final List<PhotoFile> _photos = widget.photos;
   late PageController _pages = PageController(initialPage: widget.index);
   late int _index = widget.index;
@@ -1287,6 +1312,13 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   void initState() {
     super.initState();
     photoNotes.load();
+    // The remembered swipe direction, applied to this photo and the ones after
+    // it.
+    ViewerPrefs.load().then((_) {
+      if (mounted && _vertical != ViewerPrefs.vertical) {
+        setState(() => _vertical = ViewerPrefs.vertical);
+      }
+    });
     if (_photos.isNotEmpty) activityProfile.record('Photos', baseName(_photos[_index].path), opened: true);
   }
 
@@ -1441,6 +1473,11 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               ('info', Icons.info_outline, 'Details'),
               ('show', Icons.slideshow, 'Slideshow'),
               (
+                'axis',
+                _vertical ? Icons.swap_horiz : Icons.swap_vert,
+                _vertical ? 'Swipe side to side' : 'Swipe up and down'
+              ),
+              (
                 'star',
                 favourites.has(path) ? Icons.star : Icons.star_border,
                 favourites.has(path)
@@ -1480,6 +1517,10 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
         _showInfo();
       case 'show':
         _startSlideshow();
+      case 'axis':
+        setState(() => _vertical = !_vertical);
+        ViewerPrefs.vertical = _vertical;
+        ViewerPrefs.save();
     }
   }
 
@@ -1511,9 +1552,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               builder: (context, box) => PageView.builder(
                 key: ObjectKey(_pages),
                 controller: _pages,
-                // Scrolling up and down moves through the photos, the way a
-                // phone's own gallery does.
-                scrollDirection: Axis.vertical,
+                // Up and down by default, the way a phone's own gallery
+                // moves; side to side if he picks that in the menu.
+                scrollDirection: _vertical ? Axis.vertical : Axis.horizontal,
                 physics: (_zoomed || _fingers >= 2)
                     ? const NeverScrollableScrollPhysics()
                     : const PageScrollPhysics(),
