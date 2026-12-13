@@ -269,13 +269,27 @@ class NowPlayingPage extends StatelessWidget {
                       maxLines: 2,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                          ),
                     ),
                     if (artist.isNotEmpty)
-                      Text(artist,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: Theme.of(context).textTheme.bodyMedium),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant
+                                    .withValues(alpha: 0.95),
+                              ),
+                        ),
+                      ),
                   ],
                 );
               },
@@ -312,8 +326,16 @@ class NowPlayingPage extends StatelessWidget {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(_fmt(pos)),
-                          Text(known ? _fmt(total) : ''),
+                          Text(_fmt(pos),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant)),
+                          Text(known ? _fmt(total) : '',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(color: scheme.onSurfaceVariant)),
                         ],
                       ),
                     ),
@@ -348,8 +370,11 @@ class NowPlayingPage extends StatelessWidget {
                   builder: (context, st) {
                     final playing = st.data?.playing ?? false;
                     return IconButton.filled(
-                      iconSize: 48,
-                      icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+                      iconSize: 42,
+                      padding: const EdgeInsets.all(18),
+                      icon: Icon(playing
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded),
                       onPressed: playing ? player.pause : player.play,
                     );
                   },
@@ -600,8 +625,10 @@ class _SkipButton extends StatelessWidget {
         final tag = snap.data?.currentSource?.tag;
         final live = tag is MediaItem && isLiveItem(tag);
         return IconButton(
-          iconSize: 40,
-          icon: Icon(forward ? Icons.skip_next : Icons.skip_previous),
+          iconSize: 34,
+          icon: Icon(forward
+              ? Icons.skip_next_rounded
+              : Icons.skip_previous_rounded),
           onPressed: live
               ? null
               : (forward ? player.seekToNext : player.seekToPrevious),

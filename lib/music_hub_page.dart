@@ -12,6 +12,7 @@ import 'music_playback.dart';
 import 'music_podcast_store.dart';
 import 'music_podcasts.dart';
 import 'music_radio.dart';
+import 'music_ui.dart';
 import 'nav_bar.dart' show FloatingNavBar;
 import 'music_sheets.dart';
 import 'net_json.dart';
@@ -47,8 +48,15 @@ class MusicHubPage extends StatefulWidget {
   State<MusicHubPage> createState() => _MusicHubPageState();
 }
 
-class _MusicHubPageState extends State<MusicHubPage> {
+class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderStateMixin {
   int _section = 0;
+  late final AnimationController _fade = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+    value: 1,
+  );
+  late final Animation<double> _curve =
+      CurvedAnimation(parent: _fade, curve: Curves.easeOutCubic);
 
   static const _sections = [
     ('Library', Icons.library_music_outlined),
@@ -56,6 +64,19 @@ class _MusicHubPageState extends State<MusicHubPage> {
     ('Podcasts', Icons.podcasts),
     ('YouTube', Icons.play_circle_outline),
   ];
+
+  @override
+  void dispose() {
+    _fade.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) {
+    if (i == _section) return;
+    setState(() => _section = i);
+    // The new section fades and settles into place instead of snapping.
+    _fade.forward(from: 0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -66,14 +87,15 @@ class _MusicHubPageState extends State<MusicHubPage> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 4, 6, 0),
+            padding: const EdgeInsets.fromLTRB(8, 2, 4, 0),
             child: Row(
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 40,
+                    height: 44,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
                       children: [
                         for (var i = 0; i < _sections.length; i++)
                           Padding(
@@ -82,7 +104,7 @@ class _MusicHubPageState extends State<MusicHubPage> {
                               label: _sections[i].$1,
                               icon: _sections[i].$2,
                               selected: _section == i,
-                              onTap: () => setState(() => _section = i),
+                              onTap: () => _go(i),
                             ),
                           ),
                       ],
@@ -91,21 +113,30 @@ class _MusicHubPageState extends State<MusicHubPage> {
                 ),
                 IconButton(
                   tooltip: 'Open the YouTube Music app',
-                  icon: Icon(Icons.open_in_new, color: scheme.primary),
+                  icon: Icon(Icons.open_in_new_rounded, size: 20, color: scheme.primary),
                   onPressed: () => openYouTubeMusic(),
                 ),
               ],
             ),
           ),
           Expanded(
-            child: IndexedStack(
-              index: _section,
-              children: [
-                _LibrarySection(isActive: widget.isActive && _section == 0),
-                _RadioSection(isActive: widget.isActive && _section == 1),
-                _PodcastsSection(isActive: widget.isActive && _section == 2),
-                YtMusicWebView(isActive: widget.isActive && _section == 3),
-              ],
+            child: FadeTransition(
+              opacity: _curve,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.012),
+                  end: Offset.zero,
+                ).animate(_curve),
+                child: IndexedStack(
+                  index: _section,
+                  children: [
+                    _LibrarySection(isActive: widget.isActive && _section == 0),
+                    _RadioSection(isActive: widget.isActive && _section == 1),
+                    _PodcastsSection(isActive: widget.isActive && _section == 2),
+                    YtMusicWebView(isActive: widget.isActive && _section == 3),
+                  ],
+                ),
+              ),
             ),
           ),
         ],
@@ -174,30 +205,98 @@ class _HubChip extends StatelessWidget {
   }
 }
 
-/// A small round button used in the rows above the lists.
-class _HubAction extends StatelessWidget {
+/// A small pill button in the row above a list.
+class _PillAction extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  const _HubAction({required this.icon, required this.label, this.onTap});
+  const _PillAction({required this.icon, required this.label, this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final enabled = onTap != null;
+    final color = enabled
+        ? scheme.onSurface.withValues(alpha: 0.85)
+        : scheme.onSurface.withValues(alpha: 0.35);
     return Padding(
       padding: const EdgeInsets.only(right: 8),
-      child: ActionChip(
-        avatar: Icon(icon, size: 18),
-        label: Text(label, style: const TextStyle(fontSize: 12.5)),
-        onPressed: onTap,
-        side: BorderSide(color: scheme.onSurface.withValues(alpha: 0.12)),
-        backgroundColor: scheme.surfaceContainerHighest.withValues(alpha: 0.4),
+      child: Material(
+        color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 16, color: color),
+                const SizedBox(width: 6),
+                Text(label,
+                    style: TextStyle(
+                        fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-// ------------------------------------------------------------- library
+/// A spinner while the phone's folders are being read.
+class _Scanning extends StatelessWidget {
+  final ValueNotifier<int> scanned;
+  final int total;
+  const _Scanning({required this.scanned, required this.total});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3)),
+          const SizedBox(height: 18),
+          Text('Looking for music',
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          ValueListenableBuilder<int>(
+            valueListenable: scanned,
+            builder: (context, done, _) => Text(
+              total > 0 ? '$done of $total files' : 'Reading the phone’s folders…',
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The little spinner that takes the station's picture while it connects.
+class _Connecting extends StatelessWidget {
+  const _Connecting();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 50,
+      height: 50,
+      child: const Center(
+        child: SizedBox(
+          width: 22,
+          height: 22,
+          child: CircularProgressIndicator(strokeWidth: 2.2),
+        ),
+      ),
+    );
+  }
+}
 
 class _LibrarySection extends StatefulWidget {
   final bool isActive;
@@ -358,53 +457,32 @@ class _LibrarySectionState extends State<_LibrarySection> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: Listenable.merge(
           [musicLibrary, artworkStore, playlistStore, sleepTimer]),
       builder: (context, _) {
         final songs = _songs;
         final scanning = musicLibrary.scanning;
+        final albums = {for (final s in songs) if (s.album.isNotEmpty) s.album}.length;
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search your songs',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          icon: const Icon(Icons.close),
-                          tooltip: 'Clear',
-                          onPressed: () {
-                            _search.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                ),
-                onChanged: (v) => setState(() => _query = v),
-              ),
+            HubSearchField(
+              controller: _search,
+              hint: 'Search your songs',
+              onChanged: (v) => setState(() => _query = v),
+              onClear: () {
+                _search.clear();
+                setState(() => _query = '');
+              },
             ),
             SizedBox(
-              height: 44,
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                 children: [
-                  _HubAction(
-                    icon: Icons.shuffle,
+                  _PillAction(
+                    icon: Icons.shuffle_rounded,
                     label: 'Shuffle',
                     onTap: songs.isEmpty
                         ? null
@@ -413,18 +491,18 @@ class _LibrarySectionState extends State<_LibrarySection> {
                             playQueue(list, 0);
                           },
                   ),
-                  _HubAction(
+                  _PillAction(
                     icon: Icons.image_outlined,
-                    label: 'Find covers',
+                    label: 'Covers',
                     onTap: artworkStore.busy ? null : _fetchCovers,
                   ),
-                  _HubAction(
+                  _PillAction(
                     icon: Icons.bedtime_outlined,
                     label: sleepTimer.active ? 'Timer on' : 'Sleep timer',
                     onTap: () => showSleepSheet(context),
                   ),
-                  _HubAction(
-                    icon: Icons.refresh,
+                  _PillAction(
+                    icon: Icons.refresh_rounded,
                     label: scanning ? 'Scanning' : 'Scan',
                     onTap: scanning ? null : _scan,
                   ),
@@ -433,99 +511,86 @@ class _LibrarySectionState extends State<_LibrarySection> {
             ),
             if (playlistStore.items.isNotEmpty && _query.isEmpty)
               SizedBox(
-                height: 40,
+                height: 38,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                   children: [
                     for (final p in playlistStore.items)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ActionChip(
-                          avatar: const Icon(Icons.queue_music, size: 16),
-                          label: Text('${p.name} (${p.paths.length})',
-                              style: const TextStyle(fontSize: 12)),
-                          onPressed: () {
-                            final list = playlistStore.tracksOf(p);
-                            if (list.isEmpty) {
-                              ScaffoldMessenger.of(context)
-                                ..hideCurrentSnackBar()
-                                ..showSnackBar(const SnackBar(
-                                    content: Text('No songs of this playlist are on the phone')));
-                              return;
-                            }
-                            playQueue(list, 0);
-                          },
-                        ),
+                      HubFilterChip(
+                        label: '${p.name} · ${p.paths.length}',
+                        selected: false,
+                        onTap: () {
+                          final list = playlistStore.tracksOf(p);
+                          if (list.isEmpty) {
+                            ScaffoldMessenger.of(context)
+                              ..hideCurrentSnackBar()
+                              ..showSnackBar(const SnackBar(
+                                  content: Text(
+                                      'No songs of this playlist are on the phone')));
+                            return;
+                          }
+                          playQueue(list, 0);
+                        },
                       ),
                   ],
                 ),
               ),
             Expanded(
-              child: songs.isEmpty
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.library_music_outlined,
-                                size: 56, color: scheme.onSurfaceVariant),
-                            const SizedBox(height: 12),
-                            Text(
-                              scanning
-                                  ? 'Looking for songs on the phone...'
-                                  : _query.isEmpty
-                                      ? 'No songs on the phone yet.'
-                                      : 'Nothing matches "$_query".',
-                              textAlign: TextAlign.center,
-                              style: t.bodyMedium,
-                            ),
-                            if (!scanning && _query.isEmpty) ...[
-                              const SizedBox(height: 16),
-                              FilledButton.icon(
-                                onPressed: _scan,
-                                icon: const Icon(Icons.search),
-                                label: const Text('Scan the phone for music'),
+              child: scanning && songs.isEmpty
+                  ? _Scanning(scanned: musicLibrary.scanned, total: musicLibrary.total)
+                  : songs.isEmpty
+                      ? HubEmptyState(
+                          icon: Icons.library_music_outlined,
+                          title: _query.isEmpty
+                              ? 'No songs on the phone yet'
+                              : 'Nothing matches “$_query”',
+                          message: _query.isEmpty
+                              ? 'Music already on the phone shows up here, with its covers, and plays with a queue, lyrics and a sleep timer.'
+                              : 'Try a different word, or clear the search.',
+                          actionLabel: _query.isEmpty ? 'Scan the phone' : null,
+                          onAction: _query.isEmpty ? _scan : null,
+                          secondLabel: _query.isEmpty ? 'Open YouTube Music' : null,
+                          onSecond: _query.isEmpty ? () => openYouTubeMusic() : null,
+                        )
+                      : ListView.builder(
+                          padding: EdgeInsets.only(
+                            top: 4,
+                            bottom: MediaQuery.paddingOf(context).bottom +
+                                FloatingNavBar.height +
+                                24,
+                          ),
+                          itemCount: songs.length + (_query.isEmpty ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (_query.isEmpty && i == 0) {
+                              return HubSectionHeader(
+                                title: 'Songs',
+                                subtitle: albums > 0
+                                    ? '${songs.length} songs · $albums albums'
+                                    : '${songs.length} songs',
+                              );
+                            }
+                            final index = _query.isEmpty ? i - 1 : i;
+                            final song = songs[index];
+                            return ArtTile(
+                              art: CoverArt(
+                                file: artworkStore.bestFor(song),
+                                size: 52,
                               ),
-                              const SizedBox(height: 12),
-                              TextButton.icon(
-                                onPressed: () => openYouTubeMusic(),
-                                icon: const Icon(Icons.open_in_new),
-                                label: const Text('Not here? Open YouTube Music'),
+                              title: song.title,
+                              subtitle: song.artist.isEmpty
+                                  ? baseName(song.path)
+                                  : song.artist,
+                              trailing: QuietButton(
+                                icon: Icons.more_vert_rounded,
+                                tooltip: 'Song options',
+                                onPressed: () => _songMenu(song, songs),
                               ),
-                            ],
-                          ],
+                              onTap: () => playQueue(songs, index),
+                              onLongPress: () => _songMenu(song, songs),
+                            );
+                          },
                         ),
-                      ),
-                    )
-                  : ListView.builder(
-                      padding: EdgeInsets.only(
-                          bottom: MediaQuery.paddingOf(context).bottom +
-                              FloatingNavBar.height +
-                              24),
-                      itemCount: songs.length,
-                      itemBuilder: (context, i) {
-                        final song = songs[i];
-                        final cover = artworkStore.bestFor(song);
-                        return ListTile(
-                          leading: _SongCover(path: cover, size: 46),
-                          title: Text(song.title,
-                              maxLines: 1, overflow: TextOverflow.ellipsis),
-                          subtitle: Text(
-                            song.artist.isEmpty ? baseName(song.path) : song.artist,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.more_vert),
-                            tooltip: 'Song options',
-                            onPressed: () => _songMenu(song, songs),
-                          ),
-                          onTap: () => playQueue(songs, i),
-                        );
-                      },
-                    ),
             ),
           ],
         );
@@ -533,30 +598,6 @@ class _LibrarySectionState extends State<_LibrarySection> {
     );
   }
 }
-
-class _SongCover extends StatelessWidget {
-  final String? path;
-  final double size;
-  const _SongCover({this.path, this.size = 46});
-
-  @override
-  Widget build(BuildContext context) {
-    if (path == null) return Cover(size: size, radius: 8);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: Image.file(
-        File(path!),
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        cacheWidth: (size * 3).round(),
-        errorBuilder: (_, __, ___) => Cover(size: size, radius: 8),
-      ),
-    );
-  }
-}
-
-// --------------------------------------------------------------- radio
 
 class _RadioFavorites extends ChangeNotifier {
   final List<RadioStation> items = [];
@@ -725,145 +766,108 @@ class _RadioSectionState extends State<_RadioSection> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: _radioFavorites,
       builder: (context, _) {
         final list = _favorites ? _radioFavorites.items : _stations;
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search stations',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
-                onSubmitted: _searchStations,
-              ),
+            HubSearchField(
+              controller: _search,
+              hint: 'Search stations',
+              onChanged: (_) {},
+              onSubmitted: _searchStations,
+              onClear: () {
+                _search.clear();
+                _load();
+              },
             ),
             SizedBox(
-              height: 42,
+              height: 38,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: const Text('Favorites', style: TextStyle(fontSize: 12.5)),
-                      selected: _favorites,
-                      onSelected: (on) => setState(() => _favorites = on),
-                    ),
+                  HubFilterChip(
+                    label: 'Favorites',
+                    selected: _favorites,
+                    onTap: () => setState(() => _favorites = true),
                   ),
                   for (var i = 0; i < radioGroups.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(radioGroups[i].label,
-                            style: const TextStyle(fontSize: 12.5)),
-                        selected: !_favorites && _group == i,
-                        onSelected: (_) {
-                          setState(() {
-                            _favorites = false;
-                            _group = i;
-                          });
-                          _load();
-                        },
-                      ),
+                    HubFilterChip(
+                      label: radioGroups[i].label,
+                      selected: !_favorites && _group == i,
+                      onTap: () {
+                        setState(() {
+                          _favorites = false;
+                          _group = i;
+                        });
+                        _load();
+                      },
                     ),
                 ],
               ),
             ),
-            if (!_loading && _error == null && list.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('${list.length} stations',
-                      style: Theme.of(context).textTheme.bodySmall),
-                ),
-              ),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.radio_outlined, size: 56),
-                                const SizedBox(height: 12),
-                                Text(_error!, textAlign: TextAlign.center),
-                                const SizedBox(height: 16),
-                                FilledButton.icon(
-                                  onPressed: _load,
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Try again'),
-                                ),
-                              ],
-                            ),
-                          ),
+                      ? HubEmptyState(
+                          icon: Icons.wifi_off_rounded,
+                          title: 'Stations did not load',
+                          message: _error,
+                          actionLabel: 'Try again',
+                          onAction: _load,
                         )
                       : list.isEmpty
-                          ? Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(24),
-                                child: Text(
-                                  _favorites
-                                      ? 'No favorite stations yet.\nTap the star on a station to keep it here.'
-                                      : 'No stations found.',
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
+                          ? HubEmptyState(
+                              icon: _favorites
+                                  ? Icons.star_border_rounded
+                                  : Icons.radio_outlined,
+                              title: _favorites
+                                  ? 'No favorite stations yet'
+                                  : 'No stations found',
+                              message: _favorites
+                                  ? 'Tap the star on a station to keep it here.'
+                                  : 'Try another word in the search, or another chip.',
                             )
                           : ListView.builder(
                               padding: EdgeInsets.only(
-                                  bottom: MediaQuery.paddingOf(context).bottom +
-                                      FloatingNavBar.height +
-                                      24),
-                              itemCount: list.length,
+                                top: 2,
+                                bottom: MediaQuery.paddingOf(context).bottom +
+                                    FloatingNavBar.height +
+                                    24,
+                              ),
+                              itemCount: list.length + 1,
                               itemBuilder: (context, i) {
-                                final s = list[i];
-                                return ListTile(
-                                  leading: _connecting == s.url
-                                      ? const SizedBox(
-                                          width: 46,
-                                          height: 46,
-                                          child: Center(
-                                            child: SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(
-                                                  strokeWidth: 2.2),
-                                            ),
-                                          ),
-                                        )
-                                      : _StationArt(url: s.favicon),
-                                  title: Text(s.name,
-                                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  subtitle: s.detail.isEmpty
-                                      ? null
-                                      : Text(s.detail,
-                                          maxLines: 1, overflow: TextOverflow.ellipsis),
-                                  trailing: IconButton(
-                                    icon: Icon(
-                                      _radioFavorites.has(s)
-                                          ? Icons.star
-                                          : Icons.star_border,
-                                      color: _radioFavorites.has(s) ? scheme.primary : null,
-                                    ),
-                                    tooltip: 'Favorite',
+                                if (i == 0) {
+                                  return HubSectionHeader(
+                                    title: _favorites ? 'Favorites' : radioGroups[_group].label,
+                                    subtitle: '${list.length} stations',
+                                  );
+                                }
+                                final s = list[i - 1];
+                                final fav = _radioFavorites.has(s);
+                                return ArtTile(
+                                  art: _connecting == s.url
+                                      ? const _Connecting()
+                                      : CoverArt(
+                                          url: s.favicon,
+                                          size: 50,
+                                          radius: 25,
+                                          fallback: Icons.radio,
+                                        ),
+                                  title: s.name,
+                                  subtitle: s.detail,
+                                  trailing: QuietButton(
+                                    icon: fav
+                                        ? Icons.star_rounded
+                                        : Icons.star_border_rounded,
+                                    tooltip: fav
+                                        ? 'Remove from favorites'
+                                        : 'Keep in favorites',
+                                    color: fav ? scheme.primary : null,
                                     onPressed: () => _radioFavorites.toggle(s),
                                   ),
                                   onTap: () => _play(s),
@@ -871,42 +875,21 @@ class _RadioSectionState extends State<_RadioSection> {
                               },
                             ),
             ),
+            if (!_loading && _error == null && list.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
+                child: Text(
+                  'Stations play in the background, like your own songs.',
+                  style: text.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                ),
+              ),
           ],
         );
       },
     );
   }
 }
-
-class _StationArt extends StatelessWidget {
-  final String url;
-  const _StationArt({required this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final empty = Container(
-      width: 46,
-      height: 46,
-      color: scheme.surfaceContainerHighest,
-      child: Icon(Icons.radio, size: 22, color: scheme.onSurfaceVariant),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: url.isEmpty
-          ? empty
-          : Image.network(
-              url,
-              width: 46,
-              height: 46,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => empty,
-            ),
-    );
-  }
-}
-
-// ------------------------------------------------------------ podcasts
 
 class _PodcastsSection extends StatefulWidget {
   final bool isActive;
@@ -981,98 +964,124 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
     return ListenableBuilder(
       listenable: podcastDownloads,
       builder: (context, _) {
         final saved = podcastDownloads.items;
         return Column(
           children: [
+            HubSearchField(
+              controller: _search,
+              hint: 'Search podcasts',
+              onChanged: (_) {},
+              onSubmitted: (v) {
+                if (v.trim().isNotEmpty) _run(v);
+              },
+              onClear: () {
+                _search.clear();
+                _run('بودكاست');
+              },
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-              child: TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search podcasts',
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  filled: true,
-                  fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+              child: Material(
+                color: scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(18),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const PodcastDownloadsPage())),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: scheme.primary.withValues(alpha: 0.16),
+                          ),
+                          child: Icon(Icons.download_done_rounded,
+                              color: scheme.primary, size: 21),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Saved episodes',
+                                  style: text.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w600)),
+                              const SizedBox(height: 2),
+                              Text(
+                                saved.isEmpty
+                                    ? 'Nothing saved yet'
+                                    : '${saved.length} on the phone, ready offline',
+                                style: text.bodySmall
+                                    ?.copyWith(color: scheme.onSurfaceVariant),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded,
+                            color: scheme.onSurfaceVariant),
+                      ],
+                    ),
                   ),
                 ),
-                onSubmitted: (v) {
-                  if (v.trim().isNotEmpty) _run(v);
-                },
               ),
             ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.download_done),
-              title: const Text('Saved episodes'),
-              subtitle: Text(saved.isEmpty
-                  ? 'Nothing saved yet'
-                  : '${saved.length} on the phone'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const PodcastDownloadsPage())),
-            ),
-            const Divider(height: 1),
             Expanded(
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _error != null
-                      ? Center(
-                          child: Padding(
-                            padding: const EdgeInsets.all(24),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.podcasts, size: 56),
-                                const SizedBox(height: 12),
-                                Text(_error!, textAlign: TextAlign.center),
-                                const SizedBox(height: 16),
-                                FilledButton.icon(
-                                  onPressed: () => _run(_search.text.isEmpty
-                                      ? 'بودكاست'
-                                      : _search.text),
-                                  icon: const Icon(Icons.refresh),
-                                  label: const Text('Try again'),
-                                ),
-                              ],
-                            ),
-                          ),
+                      ? HubEmptyState(
+                          icon: Icons.podcasts,
+                          title: 'Podcasts did not load',
+                          message: _error,
+                          actionLabel: 'Try again',
+                          onAction: () => _run(
+                              _search.text.trim().isEmpty ? 'بودكاست' : _search.text.trim()),
                         )
                       : _results.isEmpty
-                          ? const Center(
-                              child: Padding(
-                                padding: EdgeInsets.all(24),
-                                child: Text('No podcasts found for that name.',
-                                    textAlign: TextAlign.center),
-                              ),
+                          ? HubEmptyState(
+                              icon: Icons.podcasts,
+                              title: 'No podcasts found',
+                              message:
+                                  'Search for a show by name, in Arabic or English.',
                             )
                           : ListView.builder(
                               padding: EdgeInsets.only(
-                                  bottom: MediaQuery.paddingOf(context).bottom +
-                                      FloatingNavBar.height +
-                                      24),
-                              itemCount: _results.length,
+                                top: 2,
+                                bottom: MediaQuery.paddingOf(context).bottom +
+                                    FloatingNavBar.height +
+                                    24,
+                              ),
+                              itemCount: _results.length + 1,
                               itemBuilder: (context, i) {
-                                final p = _results[i];
-                                return ListTile(
-                                  leading: _PodcastArt(url: p.artwork),
-                                  title: Text(p.name,
-                                      maxLines: 2, overflow: TextOverflow.ellipsis),
-                                  subtitle: Text(
-                                    [p.artist, p.genre]
-                                        .where((e) => e.isNotEmpty)
-                                        .join(' · '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                if (i == 0) {
+                                  return HubSectionHeader(
+                                    title: _search.text.trim().isEmpty
+                                        ? 'Popular in Egypt'
+                                        : 'Results',
+                                    subtitle: '${_results.length} shows',
+                                  );
+                                }
+                                final p = _results[i - 1];
+                                return ArtTile(
+                                  art: CoverArt(
+                                    url: p.artwork,
+                                    size: 56,
+                                    fallback: Icons.podcasts,
                                   ),
-                                  trailing: const Icon(Icons.chevron_right),
+                                  title: p.name,
+                                  subtitle: [p.artist, p.genre]
+                                      .where((e) => e.isNotEmpty)
+                                      .join(' · '),
+                                  trailing: Icon(Icons.chevron_right_rounded,
+                                      color: scheme.onSurfaceVariant),
                                   onTap: () => _open(p),
                                 );
                               },
@@ -1081,34 +1090,6 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
           ],
         );
       },
-    );
-  }
-}
-
-class _PodcastArt extends StatelessWidget {
-  final String url;
-  const _PodcastArt({required this.url});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final empty = Container(
-      width: 50,
-      height: 50,
-      color: scheme.surfaceContainerHighest,
-      child: Icon(Icons.podcasts, size: 24, color: scheme.onSurfaceVariant),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: url.isEmpty
-          ? empty
-          : Image.network(
-              url,
-              width: 50,
-              height: 50,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => empty,
-            ),
     );
   }
 }

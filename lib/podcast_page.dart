@@ -4,6 +4,7 @@ import 'library.dart';
 import 'music_playback.dart';
 import 'music_podcast_store.dart';
 import 'music_podcasts.dart';
+import 'music_ui.dart';
 import 'net_json.dart';
 
 /// A show's episodes: play one, or keep it on the phone for later.
@@ -136,29 +137,52 @@ class _PodcastPageState extends State<PodcastPage> {
                       itemBuilder: (context, i) {
                         if (i == 0) {
                           return Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _Art(url: widget.podcast.artwork, size: 96),
-                                const SizedBox(width: 14),
+                                CoverArt(
+                                  url: widget.podcast.artwork,
+                                  size: 104,
+                                  radius: 20,
+                                  fallback: Icons.podcasts,
+                                ),
+                                const SizedBox(width: 16),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(widget.podcast.name,
-                                          style: t.titleMedium,
-                                          maxLines: 2,
+                                          style: t.titleMedium?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                              height: 1.2),
+                                          maxLines: 3,
                                           overflow: TextOverflow.ellipsis),
-                                      if (widget.podcast.artist.isNotEmpty)
+                                      if (widget.podcast.artist.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
                                         Text(widget.podcast.artist,
-                                            style: t.bodySmall,
+                                            style: t.bodySmall?.copyWith(
+                                                color: scheme.onSurfaceVariant),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis),
-                                      const SizedBox(height: 6),
-                                      Text('${episodes.length} episodes',
-                                          style: t.bodySmall?.copyWith(
-                                              color: scheme.onSurfaceVariant)),
+                                      ],
+                                      const SizedBox(height: 10),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: scheme.primary
+                                              .withValues(alpha: 0.16),
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                        ),
+                                        child: Text(
+                                          '${episodes.length} episodes',
+                                          style: t.labelSmall?.copyWith(
+                                              color: scheme.primary,
+                                              fontWeight: FontWeight.w600),
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -176,11 +200,35 @@ class _PodcastPageState extends State<PodcastPage> {
                           if (saved != null) 'saved',
                         ];
                         return ListTile(
-                          title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                          subtitle: bits.isEmpty ? null : Text(bits.join(' · ')),
-                          leading: Icon(
-                            saved != null ? Icons.download_done : Icons.podcasts,
-                            color: saved != null ? scheme.primary : null,
+                          contentPadding:
+                              const EdgeInsets.fromLTRB(16, 2, 8, 2),
+                          title: Text(e.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w600)),
+                          subtitle: bits.isEmpty
+                              ? null
+                              : Text(bits.join(' · '),
+                                  style: t.bodySmall
+                                      ?.copyWith(color: scheme.onSurfaceVariant)),
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: (saved != null ? scheme.primary : scheme.onSurface)
+                                  .withValues(alpha: 0.12),
+                            ),
+                            child: Icon(
+                              saved != null
+                                  ? Icons.download_done_rounded
+                                  : Icons.play_arrow_rounded,
+                              size: 20,
+                              color: saved != null
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
                           ),
                           trailing: progress != null
                               ? SizedBox(
@@ -217,36 +265,6 @@ class _PodcastPageState extends State<PodcastPage> {
   }
 }
 
-/// A podcast cover from the web, with a plain icon when it cannot load.
-class _Art extends StatelessWidget {
-  final String url;
-  final double size;
-  const _Art({required this.url, this.size = 56});
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final empty = Container(
-      width: size,
-      height: size,
-      color: scheme.surfaceContainerHighest,
-      child: Icon(Icons.podcasts, size: size * 0.45, color: scheme.onSurfaceVariant),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: url.isEmpty
-          ? empty
-          : Image.network(
-              url,
-              width: size,
-              height: size,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => empty,
-            ),
-    );
-  }
-}
-
 /// The episodes kept on the phone.
 class PodcastDownloadsPage extends StatelessWidget {
   const PodcastDownloadsPage({super.key});
@@ -275,12 +293,12 @@ class PodcastDownloadsPage extends StatelessWidget {
             itemCount: items.length,
             itemBuilder: (context, i) {
               final e = items[i];
-              return ListTile(
-                leading: const Icon(Icons.download_done),
-                title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(e.podcast, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline),
+              return ArtTile(
+                art: CoverArt(url: e.artwork, size: 52, fallback: Icons.podcasts),
+                title: e.title,
+                subtitle: e.podcast,
+                trailing: QuietButton(
+                  icon: Icons.delete_outline_rounded,
                   tooltip: 'Delete the file',
                   onPressed: () => podcastDownloads.remove(e),
                 ),

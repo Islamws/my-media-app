@@ -5,6 +5,7 @@ import 'dart:io';
 import 'tab_home.dart';
 import 'storage_roots.dart';
 import 'music_tabs.dart';
+import 'music_ui.dart';
 import 'playlists.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -1551,7 +1552,7 @@ class MiniPlayerPill extends StatelessWidget {
                                 path: musicLibrary.trackFor(tag.id).cover ??
                                     artworkFileOf(tag),
                                 size: 44,
-                                radius: 22),
+                                radius: 12),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
@@ -1563,11 +1564,18 @@ class MiniPlayerPill extends StatelessWidget {
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                                if (tag.artist != null)
+                                if (isLiveItem(tag))
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 3),
+                                    child: LiveBadge(compact: true),
+                                  )
+                                else if (tag.artist != null)
                                   Text(tag.artist!,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: scheme.onSurfaceVariant)),
                               ],
                             ),
                           ),
@@ -1588,8 +1596,10 @@ class MiniPlayerPill extends StatelessWidget {
                     ),
                   ),
                 ),
-                // Progress along the bottom edge of the pill.
-                Positioned(
+                // Progress along the bottom edge of the pill. A live station
+                // has no length, so it shows no line at all.
+                if (!isLiveItem(tag))
+                  Positioned(
                   left: 22,
                   right: 22,
                   bottom: 3,
