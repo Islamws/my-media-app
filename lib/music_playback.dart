@@ -24,9 +24,17 @@ Future<void> playStream(
   if (artUrl != null && artUrl.toLowerCase().startsWith('http')) {
     art = Uri.tryParse(artUrl);
   }
+  // A plain http address is followed to its final one first: the player
+  // refuses a redirect that changes http to https, and some stations issue a
+  // fresh token on the way.
+  var target = url;
+  if (scheme == 'http') {
+    target = await resolveStreamUrl(url);
+  }
   try {
     await player.setAudioSource(AudioSource.uri(
-      Uri.parse(url),
+      Uri.parse(target),
+      headers: const {'User-Agent': 'All-in-One/1.0 (Android)'},
       tag: MediaItem(
         id: url,
         title: title,

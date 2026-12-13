@@ -135,3 +135,32 @@ Future<List<int>> httpGetBytes(
     client.close(force: true);
   }
 }
+
+/// Follows a stream's redirects and returns the address it finally lands on.
+/// Android's player refuses a redirect that changes http to https, and some
+/// stations hand out a fresh token on the way, so the address is worked out
+/// here first. The original address comes back when this cannot be done.
+Future<String> resolveStreamUrl(
+  String url, {
+  Duration timeout = const Duration(seconds: 8),
+}) async {
+  final client = _newClient(timeout);
+  try {
+    final req = await client.getUrl(Uri.parse(url)).timeout(timeout);
+    // A range of one byte keeps the station from sending audio we throw away.
+    req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-0');
+    final res = await req.close().timeout(timeout);
+    final hops = res.redirects;
+    final finalUrl = hops.isEmpty ? url : hops.last.location.toString();
+    try {
+      await res.drain<void>().timeout(const Duration(seconds: 1));
+    } catch (_) {
+      // A live stream never ends; the connection is dropped below.
+    }
+    return finalUrl;
+  } catch (_) {
+    return url;
+  } finally {
+    client.close(force: true);
+  }
+}
