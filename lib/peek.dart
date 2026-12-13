@@ -34,6 +34,8 @@ Future<void> showMediaPeek(
   String? subtitle,
   bool video = false,
   required List<PeekAction> actions,
+  List<PeekAction> more = const [],
+  Future<void> Function()? onMore,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -46,6 +48,8 @@ Future<void> showMediaPeek(
       subtitle: subtitle,
       video: video,
       actions: actions,
+      more: more,
+      onMore: onMore,
     ),
   );
 }
@@ -58,6 +62,13 @@ class PeekSheet extends StatelessWidget {
   final bool video;
   final List<PeekAction> actions;
 
+  /// Everything else the app can do with this item, behind the ⋮ row.
+  final List<PeekAction> more;
+
+  /// When the app already has its own full action sheet for this kind of
+  /// item, the ⋮ row opens that instead of a second list here.
+  final Future<void> Function()? onMore;
+
   const PeekSheet({
     super.key,
     required this.path,
@@ -65,6 +76,8 @@ class PeekSheet extends StatelessWidget {
     this.subtitle,
     this.video = false,
     required this.actions,
+    this.more = const [],
+    this.onMore,
   });
 
   @override
@@ -161,11 +174,71 @@ class PeekSheet extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (more.isNotEmpty || onMore != null)
+                    InkWell(
+                      onTap: () async {
+                        final navigator = Navigator.of(context);
+                        if (onMore != null) {
+                          navigator.pop();
+                          await onMore!();
+                          return;
+                        }
+                        final picked = await _pickMore(context, more);
+                        if (picked == null) return;
+                        navigator.pop();
+                        picked.onTap();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 15),
+                        child: Row(
+                          children: [
+                            Icon(Icons.more_horiz,
+                                size: 22, color: scheme.onSurfaceVariant),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Text('More',
+                                  style: TextStyle(
+                                      fontSize: 15, color: scheme.onSurface)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                 ],
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The rest of the actions, in their own sheet.
+  Future<PeekAction?> _pickMore(
+      BuildContext context, List<PeekAction> actions) {
+    final scheme = Theme.of(context).colorScheme;
+    return showModalBottomSheet<PeekAction>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final action in actions)
+                ListTile(
+                  leading: Icon(action.icon,
+                      color: action.danger ? scheme.error : null),
+                  title: Text(action.label,
+                      style: action.danger
+                          ? TextStyle(color: scheme.error)
+                          : null),
+                  onTap: () => Navigator.pop(ctx, action),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }

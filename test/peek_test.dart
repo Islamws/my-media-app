@@ -50,6 +50,74 @@ void main() {
     expect(find.text('Share'), findsNothing);
   });
 
+  testWidgets('the rest of the actions sit behind the More row', (tester) async {
+    var wallpaper = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showMediaPeek(context,
+                  path: '/nope/photo.jpg',
+                  title: 'photo.jpg',
+                  actions: [PeekAction(Icons.share_outlined, 'Share', () {})],
+                  more: [
+                    PeekAction(Icons.wallpaper, 'Set as wallpaper',
+                        () => wallpaper = true),
+                  ]),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Share'), findsOneWidget);
+    expect(find.text('Set as wallpaper'), findsNothing);
+    expect(find.text('More'), findsOneWidget);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Set as wallpaper'), findsOneWidget);
+
+    await tester.tap(find.text('Set as wallpaper'));
+    await tester.pumpAndSettle();
+    expect(wallpaper, isTrue);
+    expect(find.text('Share'), findsNothing);
+  });
+
+  testWidgets('More can hand over to the app\'s own action sheet',
+      (tester) async {
+    var opened = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showMediaPeek(context,
+                  path: '/nope/clip.mp4',
+                  title: 'clip.mp4',
+                  video: true,
+                  actions: [PeekAction(Icons.play_arrow, 'Play', () {})],
+                  onMore: () async {
+                    opened = true;
+                  }),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(opened, isTrue);
+    expect(find.text('Play'), findsNothing);
+  });
+
   testWidgets('tapping outside closes the peek without running anything',
       (tester) async {
     var ran = false;

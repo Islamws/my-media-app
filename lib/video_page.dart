@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_player_page.dart';
+import 'video_tools_page.dart';
 import 'video_watch_store.dart';
 import 'video_folder_icon_role.dart';
 import 'video_folder_icons.dart';
@@ -514,20 +515,19 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         subtitle: niceSize(f.size),
         video: true,
         actions: [
+          PeekAction(Icons.play_arrow_rounded, 'Play',
+              () => _playFile(_shown, f.path)),
+          PeekAction(Icons.movie_edit, 'Video tools',
+              () => showVideoTools(context, f.path)),
           PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
           PeekAction(Icons.delete_outline, 'Delete', () {
             binPaths(context, [f.path],
                 afterDelete: (_) => videoLibrary.removeFiles([f.path]));
           }, danger: true),
-          PeekAction(Icons.drive_file_rename_outline, 'Rename', () async {
-            final to = await renameMedia(context, f.path);
-            if (to == null) return;
-            videoLibrary.removeFiles([f.path]);
-            await videoLibrary.addFiles([to]);
-          }),
-          PeekAction(Icons.info_outline, 'Details',
-              () => showFileDetails(context, f.path)),
-        ]);
+        ],
+        // Everything else the app already offers for a video lives in its own
+        // action sheet: edit, open with, rename, copy, cut, details, favourite.
+        onMore: () async => _openVideoActions([f]));
   }
 
   void _openVideoActions(List<VideoFile> files) {

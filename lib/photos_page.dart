@@ -6,6 +6,7 @@ import 'package:exif/exif.dart';
 import 'tab_home.dart';
 import 'storage_roots.dart';
 import 'package:flutter/material.dart';
+import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
@@ -641,6 +642,31 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         : '${paths.length - done} photo(s) not $verb');
   }
 
+  /// Opens the viewer on [photo] inside [folder].
+  void _openPhotoInViewer(BuildContext context, PhotoFolder folder, PhotoFile photo) {
+    final index = folder.photos.indexWhere((f) => f.path == photo.path);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => PhotoViewerPage(
+        photos: folder.photos,
+        index: index < 0 ? 0 : index,
+      ),
+    ));
+  }
+
+  /// Hands the photo to another app that can open it.
+  Future<void> _openPhotoWithApp(String path) async {
+    final result = await OpenFilex.open(path);
+    if (!mounted) return;
+    if (result.type != ResultType.done) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+            content: Text(result.type == ResultType.noAppToOpen
+                ? 'No other app on this phone can open it'
+                : "Couldn't open: ${result.message}")));
+    }
+  }
+
   Future<void> _renamePhoto(String path) async {
     final name = await askName(context, 'Rename photo', baseName(path), 'Rename');
     if (name == null || name == baseName(path)) return;
@@ -849,12 +875,34 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           title: baseName(p.path),
           subtitle: '${_fmtSize(p.size)} · ${_fmtDate(p.modified)}',
           actions: [
+            PeekAction(Icons.fullscreen, 'Open',
+                () => _openPhotoInViewer(context, folder, p)),
+            PeekAction(Icons.edit_outlined, 'Edit photo', () async {
+              final saved = await Navigator.of(context).push<String>(
+                MaterialPageRoute(builder: (_) => PhotoEditorPage(path: p.path)),
+              );
+              if (saved != null && mounted) photoLibrary.scan();
+            }),
             PeekAction(Icons.share_outlined, 'Share', () => _share([p.path])),
             PeekAction(Icons.delete_outline, 'Delete',
                 () => _confirmAndTrash(context, [p.path]),
                 danger: true),
+          ],
+          more: [
+            PeekAction(Icons.open_in_new, 'Open with another app',
+                () => _openPhotoWithApp(p.path)),
             PeekAction(Icons.drive_file_rename_outline, 'Rename',
                 () => _renamePhoto(p.path)),
+            PeekAction(Icons.wallpaper, 'Set as wallpaper',
+                () => setAsWallpaper(context, p.path)),
+            PeekAction(Icons.picture_as_pdf_outlined, 'Make a PDF',
+                () => photosToPdf(context, [p.path])),
+            PeekAction(
+                favourites.has(p.path) ? Icons.star : Icons.star_border,
+                favourites.has(p.path)
+                    ? 'Remove from favourites'
+                    : 'Add to favourites',
+                () => toggleFavourite(context, p.path, kind: FavKind.photo)),
             PeekAction(Icons.info_outline, 'Details',
                 () => showFileDetails(context, p.path)),
           ]);
