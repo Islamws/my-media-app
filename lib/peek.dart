@@ -2,9 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'package:media_kit/media_kit.dart' as mk;
+import 'package:media_kit_video/media_kit_video.dart';
+
 import 'editor/editor_native.dart' show videoPoster;
 import 'file_ops.dart' show renameTo;
-import 'library.dart' show baseName;
+import 'library.dart' as lib show baseName, player;
+import 'nav_bar.dart' show GlassPill;
 import 'photo_display.dart';
 import 'song_actions.dart' show askName;
 
@@ -118,10 +122,8 @@ class PeekSheet extends StatelessWidget {
               ],
             ),
           ),
-          Material(
-            color: scheme.surfaceContainerHigh,
-            borderRadius: BorderRadius.circular(22),
-            clipBehavior: Clip.antiAlias,
+          GlassPill(
+            radius: 22,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -169,27 +171,112 @@ class PeekSheet extends StatelessWidget {
   }
 }
 
-/// A video's own frame as the peek picture.
-class _VideoPeek extends StatelessWidget {
+/// The video itself, playing quietly inside the peek: it starts by itself,
+/// loops while the peek is open, and its player is thrown away when the peek
+/// closes so no sound is left running.
+class _VideoPeek extends StatefulWidget {
   final String path;
   final double width;
   const _VideoPeek({required this.path, required this.width});
 
   @override
+  State<_VideoPeek> createState() => _VideoPeekState();
+}
+
+class _VideoPeekState extends State<_VideoPeek> {
+  mk.Player? _player;
+  VideoController? _controller;
+  bool _muted = true;
+  String _poster = '';
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    videoPoster(widget.path).then((p) {
+      if (mounted && p.image.isNotEmpty) setState(() => _poster = p.image);
+    });
+    _start();
+  }
+
+  Future<void> _start() async {
+    try {
+      final player = mk.Player();
+      final controller = VideoController(player);
+      _player = player;
+      _controller = controller;
+      await player.setVolume(0); // a peek is quiet by default
+      await player.setPlaylistMode(mk.PlaylistMode.loop);
+      await player.open(mk.Media(widget.path), play: true);
+      // Some clips accept play() while still loading and then sit paused.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      if (!player.state.playing) await player.play();
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  Future<void> _toggleSound() async {
+    final player = _player;
+    if (player == null) return;
+    final muted = !_muted;
+    setState(() => _muted = muted);
+    try {
+      if (!muted) {
+        // One sound at a time: the music player steps aside.
+        await lib.player.pause();
+      }
+      await player.setVolume(muted ? 0 : 100);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _player?.dispose();
+    _player = null;
+    _controller = null;
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return FutureBuilder(
-      future: videoPoster(path),
-      builder: (context, snap) {
-        final frame = snap.data?.image ?? '';
-        if (frame.isEmpty) {
-          return Center(
+    final controller = _controller;
+    final video = controller == null || _failed
+        ? null
+        : Video(
+            controller: controller,
+            controls: NoVideoControls,
+            fit: BoxFit.cover,
+            fill: Colors.black,
+          );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_poster.isNotEmpty)
+          SmartPhoto(_poster, fit: BoxFit.cover)
+        else if (video == null)
+          Center(
             child: Icon(Icons.movie_outlined,
                 size: 48, color: scheme.onSurfaceVariant),
-          );
-        }
-        return SmartPhoto(frame, fit: BoxFit.cover);
-      },
+          ),
+        if (video != null) video,
+        Positioned(
+          right: 8,
+          bottom: 8,
+          child: Material(
+            color: Colors.black.withValues(alpha: 0.45),
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: _muted ? 'Sound on' : 'Sound off',
+              icon: Icon(_muted ? Icons.volume_off : Icons.volume_up,
+                  color: Colors.white, size: 20),
+              onPressed: _toggleSound,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -272,7 +359,7 @@ Future<void> showFileDetails(BuildContext context, String path) async {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _DetailRow('Name', baseName(path)),
+            _DetailRow('Name', lib.baseName(path)),
             if (pixels.isNotEmpty) _DetailRow('Size in pixels', pixels),
             if (size.isNotEmpty) _DetailRow('File size', size),
             if (when.isNotEmpty) _DetailRow('Changed', when),
@@ -312,10 +399,10 @@ class _DetailRow extends StatelessWidget {
 
 /// Asks for a new name and renames the file. Returns the new path, or null.
 Future<String?> renameMedia(BuildContext context, String path) async {
-  final name = await askName(context, 'Rename', baseName(path), 'Rename');
+  final name = await askName(context, 'Rename', lib.baseName(path), 'Rename');
   if (name == null || name.trim().isEmpty) return null;
   final wanted = name.trim();
-  if (wanted == baseName(path)) return null;
+  if (wanted == lib.baseName(path)) return null;
   try {
     final to = await renameTo(path, wanted);
     return to;
