@@ -25,6 +25,7 @@ import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
 import 'photo_editor_page.dart';
+import 'photo_display.dart';
 import 'photo_tools.dart';
 import 'about_page.dart';
 
@@ -304,14 +305,12 @@ class _Thumb extends StatelessWidget {
     final px = (MediaQuery.of(context).devicePixelRatio * 130).round();
     return ValueListenableBuilder<int>(
       valueListenable: photoVersion,
-      builder: (context, v, _) => Image.file(
-      File(path),
+      builder: (context, v, _) => SmartPhoto(
+      path,
       key: ValueKey(v),
       fit: BoxFit.cover,
       cacheWidth: px,
-      gaplessPlayback: true,
-      filterQuality: FilterQuality.low,
-      errorBuilder: (_, __, ___) => Container(
+      onError: Container(
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: const Icon(Icons.broken_image_outlined),
       ),
@@ -1448,8 +1447,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                       child: SizedBox.expand(
                         child: Hero(
                           tag: path,
-                          child: Image.file(
-                            File(path),
+                          child: SmartPhoto(
+                            path,
                             key: ValueKey('$path#${photoVersion.value}'),
                             fit: BoxFit.contain,
                             // Decode near screen size to keep memory reasonable.
@@ -1457,7 +1456,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                                     MediaQuery.of(context).devicePixelRatio *
                                     2)
                                 .round(),
-                            errorBuilder: (_, __, ___) => const Center(
+                            onError: const Center(
                               child: Text("Can't open this photo",
                                   style: TextStyle(color: Colors.white70)),
                             ),
@@ -1840,10 +1839,10 @@ class _TrashPageState extends State<TrashPage> {
                 child: _isPhoto(e.originalPath)
                     ? ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.file(File(e.trashPath),
+                        child: SmartPhoto(e.trashPath,
                             fit: BoxFit.contain,
                             cacheWidth: 1200,
-                            errorBuilder: (_, __, ___) => const Icon(
+                            onError: const Icon(
                                 Icons.broken_image_outlined,
                                 size: 64)),
                       )

@@ -85,6 +85,8 @@ jobs:
         run: flutter test test/delete_flow_test.dart
       - name: Share target
         run: flutter test test/share_target_test.dart
+      - name: HEIC photos
+        run: flutter test test/photo_display_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'photo_display.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
@@ -405,7 +406,9 @@ class _CollagePageState extends State<CollagePage> {
 
   Future<ui.Image?> _decode(String path, int side) async {
     try {
-      final bytes = await File(path).readAsBytes();
+      // Flutter cannot read HEIC; the phone's decoder makes a JPEG first.
+      final source = await displayCopyOf(path) ?? path;
+      final bytes = await File(source).readAsBytes();
       final codec = await ui.instantiateImageCodec(bytes, targetWidth: side);
       final frame = await codec.getNextFrame();
       codec.dispose();

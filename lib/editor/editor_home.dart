@@ -1,4 +1,4 @@
-import 'dart:io';
+import '../photo_display.dart';
 import 'package:flutter/material.dart';
 import '../library.dart' show baseName, titleOf;
 import '../photos_page.dart' show photoLibrary;
@@ -255,8 +255,8 @@ class ClipThumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (clip.image) {
-      return Image.file(File(clip.path), fit: BoxFit.cover, cacheWidth: 256,
-          errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined));
+      return SmartPhoto(clip.path, fit: BoxFit.cover, cacheWidth: 256,
+          onError: const Icon(Icons.image_outlined));
     }
     return VideoThumb(path: clip.path);
   }
@@ -278,7 +278,7 @@ class VideoThumb extends StatelessWidget {
             child: const Center(child: Icon(Icons.movie_outlined)),
           );
         }
-        return Image.file(File(f), fit: BoxFit.cover, gaplessPlayback: true);
+        return SmartPhoto(f, fit: BoxFit.cover);
       },
     );
   }
@@ -331,8 +331,8 @@ class _PickPageState extends State<_PickPage> {
               borderRadius: BorderRadius.circular(8),
               child: video
                   ? VideoThumb(path: p)
-                  : Image.file(File(p), fit: BoxFit.cover, cacheWidth: 260,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.image_outlined)),
+                  : SmartPhoto(p, fit: BoxFit.cover, cacheWidth: 260,
+                      onError: const Icon(Icons.image_outlined)),
             ),
             if (video)
               Positioned(

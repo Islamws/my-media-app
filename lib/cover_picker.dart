@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'photo_display.dart';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
@@ -58,7 +59,7 @@ Future<(Uint8List?, bool remove)> pickCover(BuildContext context,
     final path = await Navigator.of(context).push<String>(
         MaterialPageRoute(builder: (_) => const PhonePhotoPicker()));
     if (path == null) return (null, false);
-    bytes = await File(path).readAsBytes();
+    bytes = await File(await displayCopyOf(path) ?? path).readAsBytes();
   } else {
     bytes = await Navigator.of(context).push<Uint8List>(
         MaterialPageRoute(builder: (_) => WebCoverSearch(query: query)));

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'photo_display.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui' as ui;
@@ -516,10 +517,10 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
                     child: Stack(fit: StackFit.expand, children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(6),
-                        child: Image.file(File(e.hiddenPath),
+                        child: SmartPhoto(e.hiddenPath,
                             fit: BoxFit.cover,
                             cacheWidth: (140 * dpr).round(),
-                            errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black26)),
+                            onError: const ColoredBox(color: Colors.black26)),
                       ),
                       if (selecting)
                         Positioned(
@@ -597,7 +598,7 @@ class _HiddenViewerState extends State<_HiddenViewer> {
         onPageChanged: (i) => setState(() => _i = i),
         itemBuilder: (_, i) => InteractiveViewer(
           maxScale: 6,
-          child: Center(child: Image.file(File(widget.items[i].hiddenPath), fit: BoxFit.contain)),
+          child: Center(child: SmartPhoto(widget.items[i].hiddenPath, fit: BoxFit.contain)),
         ),
       ),
     );

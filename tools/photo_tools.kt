@@ -76,6 +76,10 @@ class PhotoTools(private val activity: Activity) {
                 jpeg(call.argument<String>("in")!!, call.argument<String>("out")!!,
                     call.argument<Int>("quality") ?: 92)
             }
+            "display" -> background(result) {
+                display(call.argument<String>("in")!!, call.argument<String>("out")!!,
+                    call.argument<Int>("max") ?: 0)
+            }
             "rotate" -> background(result) {
                 rotate(call.argument<String>("path")!!, call.argument<Int>("degrees") ?: 90)
             }
@@ -103,6 +107,38 @@ class PhotoTools(private val activity: Activity) {
     /// A content:// address other apps can open (asks the media scanner).
     /// Writes a JPEG copy of a PNG (the photo editor renders PNG) and removes
     /// the temporary PNG.
+    /// Turns any photo the phone itself can read (HEIF/HEIC included, from
+    /// Android 9) into a JPEG the app can draw. Says "no-decoder" when this
+    /// phone has no HEIF support at all.
+    private fun display(input: String, output: String, max: Int): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        try {
+            BitmapFactory.decodeFile(input, bounds)
+        } catch (e: Exception) {
+        }
+        val opts = BitmapFactory.Options()
+        if (max > 0 && bounds.outWidth > 0 && bounds.outHeight > 0) {
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= max &&
+                bounds.outHeight / (sample * 2) >= max) sample *= 2
+            opts.inSampleSize = sample
+        }
+        val bmp = try {
+            BitmapFactory.decodeFile(input, opts)
+        } catch (e: Exception) {
+            null
+        } ?: return "no-decoder"
+        return try {
+            File(output).parentFile?.mkdirs()
+            FileOutputStream(output).use { bmp.compress(Bitmap.CompressFormat.JPEG, 92, it) }
+            "ok"
+        } catch (e: Exception) {
+            e.message ?: "Couldn't read the picture"
+        } finally {
+            bmp.recycle()
+        }
+    }
+
     private fun jpeg(input: String, output: String, quality: Int): String {
         val bmp = try {
             BitmapFactory.decodeFile(input)

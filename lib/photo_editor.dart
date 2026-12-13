@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'photo_display.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -116,7 +117,9 @@ class PhotoEdit {
 
 /// Reads a photo for editing, capped so a huge picture cannot exhaust memory.
 Future<ui.Image> loadPhotoForEdit(String path, {int maxSide = 3200}) async {
-  final bytes = await File(path).readAsBytes();
+  // Flutter cannot read HEIC itself: the phone's own decoder makes a JPEG first.
+  final source = await displayCopyOf(path) ?? path;
+  final bytes = await File(source).readAsBytes();
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   final descriptor = await ui.ImageDescriptor.encoded(buffer);
   final longest = math.max(descriptor.width, descriptor.height);
