@@ -952,35 +952,68 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     style: const TextStyle(color: white, fontSize: 16),
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.subtitles, color: white),
-                  onPressed: _pickSubtitle,
-                ),
-                IconButton(icon: const Icon(Icons.bookmarks_outlined, color: white),
-                  tooltip: 'Chapters & bookmarks', onPressed: _showPoints),
-                IconButton(
-                  icon: const Icon(Icons.audiotrack, color: white),
-                  onPressed: _pickAudio,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.speed, color: white),
-                  onPressed: _pickSpeed,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.aspect_ratio, color: white),
-                  onPressed: _cycleFit,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.screen_rotation, color: white),
-                  onPressed: _rotate,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.lock_open, color: white),
-                  onPressed: () => setState(() {
-                    _locked = true;
-                    _showControls = true;
-                    _scheduleHide();
-                  }),
+                PopupMenuButton<String>(
+                  tooltip: 'More',
+                  icon: const Icon(Icons.more_vert, color: white),
+                  onSelected: (v) {
+                    switch (v) {
+                      case 'subs':
+                        _pickSubtitle();
+                      case 'points':
+                        _showPoints();
+                      case 'audio':
+                        _pickAudio();
+                      case 'speed':
+                        _pickSpeed();
+                      case 'fit':
+                        _cycleFit();
+                      case 'rotate':
+                        _rotate();
+                      case 'lock':
+                        setState(() {
+                          _locked = true;
+                          _showControls = true;
+                          _scheduleHide();
+                        });
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                        value: 'subs',
+                        child: ListTile(
+                            leading: Icon(Icons.subtitles),
+                            title: Text('Subtitles'))),
+                    PopupMenuItem(
+                        value: 'points',
+                        child: ListTile(
+                            leading: Icon(Icons.bookmarks_outlined),
+                            title: Text('Chapters & bookmarks'))),
+                    PopupMenuItem(
+                        value: 'audio',
+                        child: ListTile(
+                            leading: Icon(Icons.audiotrack),
+                            title: Text('Audio track'))),
+                    PopupMenuItem(
+                        value: 'speed',
+                        child: ListTile(
+                            leading: Icon(Icons.speed),
+                            title: Text('Playback speed'))),
+                    PopupMenuItem(
+                        value: 'fit',
+                        child: ListTile(
+                            leading: Icon(Icons.aspect_ratio),
+                            title: Text('Fit to screen'))),
+                    PopupMenuItem(
+                        value: 'rotate',
+                        child: ListTile(
+                            leading: Icon(Icons.screen_rotation),
+                            title: Text('Rotate'))),
+                    PopupMenuItem(
+                        value: 'lock',
+                        child: ListTile(
+                            leading: Icon(Icons.lock_outline),
+                            title: Text('Lock the controls'))),
+                  ],
                 ),
               ],
             ),
