@@ -441,7 +441,6 @@ Future<void> _delete(BuildContext context, Track t) async {
     context,
     [t.path],
     afterDelete: (p) => musicLibrary.removePaths([p]),
-    afterUndo: (restored) => musicLibrary.addIndexed(restored),
   );
 }
 
@@ -454,7 +453,6 @@ Future<void> deleteSongs(BuildContext context, List<Track> tracks) async {
     context,
     [for (final t in tracks) t.path],
     afterDelete: (p) => musicLibrary.removePaths([p]),
-    afterUndo: (restored) => musicLibrary.addIndexed(restored),
   );
 }
 

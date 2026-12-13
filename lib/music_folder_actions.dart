@@ -136,9 +136,6 @@ Future<void> _delete(BuildContext context, MusicNode node, int count) async {
     context,
     [node.path],
     afterDelete: (_) => musicLibrary.removeFolder(node.path),
-    afterUndo: (restored) async {
-      if (restored.isNotEmpty) await musicLibrary.addFolder(restored.first);
-    },
   );
 }
 

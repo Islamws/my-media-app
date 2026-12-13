@@ -291,7 +291,6 @@ Future<int> _confirmAndTrash(BuildContext context, List<String> paths) async {
     context,
     paths,
     afterDelete: photoLibrary.remove,
-    afterUndo: (restored) => photoLibrary.addIndexed(restored),
   );
 }
 
@@ -592,29 +591,23 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         if (!(e is File && _isPhoto(e.path))) others++;
       }
     } catch (_) {}
-    var failed = 0;
     await _busy('Deleting...', () async {
       if (others == 0) {
         try {
           await Trash.moveToTrash(f.path);
           photoLibrary.forgetTree(f.path);
           albumPrefs.removed(f.path);
-        } catch (_) {
-          failed = f.photos.length;
-        }
+        } catch (_) {}
       } else {
         for (final p in [...f.photos]) {
           try {
             await Trash.moveToTrash(p.path);
             photoLibrary.remove(p.path);
-          } catch (_) {
-            failed++;
-          }
+          } catch (_) {}
         }
       }
     });
     if (openFolder == f.path) _openFolder(null);
-    _snack(failed == 0 ? 'Album moved to the Recycle Bin' : "$failed photo(s) couldn't be deleted");
   }
 
   // ------------------------------------------------------ photo actions

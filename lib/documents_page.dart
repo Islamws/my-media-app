@@ -215,7 +215,6 @@ class _DocumentsPageState extends State<DocumentsPage>
           _cache = _docs;
         });
       },
-      afterUndo: (_) => _scan(),
     );
   }
 
@@ -230,13 +229,11 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   Future<void> _deleteSelected(List<String> paths) async {
-    // No question: straight to the Recycle Bin.
-    var moved = 0;
+    // No question and no message: straight to the Recycle Bin.
     await _busy('Deleting...', () async {
       for (final p in paths) {
         try {
           await Trash.moveToTrash(p);
-          moved++;
         } catch (_) {}
       }
     });
@@ -249,13 +246,6 @@ class _DocumentsPageState extends State<DocumentsPage>
       _cache = _docs;
       _selected.clear();
     });
-    _snack(
-        moved == paths.length
-            ? (paths.length > 1
-                ? '$moved files moved to Recycle Bin'
-                : 'Moved to Recycle Bin')
-            : "${paths.length - moved} file(s) couldn't be deleted",
-        brief: moved == paths.length);
   }
 
   void _copyOrCut(bool cut) {

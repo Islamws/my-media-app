@@ -228,11 +228,6 @@ Future<void> _delete(BuildContext context, String dir, int count, void Function(
       videoLibrary.removeFolder(dir);
       onChanged?.call(null);
     },
-    afterUndo: (restored) async {
-      if (restored.isEmpty) return;
-      await videoLibrary.addFolder(restored.first);
-      onChanged?.call(restored.first);
-    },
   );
 }
 
@@ -441,7 +436,6 @@ Future<bool> deleteVideos(BuildContext context, List<String> paths) async {
     context,
     paths,
     afterDelete: (p) => videoLibrary.removeFiles([p]),
-    afterUndo: (restored) => videoLibrary.addIndexed(restored),
   );
   return moved > 0;
 }

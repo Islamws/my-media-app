@@ -423,10 +423,6 @@ class _FileManagerPageState extends State<FileManagerPage> {
       afterDelete: (p) {
         if (kindOf(p) == Kind.image) photoLibrary.remove(p);
       },
-      afterUndo: (restored) async {
-        await photoLibrary.addIndexed(restored);
-        await _load(keepScroll: true);
-      },
     );
     if (!mounted) return;
     setState(() => _selected.clear());

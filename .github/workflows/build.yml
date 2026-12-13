@@ -81,6 +81,8 @@ jobs:
         run: flutter test test/private_files_test.dart
       - name: Home widget
         run: flutter test test/home_widget_test.dart
+      - name: Silent delete
+        run: flutter test test/delete_flow_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do
