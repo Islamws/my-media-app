@@ -251,15 +251,23 @@ class _VideoPeekState extends State<_VideoPeek> {
     videoPoster(widget.path).then((p) {
       if (mounted && p.image.isNotEmpty) setState(() => _poster = p.image);
     });
-    _start();
+    // The surface is made now; the file is opened one frame later, because
+    // media_kit creates its platform surface on the next frame and a file
+    // opened before that plays with no picture at all.
+    try {
+      final player = mk.Player();
+      _player = player;
+      _controller = VideoController(player);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+    } catch (_) {
+      _failed = true;
+    }
   }
 
   Future<void> _start() async {
+    final player = _player;
+    if (player == null || !mounted) return;
     try {
-      final player = mk.Player();
-      final controller = VideoController(player);
-      _player = player;
-      _controller = controller;
       await player.setVolume(0); // a peek is quiet by default
       await player.setPlaylistMode(mk.PlaylistMode.loop);
       await player.open(mk.Media(widget.path), play: true);

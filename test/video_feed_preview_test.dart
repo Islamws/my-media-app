@@ -11,6 +11,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// test renderer has no fonts; positions and contrast are what this checks.
 class _StillPlayer implements FeedPlayer {
   @override
+  Future<void> ready() async {}
+
+  @override
   Widget view() => const DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(

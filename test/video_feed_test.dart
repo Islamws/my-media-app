@@ -6,13 +6,18 @@ import 'package:flutter_test/flutter_test.dart';
 /// checked: which video it opens, and what a swipe and a tap do.
 class _FakePlayer implements FeedPlayer {
   final List<String> opened = [];
+  final List<String> order = [];
   int plays = 0;
+
+  @override
+  Future<void> ready() async => order.add('ready');
 
   @override
   Widget view() => const ColoredBox(color: Colors.black);
 
   @override
   Future<void> open(String path, {Duration start = Duration.zero}) async {
+    order.add('open');
     opened.add(path);
   }
 
@@ -74,6 +79,23 @@ void main() {
     await tester.tap(find.byType(PageView));
     await tester.pumpAndSettle();
     expect(tapped, [0]);
+  });
+
+  testWidgets('no file is opened before the video surface is ready',
+      (tester) async {
+    final fake = _FakePlayer();
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: _paths,
+        index: 0,
+        playerFactory: () => fake,
+        onOpenPlayer: (_) {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // Opening a file first is what left the feed and the peek black while the
+    // full player, which waits a frame, played fine.
+    expect(fake.order, ['ready', 'open']);
   });
 
   testWidgets('the feed starts on the video that was tapped', (tester) async {

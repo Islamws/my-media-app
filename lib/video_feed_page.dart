@@ -21,6 +21,10 @@ import 'video_watch_store.dart';
 /// video decoder.
 abstract class FeedPlayer {
   Widget view();
+
+  /// Completes once the video surface really exists and a file can be shown
+  /// on it.
+  Future<void> ready();
   Future<void> open(String path, {Duration start});
   Future<void> play();
   Future<void> pause();
@@ -34,7 +38,17 @@ abstract class FeedPlayer {
 /// The real thing: one mpv player, looping the file it is given.
 class MediaKitFeedPlayer implements FeedPlayer {
   final mk.Player _p = mk.Player();
-  late final VideoController controller = VideoController(_p);
+  late final VideoController controller;
+
+  // The video surface has to exist before a file is opened. media_kit creates
+  // the platform surface one frame after the controller is made, so the
+  // controller is built here, the moment the feed is created, and the feed
+  // only opens a file in a later frame. Opening first is what left the peek's
+  // video and this feed with a black rectangle while the full player, which
+  // does wait a frame, played fine.
+  MediaKitFeedPlayer() {
+    controller = VideoController(_p);
+  }
 
   /// Built exactly the way the full player builds its own surface: that one
   /// is known to work on his phone, so nothing here is different for its own
@@ -43,9 +57,13 @@ class MediaKitFeedPlayer implements FeedPlayer {
   Widget view() => Video(
         controller: controller,
         controls: NoVideoControls,
-        subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+        subtitleViewConfiguration:
+            const SubtitleViewConfiguration(visible: false),
         fit: BoxFit.contain,
       );
+
+  @override
+  Future<void> ready() => controller.platform.future;
 
   @override
   Future<void> open(String path, {Duration start = Duration.zero}) =>
@@ -117,6 +135,9 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   @override
   void initState() {
     super.initState();
+    // Touch the player here so its video surface is created in this frame,
+    // before the file is opened in the frame callback below.
+    _player;
     try {
       player.pause(); // the music player does not play under a video
     } catch (_) {
@@ -127,8 +148,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       if (!mounted) return;
       if (_index + 1 < widget.paths.length) {
         _pages.nextPage(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut);
+            duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
       } else {
         _player.seek(Duration.zero);
         _player.play();
@@ -190,6 +210,13 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       _opened = false;
       _version = _versionAt(i);
     });
+    // Nothing is opened until the surface is there to show it.
+    try {
+      await _player.ready();
+    } catch (_) {
+      // The surface never came up; the watchdog below hands it to the player.
+    }
+    if (!mounted || gen != _openGen) return;
     await _player.open(path, start: Duration(milliseconds: saved));
     if (!mounted || gen != _openGen) return;
     await _player.play();
