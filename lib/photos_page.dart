@@ -1511,6 +1511,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
               builder: (context, box) => PageView.builder(
                 key: ObjectKey(_pages),
                 controller: _pages,
+                // Scrolling up and down moves through the photos, the way a
+                // phone's own gallery does.
+                scrollDirection: Axis.vertical,
                 physics: (_zoomed || _fingers >= 2)
                     ? const NeverScrollableScrollPhysics()
                     : const PageScrollPhysics(),
