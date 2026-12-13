@@ -668,6 +668,34 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     }
   }
 
+  /// The album's ⋮ menu: the bin, and the album's own options.
+  Future<void> _moreMenu(PhotoFolder folder) async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          ListTile(
+            leading: const Icon(Icons.delete_sweep_outlined),
+            title: const Text('Recycle Bin'),
+            onTap: () => Navigator.pop(ctx, 'bin'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.tune),
+            title: const Text('Album options'),
+            onTap: () => Navigator.pop(ctx, 'album'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    if (pick == 'bin') {
+      _openTrash();
+    } else {
+      _albumMenu(folder);
+    }
+  }
+
   Future<void> _renamePhoto(String path) async {
     final name = await askName(context, 'Rename photo', baseName(path), 'Rename');
     if (name == null || name == baseName(path)) return;
@@ -1101,11 +1129,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           tooltip: 'Collage',
           onPressed: _openCollage,
         ),
-        IconButton(
-          icon: const Icon(Icons.delete_sweep_outlined),
-          tooltip: 'Recycle Bin',
-          onPressed: _openTrash,
-        ),
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
             icon: const Icon(Icons.search),
@@ -1115,12 +1138,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         else if (inFolder)
           IconButton(
             icon: const Icon(Icons.more_vert),
-            tooltip: 'Album options',
-            onPressed: () => _albumMenu(folder),
+            tooltip: 'More',
+            onPressed: () => _moreMenu(folder),
           )
         else
           PopupMenuButton<String>(
             onSelected: (v) {
+              if (v == 'bin') _openTrash();
               if (v == 'rescan') photoLibrary.scan();
               if (v == 'hidden') setState(() => _showHidden = !_showHidden);
               if (v == 'look') openAppearance(context);
@@ -1130,6 +1154,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (_) => [
+              const PopupMenuItem(
+                  value: 'bin',
+                  child: ListTile(
+                      leading: Icon(Icons.delete_sweep_outlined),
+                      title: Text('Recycle Bin'))),
               const PopupMenuItem(value: 'hiddenPhotos', child: Text('Hidden photos')),
               const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
               const PopupMenuItem(value: 'look', child: Text('Appearance')),

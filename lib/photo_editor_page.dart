@@ -56,6 +56,11 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
   double _penWidth = 0.008;
   bool _eraser = false;
   Stroke? _stroke;
+  // Pinch to zoom and two-finger pan on the marking canvas.
+  double _zoom = 1.0;
+  Offset _pan = Offset.zero;
+  double _lastScale = 1.0;
+  bool _pinching = false;
 
   // text / sticker / blur selection
   int _selText = -1;
@@ -179,9 +184,41 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         width: rotW * scale,
         height: rotH * scale,
       );
-      return Stack(fit: StackFit.expand, children: [
+      final canvas = Stack(fit: StackFit.expand, children: [
         CustomPaint(painter: _PreviewPainter(img, _edit, area)),
         if (_tool == _Tool.crop) _cropLayer(area) else _markLayer(area),
+      ]);
+      if (_tool == _Tool.crop) return canvas;
+      return Stack(fit: StackFit.expand, children: [
+        // Scaling and moving here means the gestures inside it stay in the
+        // picture's own coordinates, so a stroke drawn while zoomed lands on
+        // the right pixels when the picture is saved.
+        ClipRect(
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..translate(_pan.dx, _pan.dy)
+              ..scale(_zoom),
+            child: canvas,
+          ),
+        ),
+        if (_zoom > 1.01 || _pan != Offset.zero)
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(20),
+              child: IconButton(
+                tooltip: 'Fit the picture',
+                icon: const Icon(Icons.fit_screen, size: 20, color: Colors.white),
+                onPressed: () => setState(() {
+                  _zoom = 1.0;
+                  _pan = Offset.zero;
+                }),
+              ),
+            ),
+          ),
       ]);
     });
   }
@@ -229,28 +266,52 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           setState(() => _selMosaic = _hitMosaic(p));
         }
       },
-      onPanStart: (d) {
+      // One finger draws or moves; two fingers zoom and move the picture.
+      onScaleStart: (d) {
+        _lastScale = 1.0;
+        _pinching = d.pointerCount > 1;
+        if (_pinching) {
+          _cancelStroke();
+          return;
+        }
         if (_tool == _Tool.pen) {
           _pushUndo();
           if (_eraser) {
-            _eraseAt(_unit(d.localPosition, area), area);
+            _eraseAt(_unit(d.localFocalPoint, area), area);
           } else {
-            _stroke = Stroke([_unit(d.localPosition, area)], _penColor, _penWidth);
+            _stroke = Stroke([_unit(d.localFocalPoint, area)], _penColor, _penWidth);
             setState(() => _edit.strokes.add(_stroke!));
           }
           return;
         }
         if (_tool == _Tool.text || _tool == _Tool.sticker) {
-          final hit = _hitText(d.localPosition, area);
+          final hit = _hitText(d.localFocalPoint, area);
           setState(() => _selText = hit);
         } else if (_tool == _Tool.blur || _tool == _Tool.retouch) {
-          setState(() => _selBlur = _hitBlur(_unit(d.localPosition, area)));
+          setState(() => _selBlur = _hitBlur(_unit(d.localFocalPoint, area)));
         } else if (_tool == _Tool.mosaic) {
-          setState(() => _selMosaic = _hitMosaic(_unit(d.localPosition, area)));
+          setState(() => _selMosaic = _hitMosaic(_unit(d.localFocalPoint, area)));
         }
       },
-      onPanUpdate: (d) {
-        final p = _unit(d.localPosition, area);
+      onScaleUpdate: (d) {
+        // A second finger turns the gesture into zoom and pan, and whatever
+        // the first finger had started is dropped so no stray mark is left.
+        if (d.pointerCount > 1) {
+          if (!_pinching) {
+            _pinching = true;
+            _cancelStroke();
+            _lastScale = 1.0;
+          }
+          setState(() {
+            _zoom = (_zoom * (d.scale / _lastScale)).clamp(1.0, 8.0);
+            _lastScale = d.scale;
+            _pan += d.focalPointDelta;
+            _keepInView();
+          });
+          return;
+        }
+        if (_pinching) return; // still lifting fingers
+        final p = _unit(d.localFocalPoint, area);
         if (_tool == _Tool.pen) {
           if (_eraser) {
             _eraseAt(p, area);
@@ -259,8 +320,8 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           }
           return;
         }
-        final dx = d.delta.dx / area.width;
-        final dy = d.delta.dy / area.height;
+        final dx = d.focalPointDelta.dx / area.width;
+        final dy = d.focalPointDelta.dy / area.height;
         if ((_tool == _Tool.text || _tool == _Tool.sticker) && _selText >= 0) {
           final t = _edit.texts[_selText];
           setState(() => t.at = Offset(
@@ -285,11 +346,30 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               ));
         }
       },
-      onPanEnd: (_) {
+      onScaleEnd: (_) {
+        if (_pinching) {
+          _pinching = false;
+          _lastScale = 1.0;
+          return;
+        }
         if (_tool == _Tool.pen && _eraser) _pushUndoIfErased();
         _stroke = null;
       },
     );
+  }
+
+  /// Drops the stroke a second finger interrupted, so nothing stray is left.
+  void _cancelStroke() {
+    final stroke = _stroke;
+    _stroke = null;
+    if (stroke == null) return;
+    setState(() => _edit.strokes.remove(stroke));
+  }
+
+  /// Keeps the picture from being dragged off the screen when zoomed in.
+  void _keepInView() {
+    final limit = 400.0 * (_zoom - 1.0);
+    _pan = Offset(_pan.dx.clamp(-limit, limit), _pan.dy.clamp(-limit, limit));
   }
 
   bool _erasedSomething = false;

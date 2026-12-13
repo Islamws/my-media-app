@@ -103,6 +103,8 @@ jobs:
         run: flutter test test/xlsx_editor_test.dart
       - name: Office to PDF
         run: flutter test test/office_pdf_test.dart
+      - name: Editor zoom
+        run: flutter test test/editor_zoom_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.
