@@ -929,25 +929,27 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           path: p.path,
           title: baseName(p.path),
           subtitle: '${_fmtSize(p.size)} · ${_fmtDate(p.modified)}',
+          // The same five a video gets, in the same order; the first one is
+          // the only difference between the two cards.
           actions: [
             PeekAction(Icons.fullscreen, 'Open',
                 () => _openPhotoInViewer(context, folder, p)),
+            PeekAction(Icons.share_outlined, 'Share', () => _share([p.path])),
+            PeekAction(Icons.drive_file_rename_outline, 'Rename',
+                () => _renamePhoto(p.path)),
+            PeekAction(Icons.delete_outline, 'Delete',
+                () => _confirmAndTrash(context, [p.path]),
+                danger: true),
+          ],
+          more: [
             PeekAction(Icons.edit_outlined, 'Edit photo', () async {
               final saved = await Navigator.of(context).push<String>(
                 MaterialPageRoute(builder: (_) => PhotoEditorPage(path: p.path)),
               );
               if (saved != null && mounted) photoLibrary.scan();
             }),
-            PeekAction(Icons.share_outlined, 'Share', () => _share([p.path])),
-            PeekAction(Icons.delete_outline, 'Delete',
-                () => _confirmAndTrash(context, [p.path]),
-                danger: true),
-          ],
-          more: [
             PeekAction(Icons.open_in_new, 'Open with another app',
                 () => _openPhotoWithApp(p.path)),
-            PeekAction(Icons.drive_file_rename_outline, 'Rename',
-                () => _renamePhoto(p.path)),
             PeekAction(Icons.wallpaper, 'Set as wallpaper',
                 () => setAsWallpaper(context, p.path)),
             PeekAction(Icons.picture_as_pdf_outlined, 'Make a PDF',
