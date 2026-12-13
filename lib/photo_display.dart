@@ -19,6 +19,27 @@ bool needsDisplayCopy(String path) {
 
 final Map<String, Future<String?>> _pending = {};
 final Map<String, String?> _done = {};
+const _doneLimit = 800;
+
+/// How many times the phone had to decode a picture, and how often the cache
+/// answered instead. Used by the performance tests.
+int photoDecodeCount = 0;
+int photoCacheHits = 0;
+
+void resetPhotoStats() {
+  photoDecodeCount = 0;
+  photoCacheHits = 0;
+}
+
+void _remember(String key, String? value) {
+  _done[key] = value;
+  if (_done.length <= _doneLimit) return;
+  // Forget the oldest quarter rather than growing without limit.
+  final drop = _done.keys.take(_done.length - _doneLimit + 200).toList();
+  for (final k in drop) {
+    _done.remove(k);
+  }
+}
 
 /// A file the app can draw for [path]. Ordinary photos come back unchanged;
 /// HEIC/HEIF photos are turned into a JPEG once (by the phone's own decoder)
@@ -28,14 +49,18 @@ final Map<String, String?> _done = {};
 Future<String?> displayCopyOf(String path, {int max = 0}) async {
   if (!needsDisplayCopy(path)) return path;
   final key = '$path#$max';
-  if (_done.containsKey(key)) return _done[key];
+  if (_done.containsKey(key)) {
+    photoCacheHits++;
+    return _done[key];
+  }
   final pending = _pending[key];
   if (pending != null) return pending;
+  photoDecodeCount++;
   final future = _convert(path, max);
   _pending[key] = future;
   try {
     final result = await future;
-    _done[key] = result;
+    _remember(key, result);
     return result;
   } finally {
     _pending.remove(key);
@@ -113,15 +138,20 @@ class _SmartPhotoState extends State<SmartPhoto> {
 
   Future<void> _resolve() async {
     final path = widget.path;
-    if (!needsDisplayCopy(path)) {
+    // A tile asks for a small copy: the phone downsamples once and the result
+    // is kept on disk, so scrolling never decodes a 48-megapixel picture.
+    final px = widget.cacheWidth;
+    if (!needsDisplayCopy(path) && (px == null || px <= 0)) {
       if (mounted) setState(() => _shown = path);
       return;
     }
-    final copy = await displayCopyOf(path);
+    final copy = await displayCopyOf(path, max: px ?? 0);
     if (!mounted || widget.path != path) return;
     setState(() {
-      _shown = copy;
-      _failed = copy == null;
+      // A photo Flutter can read itself is still shown if the small copy
+      // could not be made; only HEIC really needs the conversion.
+      _shown = copy ?? (needsDisplayCopy(path) ? null : path);
+      _failed = _shown == null;
     });
   }
 

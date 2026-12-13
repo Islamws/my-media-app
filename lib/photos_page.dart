@@ -305,7 +305,7 @@ class _Thumb extends StatelessWidget {
     final px = (MediaQuery.of(context).devicePixelRatio * 130).round();
     return ValueListenableBuilder<int>(
       valueListenable: photoVersion,
-      builder: (context, v, _) => SmartPhoto(
+      builder: (context, v, _) => RepaintBoundary(child: SmartPhoto(
       path,
       key: ValueKey(v),
       fit: BoxFit.cover,
@@ -314,7 +314,7 @@ class _Thumb extends StatelessWidget {
         color: Theme.of(context).colorScheme.surfaceContainerHighest,
         child: const Icon(Icons.broken_image_outlined),
       ),
-    ),
+    )),
     );
   }
 }

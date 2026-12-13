@@ -93,6 +93,8 @@ jobs:
         run: flutter test test/office_page_test.dart
       - name: Video bitrate
         run: flutter test test/video_compress_test.dart
+      - name: Photo decode cost
+        run: flutter test test/performance_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do
