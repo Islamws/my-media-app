@@ -246,6 +246,60 @@ class _PillAction extends StatelessWidget {
   }
 }
 
+/// The artwork-led strip at the top of the library: the albums on the phone,
+/// biggest first. Tapping one plays it.
+class _AlbumStrip extends StatelessWidget {
+  final List<({String name, List<Track> songs, String? cover})> albums;
+  const _AlbumStrip({required this.albums});
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final scheme = Theme.of(context).colorScheme;
+    return SizedBox(
+      height: 190,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+        itemCount: albums.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 12),
+        itemBuilder: (context, i) {
+          final a = albums[i];
+          return SizedBox(
+            width: 132,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () => playQueue(a.songs, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CoverArt(
+                    file: a.cover,
+                    size: 132,
+                    radius: 16,
+                    fallback: Icons.album_outlined,
+                  ),
+                  const SizedBox(height: 7),
+                  Text(a.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 1),
+                  Text('${a.songs.length} songs',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodySmall
+                          ?.copyWith(color: scheme.onSurfaceVariant)),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
 /// A spinner while the phone's folders are being read.
 class _Scanning extends StatelessWidget {
   final ValueNotifier<int> scanned;
@@ -362,6 +416,22 @@ class _LibrarySectionState extends State<_LibrarySection> {
     ];
   }
 
+  /// Albums built from the songs themselves, biggest first, for the strip of
+  /// covers at the top of the library.
+  List<({String name, List<Track> songs, String? cover})> get _albumGroups {
+    final map = <String, List<Track>>{};
+    for (final t in musicLibrary.tracks) {
+      final key = t.album.trim().isNotEmpty ? t.album.trim() : 'Singles';
+      map.putIfAbsent(key, () => []).add(t);
+    }
+    final out = [
+      for (final e in map.entries)
+        (name: e.key, songs: e.value, cover: artworkStore.bestFor(e.value.first)),
+    ];
+    out.sort((a, b) => b.songs.length.compareTo(a.songs.length));
+    return out.take(14).toList();
+  }
+
   Future<void> _fetchCovers() async {
     final messenger = ScaffoldMessenger.of(context);
     final found = await artworkStore.fetchMissing(
@@ -463,7 +533,11 @@ class _LibrarySectionState extends State<_LibrarySection> {
       builder: (context, _) {
         final songs = _songs;
         final scanning = musicLibrary.scanning;
-        final albums = {for (final s in songs) if (s.album.isNotEmpty) s.album}.length;
+        final albums = _query.isEmpty
+            ? _albumGroups
+            : <({String name, List<Track> songs, String? cover})>[];
+        final albumCount = {for (final s in songs) if (s.album.isNotEmpty) s.album}.length;
+        final leading = _query.isEmpty ? (albums.isEmpty ? 1 : 2) : 0;
         return Column(
           children: [
             HubSearchField(
@@ -560,17 +634,20 @@ class _LibrarySectionState extends State<_LibrarySection> {
                                 FloatingNavBar.height +
                                 24,
                           ),
-                          itemCount: songs.length + (_query.isEmpty ? 1 : 0),
+                          itemCount: songs.length + leading,
                           itemBuilder: (context, i) {
-                            if (_query.isEmpty && i == 0) {
+                            if (_query.isEmpty && albums.isNotEmpty && i == 0) {
+                              return _AlbumStrip(albums: albums);
+                            }
+                            if (_query.isEmpty && i == leading - 1) {
                               return HubSectionHeader(
                                 title: 'Songs',
-                                subtitle: albums > 0
-                                    ? '${songs.length} songs · $albums albums'
+                                subtitle: albumCount > 0
+                                    ? '${songs.length} songs · $albumCount albums'
                                     : '${songs.length} songs',
                               );
                             }
-                            final index = _query.isEmpty ? i - 1 : i;
+                            final index = i - leading;
                             final song = songs[index];
                             return ArtTile(
                               art: CoverArt(
