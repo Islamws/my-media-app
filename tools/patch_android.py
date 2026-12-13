@@ -972,6 +972,11 @@ __OPEN_WITH_MIMES__
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/share")
             .setMethodCallHandler { call, result -> share.handle(call, result) }
 
+        // Office to PDF: drawn by Android itself so Arabic joins correctly.
+        val officePdf = OfficePdf(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/office-pdf")
+            .setMethodCallHandler { call, result -> officePdf.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -1408,6 +1413,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'recent_widget.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'RecentWidgetProvider.kt'), 'w', encoding='utf-8').write(src)
     print('added RecentWidgetProvider.kt')
+    src = open(os.path.join(here, 'office_pdf.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'OfficePdf.kt'), 'w', encoding='utf-8').write(src)
+    print('added OfficePdf.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
