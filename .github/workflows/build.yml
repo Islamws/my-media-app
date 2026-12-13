@@ -91,6 +91,8 @@ jobs:
         run: flutter test test/office_reader_test.dart
       - name: Office preview
         run: flutter test test/office_page_test.dart
+      - name: Video bitrate
+        run: flutter test test/video_compress_test.dart
       - name: Build APK (with retries)
         run: |
           for i in 1 2 3; do

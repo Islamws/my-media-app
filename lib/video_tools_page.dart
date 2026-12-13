@@ -15,6 +15,7 @@ import 'crop_box.dart';
 import 'crop_overlay.dart';
 import 'library.dart' show baseName, musicLibrary;
 import 'storage_roots.dart';
+import 'video_compress.dart';
 import 'video_page.dart' show videoLibrary;
 
 /// One-tap video tools: cut, compress, crop, MP3, watermark, rotate.
@@ -217,11 +218,8 @@ class _VideoToolPageState extends State<VideoToolPage> {
   int _even(num v) => math.max(2, (v / 2).round() * 2);
 
   /// Roughly the bitrate of the original, so results look the same.
-  int get _sourceBitrate {
-    if (_dur <= 0 || _fileSize <= 0) return 8000000;
-    final bps = (_fileSize * 8 / (_dur / 1000)) - 160000;
-    return bps.clamp(1500000, 25000000).round();
-  }
+  int get _sourceBitrate =>
+      sourceVideoBitrate(fileSize: _fileSize, durationMs: _dur);
 
   (int, int) get _compressSize {
     final i = _info!;
@@ -231,10 +229,16 @@ class _VideoToolPageState extends State<VideoToolPage> {
     return (_even(i.width * s), _even(i.height * s));
   }
 
+  /// The target video bitrate: high quality first, and always below the
+  /// source so the result can only get smaller.
   int get _compressBitrate {
     final (w, h) = _compressSize;
-    final bpp = [0.12, 0.075, 0.045][_quality];
-    return math.min((w * h * 30 * bpp).round(), _sourceBitrate);
+    return compressBitrate(
+      width: w,
+      height: h,
+      sourceBitrate: _sourceBitrate,
+      quality: _quality,
+    );
   }
 
   String _mb(num bytes) => bytes >= 1024 * 1024 * 1024
@@ -288,33 +292,88 @@ class _VideoToolPageState extends State<VideoToolPage> {
     }
 
     final out = _outPath(tool == VTool.mp3 ? 'mp3' : 'mp4');
-    Future<String?> job;
-    if (tool == VTool.mp3) {
-      job = extractMp3(widget.path, out, startMs: _startMs, endMs: _endMs >= _dur ? 0 : _endMs, kbps: _kbps);
-    } else {
-      final spec = await _spec(i, out);
-      if (spec == null) return;
-      job = exportVideo(jsonEncode(spec));
-    }
-    if (!mounted) return;
-    final err = await showDialog<String?>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _ProgressDialog(job: job, title: tool == VTool.mp3 ? 'Saving MP3...' : 'Saving video...'),
-    );
-    if (!mounted) return;
-    if (err != null) {
-      if (err != 'cancelled') {
-        showDialog(
+    String? failure;
+    if (tool == VTool.compress) {
+      // Encode, then check the result really is smaller. If it is not, go
+      // lower once or twice; if even that will not help, keep the original
+      // rather than hand back a bigger file.
+      var scale = 1.0;
+      var smaller = false;
+      for (var attempt = 0; attempt < 3 && !smaller; attempt++) {
+        final spec = await _spec(i, out, scale: scale);
+        if (spec == null) return;
+        if (!mounted) return;
+        final err = await showDialog<String?>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text("Couldn't save"),
-            content: Text(err),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
-          ),
+          barrierDismissible: false,
+          builder: (_) => _ProgressDialog(job: exportVideo(jsonEncode(spec)), title: 'Compressing...'),
         );
+        if (!mounted) return;
+        if (err != null) {
+          failure = err == 'cancelled' ? null : err;
+          break;
+        }
+        var size = 0;
+        try {
+          size = File(out).lengthSync();
+        } catch (_) {}
+        if (size > 0 && (_fileSize <= 0 || size < _fileSize * 0.95)) {
+          smaller = true;
+          break;
+        }
+        try {
+          File(out).deleteSync();
+        } catch (_) {}
+        scale *= 0.6;
       }
-      return;
+      if (failure != null) {
+        _errorDialog(failure);
+        return;
+      }
+      if (!smaller) {
+        if (mounted) {
+          await showDialog(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              icon: const Icon(Icons.info_outline, size: 36),
+              title: const Text('Kept the original'),
+              content: Text(
+                  'This video is already about as small as it can be without '
+                  'losing detail, so nothing was saved. Your original file is '
+                  'untouched.'),
+              actions: [
+                FilledButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('OK')),
+              ],
+            ),
+          );
+        }
+        return;
+      }
+    } else {
+      Future<String?> job;
+      if (tool == VTool.mp3) {
+        job = extractMp3(widget.path, out,
+            startMs: _startMs,
+            endMs: _endMs >= _dur ? 0 : _endMs,
+            kbps: _kbps);
+      } else {
+        final spec = await _spec(i, out);
+        if (spec == null) return;
+        job = exportVideo(jsonEncode(spec));
+      }
+      if (!mounted) return;
+      final err = await showDialog<String?>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _ProgressDialog(job: job, title: tool == VTool.mp3 ? 'Saving MP3...' : 'Saving video...'),
+      );
+      if (!mounted) return;
+      if (err != null) {
+        _errorDialog(err);
+        return;
+      }
     }
     await mediaScan(out);
     if (tool == VTool.mp3) {
@@ -357,7 +416,22 @@ class _VideoToolPageState extends State<VideoToolPage> {
     );
   }
 
-  Future<Map<String, dynamic>?> _spec(MediaInfo i, String out) async {
+  void _errorDialog(String err) {
+    if (!mounted || err == 'cancelled') return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text("Couldn't save"),
+        content: Text(err),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  Future<Map<String, dynamic>?> _spec(MediaInfo i, String out,
+      {double scale = 1}) async {
     if (i.width <= 0 || i.height <= 0) {
       _toast("Couldn't read this video's size");
       return null;
@@ -387,7 +461,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
         }
       case VTool.compress:
         (w, h) = _compressSize;
-        bitrate = _compressBitrate;
+        bitrate = (_compressBitrate * scale).round().clamp(400000, 25000000);
         clips.add(clip(0, _dur));
       case VTool.crop:
         final b = _cropBox;
@@ -530,6 +604,37 @@ class _VideoToolPageState extends State<VideoToolPage> {
     );
   }
 
+  /// Starts the preview and makes sure the engine really runs. Media Kit can
+  /// accept play() while the clip is still loading and then sit paused with
+  /// the app believing it is playing, which looked like a dead play button.
+  /// When that happens the clip is loaded again with playback enabled.
+  Future<void> _startPlayback() async {
+    final insidePart = (tool == VTool.cut && !_removePart) || tool == VTool.mp3;
+    final start = insidePart &&
+            (_pos.inMilliseconds < _startMs || _pos.inMilliseconds >= _endMs - 100)
+        ? Duration(milliseconds: _startMs)
+        : _pos;
+    try {
+      if (insidePart) await _player.seek(start);
+      await _player.play();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    if (_player.state.playing) return;
+    // Still paused: load the clip again, this time asking it to play.
+    try {
+      await _player.open(
+          mk.Media(widget.path, start: insidePart ? start : Duration.zero),
+          play: true);
+      await _player.play();
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    if (!mounted) return;
+    if (!_player.state.playing) {
+      _toast("This video won't play on this phone");
+    }
+  }
+
   Widget _transport() => Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Row(children: [
@@ -539,11 +644,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
               if (_playing) {
                 _player.pause();
               } else {
-                if ((tool == VTool.cut && !_removePart || tool == VTool.mp3) &&
-                    (_pos.inMilliseconds < _startMs || _pos.inMilliseconds >= _endMs - 100)) {
-                  _player.seek(Duration(milliseconds: _startMs));
-                }
-                _player.play();
+                unawaited(_startPlayback());
               }
             },
           ),
