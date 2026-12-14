@@ -21,6 +21,10 @@
   <a href="https://github.com/Islamws/my-media-app/releases/tag/apk">All downloads</a>
 </p>
 
+<p align="center">
+  <img src="docs/showcase.png" alt="Mediora screens: music, albums, photos, photo viewer, file manager">
+</p>
+
 ---
 
 ## Features · المميزات
