@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'video_tools_page.dart';
+import 'file_clipboard.dart';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
 import 'package:open_filex/open_filex.dart';
@@ -328,7 +329,12 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       if (await renameVideo(context, path!)) onFinished?.call();
     case 'copy':
     case 'move':
-      if (await copyOrMoveVideos(context, paths, move: pick == 'move')) onFinished?.call();
+      // One clipboard for the whole app: pick the videos up here, then put
+      // them down with Paste or by dropping them on a folder.
+      clipFiles(paths, cut: pick == 'move');
+      _snack(context,
+          '${paths.length} ${paths.length == 1 ? 'video' : 'videos'} ready to ${pick == 'move' ? 'move' : 'copy'}');
+      onFinished?.call();
     case 'info':
       await videoDetails(context, paths);
     case 'all':
@@ -393,47 +399,6 @@ Future<bool> renameVideo(BuildContext context, String path) async {
     }
     return false;
   }
-}
-
-/// Copy or cut [paths], then paste them into a folder the user picks.
-Future<bool> copyOrMoveVideos(BuildContext context, List<String> paths, {required bool move}) async {
-  if (paths.isEmpty) return false;
-  final from = _parent(paths.first);
-  final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
-    builder: (_) => FolderPickerPage(start: from, action: 'Paste here'),
-  ));
-  if (dest == null || !context.mounted) return false;
-  if (move && paths.every((p) => _parent(p) == dest)) {
-    _snack(context, "They're already in this folder");
-    return false;
-  }
-  final n = paths.length;
-  _snack(context, move ? 'Moving $n…' : 'Copying $n…');
-  var done = 0;
-  final added = <String>[];
-  for (final p in paths) {
-    try {
-      if (move) {
-        final to = await moveInto(p, dest);
-        videoLibrary.fileMoved(p, to);
-        added.add(to);
-      } else {
-        added.add(await copyInto(p, dest));
-      }
-      done++;
-    } catch (_) {}
-  }
-  if (!move) await videoLibrary.addFiles(added);
-  for (final p in added) {
-    await mediaScan(p);
-  }
-  if (context.mounted) {
-    final verb = move ? 'Moved' : 'Pasted';
-    _snack(context, done == n
-        ? '$verb ${n == 1 ? '' : '$n videos '}in ${baseName(dest)}'
-        : '$verb $done of $n (some failed)');
-  }
-  return done > 0;
 }
 
 Future<bool> deleteVideos(BuildContext context, List<String> paths) async {

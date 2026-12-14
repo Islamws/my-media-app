@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'file_ops.dart';
+import 'file_clipboard.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
@@ -640,33 +641,39 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   // ------------------------------------------------------ photo actions
 
-  Future<void> _copyMovePhotos(PhotoFolder folder, {required bool move}) async {
+  /// Puts the selection on the one shared clipboard. Cut moves, Copy leaves
+  /// the original; nothing happens until a Paste.
+  void _clipPhotos({required bool move}) {
     final paths = _selected.toList();
-    final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
-      builder: (_) => FolderPickerPage(start: folder.path, action: move ? 'Move here' : 'Copy here'),
-    ));
-    if (dest == null || !mounted) return;
-    if (move && dest == folder.path) {
-      _snack("They're already in this folder");
+    clipFiles(paths, cut: move);
+    setState(() => _selected.clear());
+    final n = fileClipboard.value?.paths.length ?? 0;
+    _snack('$n ${n == 1 ? 'item' : 'items'} ready to ${move ? 'move' : 'copy'}');
+  }
+
+  /// Pastes the clipboard into [dest], then tells the library what changed so
+  /// a photo that left an album stops showing there.
+  Future<void> _pastePhotos(String dest) async {
+    if (fileClipboard.value == null) return;
+    final cut = fileClipboard.value!.cut;
+    final report = await pasteClipboardInto(context, dest);
+    if (!mounted) return;
+    for (final pair in report.pairs) {
+      if (cut) photoLibrary.remove(pair.key);
+      photoLibrary.add(pair.value);
+    }
+    await photoLibrary.scan();
+    if (!mounted) return;
+    if (report.pasted.isEmpty) {
+      _snack(report.notes.isEmpty
+          ? 'Nothing was pasted'
+          : report.notes.first);
       return;
     }
-    var done = 0;
-    await _busy(move ? 'Moving...' : 'Copying...', () async {
-      for (final p in paths) {
-        try {
-          final to = move ? await moveInto(p, dest) : await copyInto(p, dest);
-          if (move) photoLibrary.remove(p);
-          await photoLibrary.add(to);
-          done++;
-        } catch (_) {}
-      }
-    });
-    if (!mounted) return;
-    setState(() => _selected.clear());
-    final verb = move ? 'moved' : 'copied';
-    _snack(done == paths.length
-        ? '$done photo(s) $verb to ${baseName(dest)}'
-        : '${paths.length - done} photo(s) not $verb');
+    final verb = cut ? 'moved' : 'copied';
+    _snack(report.ok
+        ? '${report.pasted.length} $verb to ${baseName(dest)}'
+        : '${report.pasted.length} $verb, ${report.notes.length} skipped');
   }
 
   /// Opens the viewer on [photo] inside [folder].
@@ -831,6 +838,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   Widget _folderGrid(List<PhotoFolder> all) {
     final v = photoView;
+    final scheme = Theme.of(context).colorScheme;
     if (all.isEmpty) {
       return Center(
         child: Text(
@@ -882,7 +890,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       itemCount: folders.length,
       itemBuilder: (context, i) {
         final f = folders[i];
-        return InkWell(
+        final tile = InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => _tryOpen(f.path),
           onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f),
@@ -912,6 +920,22 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               _albumName(f, t.titleSmall),
               Text('${f.photos.length} photos', style: t.bodySmall),
             ],
+          ),
+        );
+        if (f.path == allPhotosKey) return tile;
+        return DragTarget<List<String>>(
+          onWillAcceptWithDetails: (d) => d.data.isNotEmpty,
+          onAcceptWithDetails: (d) => _dropInto(f.path, d.data),
+          builder: (context, held, _) => AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            foregroundDecoration: held.isNotEmpty
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: scheme.primary, width: 2.5),
+                    color: scheme.primary.withValues(alpha: 0.12),
+                  )
+                : null,
+            child: tile,
           ),
         );
       },
@@ -1015,10 +1039,26 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final photo = folder.photos[i];
         final path = photo.path;
         final sel = _selected.contains(path);
-        return GestureDetector(
-          onLongPress: () => _selecting ? _toggle(path) : peek(photo),
-          onTap: () => open(i),
-          child: LayoutBuilder(
+        // Holding a photo picks it up; letting go without dropping it opens
+        // the peek, which is what a long press did before.
+        final carried = _selecting && sel ? _selected.toList() : [path];
+        return LongPressDraggable<List<String>>(
+          data: carried,
+          dragAnchorStrategy: pointerDragAnchorStrategy,
+          onDragEnd: (d) {
+            if (d.wasAccepted) return;
+            if (_selecting) {
+              _toggle(path);
+            } else {
+              peek(photo);
+            }
+          },
+          feedback: _dragFeedback(carried.length),
+          childWhenDragging: Opacity(opacity: 0.35, child: _Thumb(path)),
+          child: GestureDetector(
+            onLongPress: () => _selecting ? _toggle(path) : peek(photo),
+            onTap: () => open(i),
+            child: LayoutBuilder(
             builder: (_, box) => ClipRRect(
               borderRadius: BorderRadius.circular(v.radiusFor(box.maxWidth)),
               child: Stack(
@@ -1039,9 +1079,38 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               ),
             ),
           ),
+          ),
         );
       },
     );
+  }
+
+  Widget _dragFeedback(int n) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: scheme.primary,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(n == 1 ? Icons.photo : Icons.photo_library,
+              size: 16, color: scheme.onPrimary),
+          const SizedBox(width: 6),
+          Text('$n', style: TextStyle(color: scheme.onPrimary, fontSize: 13)),
+        ]),
+      ),
+    );
+  }
+
+  /// A photo or a batch dropped on a folder is a move, and it goes through
+  /// the same paste path so a taken name still asks first.
+  Future<void> _dropInto(String dest, List<String> paths) async {
+    clipFiles(paths, cut: true);
+    await _pastePhotos(dest);
+    if (mounted) setState(() => _selected.clear());
   }
 
   /// The buttons shown in the bar above the tabs while selecting.
@@ -1055,8 +1124,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               _selected.addAll(folder.photos.map((p) => p.path));
             }
           })),
-      SelAction(Icons.copy, 'Copy', () => _copyMovePhotos(folder, move: false)),
-      SelAction(Icons.content_cut, 'Cut', () => _copyMovePhotos(folder, move: true)),
+      SelAction(Icons.copy, 'Copy', () => _clipPhotos(move: false)),
+      SelAction(Icons.content_cut, 'Cut', () => _clipPhotos(move: true)),
       SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
       SelAction(Icons.delete_outline, 'Delete', _deleteSelected, danger: true),
       SelAction(Icons.picture_as_pdf_outlined, 'PDF', () => _pdfSelected(folder)),
@@ -1283,6 +1352,17 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                         ? const Center(child: Text('No photos match'))
                         : _photoGrid(folder))
                     : _folderGrid(photoLibrary.folders),
+              ),
+              ClipboardBar(
+                destination: inFolder ? openFolder : null,
+                onPaste: () async {
+                  final dest = openFolder;
+                  if (dest == null || dest == allPhotosKey) {
+                    _snack('Open a folder first, then Paste');
+                    return;
+                  }
+                  await _pastePhotos(dest);
+                },
               ),
             ],
           ),

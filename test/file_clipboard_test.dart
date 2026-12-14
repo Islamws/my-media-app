@@ -58,6 +58,11 @@ void main() {
     expect(File('$to/b.txt').existsSync(), isTrue);
     expect(file.existsSync(), isFalse, reason: 'the original must be gone');
     expect(fileClipboard.value, isNull);
+    // The photo and video libraries follow a move through these pairs: the
+    // old path has to stop being listed and the new one has to be.
+    expect(report.pairs.length, 1);
+    expect(report.pairs.single.key, file.path);
+    expect(report.pairs.single.value, '$to/b.txt');
   });
 
   testWidgets('a taken name asks before anything is overwritten',

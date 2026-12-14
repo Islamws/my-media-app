@@ -32,6 +32,9 @@ void clearClipboard() => fileClipboard.value = null;
 
 class PasteReport {
   final List<String> pasted = [];
+  /// Where each pasted file came from and where it landed, so a screen that
+  /// keeps its own index (the photo and video libraries) can follow a move.
+  final List<MapEntry<String, String>> pairs = [];
   final List<String> notes = [];
   bool get ok => notes.isEmpty;
 }
@@ -85,6 +88,7 @@ Future<PasteReport> pasteClipboardInto(
         await copyInto(src, destDir);
       }
       report.pasted.add(target);
+      report.pairs.add(MapEntry(src, target));
     } on FileSystemException catch (e) {
       report.notes.add('${baseName(src)}: ${e.message}');
     } catch (e) {

@@ -10,7 +10,6 @@ import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart' show startConvert;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
 import 'file_clipboard.dart';
-import 'file_ops.dart' show copyInto, moveInto;
 import 'library.dart' show baseName;
 import 'selection_bar.dart' show SelAction, BottomSelectionPill;
 import 'delete_flow.dart';
@@ -441,7 +440,6 @@ const ReportAction(),
     for (final d in _docs ?? const <DocFile>[]) {
       counts[d.cat]++;
     }
-    final clip = _clip;
     return PopScope(
       canPop: !_selecting,
       onPopInvokedWithResult: (didPop, _) {

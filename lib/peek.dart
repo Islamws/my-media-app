@@ -15,7 +15,6 @@ import 'nav_bar.dart';
 import 'editor/editor_native.dart' show videoPoster;
 import 'file_ops.dart' show renameTo;
 import 'library.dart' as lib show baseName, player;
-import 'nav_bar.dart' show GlassPill;
 import 'photo_display.dart';
 import 'song_actions.dart' show askName;
 
@@ -150,7 +149,7 @@ class _PeekSheetState extends State<PeekSheet> {
       }
       if (onMore != null) {
         navigator.pop();
-        await onMore!();
+        await onMore();
         return;
       }
       final picked = await _pickMore(context, more);

@@ -9,7 +9,6 @@ import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
 import 'video_feed_page.dart';
 import 'video_player_page.dart';
-import 'video_tools_page.dart';
 import 'video_watch_store.dart';
 import 'video_folder_icon_role.dart';
 import 'video_folder_icons.dart';
@@ -22,6 +21,7 @@ import 'global_search_page.dart';
 import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_folder_actions.dart';
+import 'file_clipboard.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -345,7 +345,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         itemCount: dirs.length,
         itemBuilder: (context, i) {
           final d = dirs[i];
-          return InkWell(
+          final tile = InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => _open(d),
             onLongPress: () => showVideoFolderActions(context, d),
@@ -363,6 +363,21 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   style: t.titleSmall?.copyWith(color: folderColor(d))),
                 Text('${groups[d]!.length} videos', style: t.bodySmall),
               ],
+            ),
+          );
+          return DragTarget<List<String>>(
+            onWillAcceptWithDetails: (d) => d.data.isNotEmpty,
+            onAcceptWithDetails: (d) => _dropVideos(dirs[i], d.data),
+            builder: (context, held, _) => AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              foregroundDecoration: held.isNotEmpty
+                  ? BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: accent, width: 2.5),
+                      color: accent.withValues(alpha: 0.12),
+                    )
+                  : null,
+              child: tile,
             ),
           );
         },
@@ -457,7 +472,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         itemBuilder: (context, i) {
           final f = sorted[i];
           final on = _sel.contains(f.path);
-          return InkWell(
+          // Holding a video picks it up; letting go without dropping it does
+          // what a long press did before.
+          final carried = selecting && on ? _sel.toList() : [f.path];
+          final tile = InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => tap(i),
             onLongPress: () => longPress(i),
@@ -491,6 +509,17 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 Text('${fmtSize(f.size)} • ${ext(f)}', style: t.bodySmall),
               ],
             ),
+          );
+          return LongPressDraggable<List<String>>(
+            data: carried,
+            dragAnchorStrategy: pointerDragAnchorStrategy,
+            feedback: _dragFeedback(carried.length),
+            childWhenDragging: Opacity(opacity: 0.35, child: tile),
+            onDragEnd: (d) {
+              if (d.wasAccepted) return;
+              longPress(i);
+            },
+            child: tile,
           );
         },
       );
@@ -594,6 +623,63 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         ),
         const SizedBox(width: 4),
       ],
+    );
+  }
+
+  void _snack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  /// Pastes the shared clipboard into [dest] and tells the video library what
+  /// moved, so a clip that left a folder stops showing there.
+  Future<void> _pasteVideos(String dest) async {
+    final clip = fileClipboard.value;
+    if (clip == null) return;
+    final report = await pasteClipboardInto(context, dest);
+    if (!mounted) return;
+    for (final pair in report.pairs) {
+      if (clip.cut) {
+        videoLibrary.fileMoved(pair.key, pair.value);
+      } else {
+        await videoLibrary.addFiles([pair.value]);
+      }
+    }
+    await videoLibrary.scan();
+    if (!mounted) return;
+    if (report.pasted.isEmpty) {
+      _snack(report.notes.isEmpty ? 'Nothing was pasted' : report.notes.first);
+      return;
+    }
+    final verb = clip.cut ? 'moved' : 'copied';
+    _snack(report.ok
+        ? '${report.pasted.length} $verb to ${baseName(dest)}'
+        : '${report.pasted.length} $verb, ${report.notes.length} skipped');
+  }
+
+  /// A video or a batch dropped on a folder is a move, and it goes through
+  /// the same paste path so a taken name still asks first.
+  Future<void> _dropVideos(String dest, List<String> paths) async {
+    clipFiles(paths, cut: true);
+    await _pasteVideos(dest);
+    if (mounted) setState(_sel.clear);
+  }
+
+  Widget _dragFeedback(int n) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: Colors.transparent,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+            color: scheme.primary, borderRadius: BorderRadius.circular(20)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(n == 1 ? Icons.movie : Icons.video_library,
+              size: 16, color: scheme.onPrimary),
+          const SizedBox(width: 6),
+          Text('$n', style: TextStyle(color: scheme.onPrimary, fontSize: 13)),
+        ]),
+      ),
     );
   }
 
@@ -729,6 +815,17 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 child: inFolder
                     ? _files(groups[openFolder] ?? [])
                     : _folders(groups),
+              ),
+              ClipboardBar(
+                destination: openFolder,
+                onPaste: () async {
+                  final dest = openFolder;
+                  if (dest == null) {
+                    _snack('Open a folder first, then Paste');
+                    return;
+                  }
+                  await _pasteVideos(dest);
+                },
               ),
             ],
           ),
