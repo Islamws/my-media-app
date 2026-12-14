@@ -127,6 +127,10 @@ jobs:
         run: flutter test test/video_actions_bar_test.dart
       - name: No cut tool
         run: flutter test test/no_cut_tool_test.dart
+      - name: Player bar icons
+        run: flutter test test/player_bar_icons_test.dart
+      - name: Player bar preview
+        run: flutter test test/player_bar_preview_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping

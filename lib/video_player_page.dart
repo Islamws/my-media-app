@@ -927,6 +927,26 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     );
   }
 
+  /// Locking from the bar and from the menu must do the same thing.
+  void _lockControls() {
+    setState(() {
+      _locked = true;
+      _showControls = true;
+      _scheduleHide();
+    });
+  }
+
+  /// A bar icon sized to fit beside the title on a narrow phone.
+  Widget _barIcon(IconData icon, String tooltip, VoidCallback onPressed) =>
+      IconButton(
+        icon: Icon(icon, color: Colors.white, size: 26),
+        tooltip: tooltip,
+        onPressed: onPressed,
+        visualDensity: VisualDensity.compact,
+        padding: EdgeInsets.zero,
+        constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+      );
+
   Widget _lockOverlay() {
     return Align(
       alignment: Alignment.centerLeft,
@@ -960,21 +980,36 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 colors: [Colors.black87, Colors.transparent],
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(8, 8, 8, 24),
+            // Right padding leaves the Report button its corner.
+            padding: const EdgeInsets.fromLTRB(4, 8, 44, 24),
             child: Row(
               children: [
                 IconButton(
-                  icon: const Icon(Icons.arrow_back, color: white),
+                  icon: const Icon(Icons.arrow_back, color: white, size: 30),
+                  tooltip: 'Back',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
+                // The four icons and the menu need their room. On a narrow
+                // portrait bar there is nothing left for a filename worth
+                // reading, so it steps aside instead of showing two letters.
                 Expanded(
-                  child: Text(
-                    titleOf(title),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: white, fontSize: 16),
+                  child: LayoutBuilder(
+                    builder: (_, box) => box.maxWidth < 70
+                        ? const SizedBox.shrink()
+                        : Text(
+                            titleOf(title),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: white, fontSize: 16),
+                          ),
                   ),
                 ),
+                // The four he uses most, on the bar itself, in his order from
+                // the left: lock, rotate, fit, subtitles.
+                _barIcon(Icons.lock_outline, 'Lock the controls', _lockControls),
+                _barIcon(Icons.screen_rotation, 'Rotate', _rotate),
+                _barIcon(Icons.aspect_ratio, 'Fit to screen', _cycleFit),
+                _barIcon(Icons.subtitles, 'Subtitles', _pickSubtitle),
                 PopupMenuButton<String>(
                   tooltip: 'More',
                   icon: const Icon(Icons.more_vert, color: white),
@@ -993,19 +1028,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                       case 'rotate':
                         _rotate();
                       case 'lock':
-                        setState(() {
-                          _locked = true;
-                          _showControls = true;
-                          _scheduleHide();
-                        });
+                        _lockControls();
                     }
                   },
+                  // Only what is left now: the four that moved to the bar are
+                  // gone from here rather than duplicated.
                   itemBuilder: (_) => [
-                    const PopupMenuItem(
-                        value: 'subs',
-                        child: ListTile(
-                            leading: Icon(Icons.subtitles),
-                            title: Text('Subtitles'))),
                     PopupMenuItem(
                         value: 'points',
                         child: ListTile(
@@ -1021,21 +1049,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         child: ListTile(
                             leading: Icon(Icons.speed),
                             title: Text('Playback speed'))),
-                    PopupMenuItem(
-                        value: 'fit',
-                        child: ListTile(
-                            leading: Icon(Icons.aspect_ratio),
-                            title: Text('Fit to screen'))),
-                    PopupMenuItem(
-                        value: 'rotate',
-                        child: ListTile(
-                            leading: Icon(Icons.screen_rotation),
-                            title: Text('Rotate'))),
-                    PopupMenuItem(
-                        value: 'lock',
-                        child: ListTile(
-                            leading: Icon(Icons.lock_outline),
-                            title: Text('Lock the controls'))),
                   ],
                 ),
               ],
