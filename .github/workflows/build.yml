@@ -143,6 +143,8 @@ jobs:
         run: flutter test test/open_with_sheet_test.dart
       - name: Editor preview surface
         run: flutter test test/editor_preview_surface_test.dart
+      - name: Editor transport queue
+        run: flutter test test/editor_transport_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
       - name: Build APK (with retries)

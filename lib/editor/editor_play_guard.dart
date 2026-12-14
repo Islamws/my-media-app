@@ -33,3 +33,21 @@ Future<bool> _running(Future<String?> Function() readPause) async {
     return false;
   }
 }
+
+/// Runs transport work one command at a time without letting one failure
+/// freeze the rest of the session.
+///
+/// The preview queues every play, pause and seek behind the previous one. A
+/// single error anywhere in that queue used to leave the chain failed for good:
+/// the play button then did nothing at all, silently, until the editor was
+/// reopened. The chain is kept alive here and the failure is handed back so it
+/// can be logged and shown.
+Future<void> chainTransport(
+  Future<void> previous,
+  Future<void> Function() body, {
+  void Function(Object error)? onError,
+}) {
+  return previous.then((_) => body()).catchError((Object e) {
+    onError?.call(e);
+  });
+}

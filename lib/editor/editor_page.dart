@@ -11,6 +11,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:share_plus/share_plus.dart';
 import '../library.dart' show player, musicLibrary, Track;
 import '../media_texture.dart';
+import '../resume_store.dart' show DebugLog;
 import '../video_player_page.dart';
 import 'editor_home.dart';
 import 'editor_model.dart';
@@ -149,22 +150,28 @@ class _EditorPageState extends State<EditorPage>
   Future<void> _queueTransport(Future<void> Function(int) action) {
     final request = ++_request;
     _clockReady = false;
-    return _transportWork = _transportWork.then((_) async {
+    // One failed command must never freeze the queue: that is how the play
+    // button ended up doing nothing at all, with no message, until the editor
+    // was closed and reopened.
+    return _transportWork = chainTransport(_transportWork, () async {
       if (!_current(request)) return;
       try {
         await action(request);
-      } catch (_) {
-        if (!_current(request)) return;
+      } catch (e) {
+        DebugLog.add('editor: transport failed $e');
         _loadedVideo = null;
         _loadedMusic = null;
         _ticker.stop();
-        setState(() => _playing = false);
+        if (mounted) setState(() => _playing = false);
         try {
           await Future.wait<void>([_vp.pause(), _mp.pause()]);
         } catch (_) {}
         if (!_current(request)) return;
         _toast("Couldn't preview this media");
       }
+    }, onError: (e) {
+      DebugLog.add('editor: transport queue error $e');
+      if (mounted && _playing) setState(() => _playing = false);
     });
   }
 
@@ -327,7 +334,12 @@ class _EditorPageState extends State<EditorPage>
   void _togglePlay() => _playing ? _pause() : _play();
 
   Future<void> _play() async {
-    if (_p.clips.isEmpty || _closed) return;
+    if (_p.clips.isEmpty || _closed) {
+      // Silent before: pressing play on a project with no clips, or on a page
+      // that has closed, did nothing and said nothing.
+      DebugLog.add('editor: play ignored clips=${_p.clips.length} closed=$_closed');
+      return;
+    }
     if (_t >= _p.durationMs - 1) _t = 0;
     setState(() {
       _playing = true;
