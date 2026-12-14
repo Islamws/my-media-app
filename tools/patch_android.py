@@ -133,6 +133,13 @@ open('android/app/src/main/res/drawable/ic_stat_music.xml', 'w', encoding='utf-8
 # 1c) Keep the notification icons: the release build strips resources that
 #     the code only finds by name (audio_service does), which made Android
 #     reject the music notification ("no valid small icon").
+# App icon (Mediora logo): legacy PNGs plus an adaptive icon for Android 8+
+import shutil as _shutil
+_icon = Path(__file__).with_name('icon')
+for _d in _icon.iterdir():
+    _shutil.copytree(_d, f'android/app/src/main/res/{_d.name}', dirs_exist_ok=True)
+print('icon copied')
+
 os.makedirs('android/app/src/main/res/raw', exist_ok=True)
 open('android/app/src/main/res/raw/keep.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
