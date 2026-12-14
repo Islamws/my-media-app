@@ -701,7 +701,7 @@ class _EditorPageState extends State<EditorPage>
     final now = DateTime.now();
     String two(int n) => n.toString().padLeft(2, '0');
     final safe = _p.name.replaceAll(RegExp(r'[^\w؀-ۿ -]'), '').trim();
-    final out = '/storage/emulated/0/Movies/All in One/'
+    final out = '/storage/emulated/0/Movies/Mediora/'
         '${safe.isEmpty ? 'Video' : safe}_${now.year}${two(now.month)}${two(now.day)}_'
         '${two(now.hour)}${two(now.minute)}${two(now.second)}.mp4';
 
@@ -782,7 +782,7 @@ class _EditorPageState extends State<EditorPage>
       builder: (context) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: _accent, size: 48),
         title: const Text('Video saved'),
-        content: Text('Movies/All in One/${out.split('/').last}'),
+        content: Text('Movies/Mediora/${out.split('/').last}'),
         actions: [
           TextButton(
             onPressed: () =>

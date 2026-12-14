@@ -21,7 +21,7 @@ String shareFolderFor(Kind kind) {
     case Kind.image:
       return '$internalRoot/Pictures/All in One';
     case Kind.video:
-      return '$internalRoot/Movies/All in One';
+      return '$internalRoot/Movies/Mediora';
     case Kind.audio:
       return '$internalRoot/Music/All in One';
     default:

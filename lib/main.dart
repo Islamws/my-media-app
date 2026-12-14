@@ -22,6 +22,7 @@ import 'open_with.dart';
 import 'share_target.dart';
 import 'tab_request.dart';
 import 'media_refresh.dart';
+import 'storage_migration.dart';
 import 'perf_panel.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
@@ -212,6 +213,9 @@ class _HomeShellState extends State<HomeShell> {
     musicNav.addListener(_refresh);
     musicSelection.addListener(_refresh);
     startKeepAwake();
+    // Before anything looks at storage: the three visible folders still named
+    // after the app's old name are merged into their Mediora names once.
+    StorageMigration.runOnce();
     _mediaRefresh.start();
     recentMedia.load();
     listenHomeWidget((path) => openRecentMedia(context, path));

@@ -135,6 +135,8 @@ jobs:
         run: flutter test test/photo_open_test.dart
       - name: Saved library index
         run: flutter test test/media_index_test.dart
+      - name: Renamed folders keep his files
+        run: flutter test test/storage_migration_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
       - name: Build APK (with retries)

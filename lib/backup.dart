@@ -87,7 +87,7 @@ Future<File> exportBackup() async {
   final now = DateTime.now();
   final stamp = '${now.year}-${_two(now.month)}-${_two(now.day)} '
       '${_two(now.hour)}${_two(now.minute)}';
-  final file = File('${dir.path}/All-in-One backup $stamp.json');
+  final file = File('${dir.path}/Mediora backup $stamp.json');
   await file.writeAsString(const JsonEncoder.withIndent('  ').convert(backup));
   return file;
 }

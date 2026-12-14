@@ -659,7 +659,7 @@ class _HiddenViewerState extends State<_HiddenViewer> {
 // --------------------------------------------------------------------------
 // PDF
 
-const pdfFolder = '/storage/emulated/0/Documents/All in One';
+const pdfFolder = '/storage/emulated/0/Documents/Mediora';
 
 /// Asks for a name and options, then turns [paths] into one PDF.
 Future<void> photosToPdf(BuildContext context, List<String> paths) async {

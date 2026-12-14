@@ -12,7 +12,7 @@ import 'library.dart' show baseName;
 const _native = MethodChannel('allinone/convert');
 
 /// Converted images are saved under here, one folder per file.
-const convertedRoot = '/storage/emulated/0/AllInOne/Converted';
+const convertedRoot = '/storage/emulated/0/Mediora/Converted';
 
 enum ImageFormat { jpg, png }
 

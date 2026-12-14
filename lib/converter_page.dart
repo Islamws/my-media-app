@@ -384,7 +384,7 @@ class ConverterPage extends StatelessWidget {
           pdfCard(Kind.doc, 'Word → PDF', '.docx files', {'docx'}, excel: false),
           const SizedBox(height: 8),
           Text(
-            'Images are saved in AllInOne/Converted and also show up in Photos.\n'
+            'Images are saved in Mediora/Converted and also show up in Photos.\n'
             'Tip: in Files, tap the three dots next to a PDF, Word or Excel file and choose '
             '"Convert to images".',
             style: t.bodySmall,

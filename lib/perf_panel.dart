@@ -100,7 +100,7 @@ class PerfStats extends ChangeNotifier {
         : (jankCount * 100 / _frames.length).round();
     final slow = jankCount;
     return [
-      'All-in-One scroll report',
+      'Mediora scroll report',
       'build: ${_appVersion.isEmpty ? 'unknown' : _appVersion}',
       'Android: SDK ${_androidSdk.isEmpty ? 'unknown' : _androidSdk}'
           ' · ${_deviceClass()}',

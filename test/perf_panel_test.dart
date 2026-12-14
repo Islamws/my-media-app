@@ -32,7 +32,7 @@ void main() {
     expect(find.textContaining('cache 0/'), findsOneWidget);
 
     final report = perfStats.report();
-    expect(report, contains('All-in-One scroll report'));
+    expect(report, contains('Mediora scroll report'));
     expect(report, contains('build:'));
     expect(report, contains('build p95:'));
     expect(report, contains('raster p95:'));

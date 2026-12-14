@@ -282,7 +282,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
     } else {
       final src = widget.path.substring(0, widget.path.lastIndexOf('/'));
       // Memory cards are often read-only for apps: save on the phone then.
-      dir = sdRootOf(src) == null ? src : '$internalRoot/Movies/All in One';
+      dir = sdRootOf(src) == null ? src : '$internalRoot/Movies/Mediora';
     }
     var out = '$dir/${stem}_${tool.suffix}.$ext';
     var n = 2;
