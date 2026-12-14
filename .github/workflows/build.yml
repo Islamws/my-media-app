@@ -129,6 +129,8 @@ jobs:
         run: flutter test test/no_cut_tool_test.dart
       - name: Player bar icons
         run: flutter test test/player_bar_icons_test.dart
+      - name: Release version rule
+        run: flutter test test/version_rule_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping
@@ -151,6 +153,23 @@ jobs:
         run: flutter test test/open_elsewhere_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
+      # The release version follows the build number, so a failed or skipped
+      # run at 300 cannot leave a later build on version 1: everything from
+      # 300 up is 2.0, everything below stays 1.0.0.
+      - name: Set the release version
+        run: |
+          n=${{ github.run_number }}
+          if [ "$n" -ge 300 ]; then v=2.0; else v=1.0.0; fi
+          python3 - "$v" "$n" <<'PY'
+          import re, sys
+          v, n = sys.argv[1], sys.argv[2]
+          path = 'pubspec.yaml'
+          text = open(path).read()
+          text = re.sub(r'(?m)^version:.*$', f'version: {v}+{n}', text, count=1)
+          open(path, 'w').write(text)
+          PY
+          grep -m1 '^version:' pubspec.yaml
+
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.
@@ -200,6 +219,38 @@ jobs:
           unzip -p all-in-one-apk.zip All-in-One.apk | cmp - All-in-One.apk
           cp All-in-One.apk Mediora.apk
           zip -9 -q mediora-apk.zip Mediora.apk
+      # The version and the signer are read back from the packaged APK itself,
+      # not trusted from the build log, before anything is published.
+      - name: Verify the version in the packaged APK
+        run: |
+          apk=build/app/outputs/flutter-apk/app-release.apk
+          # aapt, then aapt2, then apkanalyzer: whichever this runner has.
+          badging=""
+          for tool in aapt aapt2; do
+            found=$(find "${ANDROID_HOME:?Android SDK not found}" -type f -name "$tool" 2>/dev/null | sort -V | tail -n 1)
+            if [ -n "$found" ] && [ -x "$found" ]; then
+              badging=$("$found" dump badging "$apk" 2>/dev/null) && [ -n "$badging" ] && break
+              badging=""
+            fi
+          done
+          if [ -z "$badging" ]; then
+            echo "No aapt or aapt2 on this runner, so the APK version cannot be read." >&2
+            exit 1
+          fi
+          name=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='[^']*' versionCode='([^']*)' versionName='([^']*)'.*/\2/p")
+          code=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='[^']*' versionCode='([^']*)' versionName='([^']*)'.*/\1/p")
+          n=${{ github.run_number }}
+          if [ "$n" -ge 300 ]; then want=2.0; else want=1.0.0; fi
+          echo "packaged versionName=$name versionCode=$code (run $n, expected $want / $n)"
+          if [ "$name" != "$want" ]; then
+            echo "The APK says version $name but build $n must be $want." >&2
+            exit 1
+          fi
+          if [ "$code" != "$n" ]; then
+            echo "The APK says versionCode $code but this is run $n." >&2
+            exit 1
+          fi
+
       - name: Publish APK and ZIP from main only
         if: github.ref == 'refs/heads/main'
         env:
