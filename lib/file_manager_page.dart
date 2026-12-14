@@ -20,6 +20,7 @@ import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart';
 import 'documents_page.dart';
 import 'editor/editor_native.dart' show Poster, videoPoster;
+import 'file_clipboard.dart';
 import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
@@ -132,13 +133,6 @@ class Entry {
 
 enum FmSort { name, newest, largest, type }
 
-/// Pending copy or move, kept while the user walks to the destination.
-class _Clip {
-  final List<String> paths;
-  final bool cut;
-  const _Clip(this.paths, this.cut);
-}
-
 // ---------------------------------------------------------------- page
 
 class FileManagerPage extends StatefulWidget {
@@ -157,7 +151,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   bool _loading = true;
   String? _error;
   final Set<String> _selected = {};
-  _Clip? _clip;
+  FileClip? get _clip => fileClipboard.value;
   // List or grid, remembered separately for every folder.
   final Map<String, bool> _gridFor = {};
   File? _viewFile;
@@ -471,36 +465,28 @@ class _FileManagerPageState extends State<FileManagerPage> {
   }
 
   void _copyOrCut(bool cut) {
-    setState(() {
-      _clip = _Clip(_selected.toList(), cut);
-      _selected.clear();
-    });
-    _snack(cut ? 'Now open the folder to move to, then tap Paste' : 'Now open the folder to copy to, then tap Paste');
+    clipFiles(_selected.toList(), cut: cut);
+    setState(() => _selected.clear());
+    _snack(cut
+        ? 'Cut. Open the folder to move to, then tap Paste'
+        : 'Copied. Open the folder to copy to, then tap Paste');
   }
 
   Future<void> _paste() async {
     final clip = _clip;
     if (clip == null) return;
-    var done = 0;
-    String? problem;
-    await _busy(clip.cut ? 'Moving...' : 'Copying...', () async {
-      for (final p in clip.paths) {
-        try {
-          clip.cut ? await moveInto(p, _dir) : await copyInto(p, _dir);
-          done++;
-        } on FileSystemException catch (e) {
-          problem = e.message;
-        } catch (_) {}
-      }
-    });
+    final report = await _busy(clip.cut ? 'Moving...' : 'Copying...',
+        () => pasteClipboardInto(context, _dir));
     if (!mounted) return;
-    setState(() => _clip = null);
+    setState(() {});
     await _load(keepScroll: true);
     final verb = clip.cut ? 'moved' : 'copied';
-    _snack(done == clip.paths.length
+    final done = report?.pasted.length ?? 0;
+    final notes = report?.notes ?? const <String>[];
+    _snack(notes.isEmpty
         ? '$done item(s) $verb'
-        : '${clip.paths.length - done} item(s) not $verb${problem != null ? ': $problem' : ''}',
-        brief: done == clip.paths.length);
+        : '$done $verb, ${notes.length} not: ${notes.first}',
+        brief: notes.isEmpty);
   }
 
   // ------------------------------------------------------ zip / unzip
@@ -1277,27 +1263,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
                       child: const Icon(Icons.create_new_folder_outlined),
                     ),
                   ),
-        bottomNavigationBar: clip == null
+        bottomNavigationBar: _selecting
             ? null
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${clip.cut ? 'Moving' : 'Copying'} ${clip.paths.length} item(s) — open the destination folder',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() => _clip = null),
-                        child: const Text('Cancel'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+            : ClipboardBar(destination: _dir, onPaste: _paste),
       ),
     );
   }

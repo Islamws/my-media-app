@@ -9,6 +9,7 @@ import 'share_sheet.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart' show startConvert;
 import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate, fileExt;
+import 'file_clipboard.dart';
 import 'file_ops.dart' show copyInto, moveInto;
 import 'library.dart' show baseName;
 import 'selection_bar.dart' show SelAction, BottomSelectionPill;
@@ -42,13 +43,6 @@ class DocFile {
   DocFile(this.path, this.size, this.modified, this.cat);
   String get name => baseName(path);
   String get folder => path.substring(0, path.lastIndexOf('/'));
-}
-
-/// Files taken with Copy / Cut, waiting for a folder to go to.
-class _Clip {
-  final List<String> paths;
-  final bool cut;
-  const _Clip(this.paths, this.cut);
 }
 
 /// Walks every storage root (in a background isolate, so the screen stays
@@ -117,7 +111,7 @@ class _DocumentsPageState extends State<DocumentsPage>
   _DocSort _sort = _DocSort.newest;
   late final TabController _tabs;
   final Set<String> _selected = {};
-  _Clip? _clip;
+  FileClip? get _clip => fileClipboard.value;
 
   bool get _selecting => _selected.isNotEmpty;
 
@@ -254,10 +248,8 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   void _copyOrCut(bool cut) {
-    setState(() {
-      _clip = _Clip(_selected.toList(), cut);
-      _selected.clear();
-    });
+    clipFiles(_selected.toList(), cut: cut);
+    setState(() => _selected.clear());
     _snack(cut
         ? 'Now tap Paste and pick the folder to move to'
         : 'Now tap Paste and pick the folder to copy to');
@@ -274,27 +266,18 @@ class _DocumentsPageState extends State<DocumentsPage>
       ),
     );
     if (dest == null || !mounted) return;
-    var done = 0;
-    String? problem;
-    await _busy(clip.cut ? 'Moving...' : 'Copying...', () async {
-      for (final p in clip.paths) {
-        try {
-          clip.cut ? await moveInto(p, dest) : await copyInto(p, dest);
-          done++;
-        } on FileSystemException catch (e) {
-          problem = e.message;
-        } catch (_) {}
-      }
-    });
+    final report = await _busy(clip.cut ? 'Moving...' : 'Copying...',
+        () => pasteClipboardInto(context, dest));
     if (!mounted) return;
-    setState(() => _clip = null);
+    setState(() {});
     await _scan();
     if (!mounted) return;
     final verb = clip.cut ? 'moved' : 'copied';
-    _snack(done == clip.paths.length
+    final done = report.pasted.length;
+    _snack(report.ok
         ? '$done file(s) $verb to ${baseName(dest)}'
-        : '${clip.paths.length - done} file(s) not $verb${problem != null ? ': $problem' : ''}',
-        brief: done == clip.paths.length);
+        : '$done $verb, ${report.notes.length} not: ${report.notes.first}',
+        brief: report.ok);
   }
 
   void _menu(DocFile d) {
@@ -326,12 +309,12 @@ class _DocumentsPageState extends State<DocumentsPage>
                     () => startConvert(context, d.path, onShowFolder: (f) => Navigator.of(context).pop(f))),
               item(Icons.share, 'Share', () => _share([d.path])),
               item(Icons.copy, 'Copy', () {
-                setState(() => _clip = _Clip([d.path], false));
-                _snack('Now tap Paste and pick the folder to copy to');
+                clipFiles([d.path], cut: false);
+                _snack('Copied. Open the folder you want and tap Paste');
               }),
               item(Icons.content_cut, 'Cut', () {
-                setState(() => _clip = _Clip([d.path], true));
-                _snack('Now tap Paste and pick the folder to move to');
+                clipFiles([d.path], cut: true);
+                _snack('Cut. Open the folder you want and tap Paste');
               }),
               item(Icons.folder_open, 'Show in folder', () => Navigator.of(context).pop(d.folder)),
               item(Icons.delete_outline, 'Delete', () => _delete(d)),
@@ -502,32 +485,7 @@ const ReportAction(),
         ),
         bottomNavigationBar: _selecting
             ? BottomSelectionPill(actions: _selActions())
-            : clip == null
-                ? null
-                : SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${clip.paths.length} file(s) ready to ${clip.cut ? 'move' : 'copy'}',
-                              style: Theme.of(context).textTheme.bodySmall,
-                            ),
-                          ),
-                          TextButton(
-                            onPressed: () => setState(() => _clip = null),
-                            child: const Text('Cancel'),
-                          ),
-                          FilledButton.icon(
-                            onPressed: _paste,
-                            icon: const Icon(Icons.content_paste, size: 18),
-                            label: const Text('Paste'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
+            : ClipboardBar(onPaste: _paste),
       ),
     );
   }
