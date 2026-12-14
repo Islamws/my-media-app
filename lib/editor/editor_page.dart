@@ -10,6 +10,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:share_plus/share_plus.dart';
 import '../library.dart' show player, musicLibrary, Track;
+import '../media_texture.dart';
 import '../video_player_page.dart';
 import 'editor_home.dart';
 import 'editor_model.dart';
@@ -973,14 +974,14 @@ const ReportAction(),
                 clip: c,
                 clipStart: _p.clipStart(i),
                 time: _time,
+                // The player's texture drawn directly: media_kit's Video widget
+                // hides itself until the player reports a size, and when that
+                // report never arrives the preview is simply black. This is the
+                // same fix the peek card and the cut screen already carry.
                 fallback: _loadedVideo?.$1 == c.path
-                    ? Video(
-                        controller: _vc,
-                        controls: NoVideoControls,
-                        fit: BoxFit.fill)
+                    ? MediaTexture(controller: _vc, tag: 'editor-scrub')
                     : const SizedBox.expand())
-            : Video(
-                controller: _vc, controls: NoVideoControls, fit: BoxFit.fill);
+            : MediaTexture(controller: _vc, tag: 'editor-preview');
     v = SizedBox(width: w, height: h, child: v);
     if (c.flipH || c.flipV) {
       v = Transform(
