@@ -1380,7 +1380,11 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   late int _index = widget.index;
   bool _showBars = true;
   bool _zoomed = false;
-  int _fingers = 0;
+  /// The pointers on screen right now, by id. A count that only ever goes up
+  /// on a missed "up" would lock the pager, which is exactly the "it only
+  /// works on the third swipe" report.
+  final Set<int> _pointers = {};
+  bool get _twoFingers => _pointers.length >= 2;
   Timer? _slideshow;
   final Map<String, TransformationController> _zoom = {};
 
@@ -1600,6 +1604,19 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     }
   }
 
+  /// Lets go of the drag: snaps to the nearest photo, or on to the next one
+  /// when the finger was moving fast, which is what a swipe is.
+  void _settlePage(double velocity) {
+    if (!_pages.hasClients) return;
+    final page = _pages.page ?? _index.toDouble();
+    var target = page.round();
+    if (velocity < -300) target = page.floor() + 1;
+    if (velocity > 300) target = page.ceil() - 1;
+    target = target.clamp(0, _photos.length - 1);
+    _pages.animateToPage(target,
+        duration: const Duration(milliseconds: 220), curve: Curves.easeOutCubic);
+  }
+
   void _showInfo() {
     showModalBottomSheet(
       context: context,
@@ -1619,21 +1636,48 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
           // Count fingers on screen: with two or more, the pager stops
           // swiping so the pinch goes to the zoom instead.
           Listener(
-            onPointerDown: (_) => setState(() => _fingers++),
-            onPointerUp: (_) =>
-                setState(() => _fingers = _fingers > 0 ? _fingers - 1 : 0),
-            onPointerCancel: (_) =>
-                setState(() => _fingers = _fingers > 0 ? _fingers - 1 : 0),
+            onPointerDown: (e) {
+              if (_pointers.add(e.pointer)) setState(() {});
+            },
+            onPointerUp: (e) {
+              if (_pointers.remove(e.pointer)) setState(() {});
+            },
+            onPointerCancel: (e) {
+              if (_pointers.remove(e.pointer)) setState(() {});
+            },
             child: LayoutBuilder(
-              builder: (context, box) => PageView.builder(
+              builder: (context, box) => GestureDetector(
+                // Only when the photo is at its own size: a zoomed photo pans
+                // instead of turning the page.
+                onHorizontalDragStart:
+                    _zoomed || _twoFingers || _vertical ? null : (_) {},
+                onHorizontalDragUpdate: _zoomed || _twoFingers || _vertical
+                    ? null
+                    : (d) => _pages.jumpTo((_pages.offset - d.delta.dx)
+                        .clamp(0.0, _pages.position.maxScrollExtent)),
+                onHorizontalDragEnd: _zoomed || _twoFingers || _vertical
+                    ? null
+                    : (d) => _settlePage(d.primaryVelocity ?? 0),
+                onVerticalDragStart:
+                    _zoomed || _twoFingers || !_vertical ? null : (_) {},
+                onVerticalDragUpdate: _zoomed || _twoFingers || !_vertical
+                    ? null
+                    : (d) => _pages.jumpTo(
+                        (_pages.offset - d.delta.dy).clamp(0.0, _pages.position.maxScrollExtent)),
+                onVerticalDragEnd: _zoomed || _twoFingers || !_vertical
+                    ? null
+                    : (d) => _settlePage(d.primaryVelocity ?? 0),
+                child: PageView.builder(
                 key: ObjectKey(_pages),
                 controller: _pages,
                 // Side to side by default; up and down if he picks it in the
                 // viewer's menu.
                 scrollDirection: _vertical ? Axis.vertical : Axis.horizontal,
-                physics: (_zoomed || _fingers >= 2)
-                    ? const NeverScrollableScrollPhysics()
-                    : const PageScrollPhysics(),
+                // The pager never competes in the gesture arena: the photo's
+                // own zoom and pan recognisers used to win a sideways drag,
+                // which is why a swipe only worked on the third try. Dragging
+                // is handled above and moves the pager itself.
+                physics: const NeverScrollableScrollPhysics(),
                 itemCount: _photos.length,
                 onPageChanged: (i) {
                   activityProfile.record('Photos', baseName(_photos[i].path), opened: true);
@@ -1648,10 +1692,18 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                   final path = _photos[i].path;
                   final zoom = _zoomFor(path);
                   return GestureDetector(
+                    // Opaque, because the photo underneath takes no pointers
+                    // until it is zoomed: taps still have to reach this.
+                    behavior: HitTestBehavior.opaque,
                     onTap: _onTap,
                     onDoubleTapDown: (d) => tapAt = d,
                     onDoubleTap: () => _onDoubleTap(path, tapAt, box.biggest),
-                    child: InteractiveViewer(
+                    // At its own size the photo takes no gestures at all, so
+                    // nothing can win the sideways drag before the pager.
+                    // Once it is zoomed it takes them all, and pans.
+                    child: IgnorePointer(
+                      ignoring: !_zoomed,
+                      child: InteractiveViewer(
                       transformationController: zoom,
                       minScale: 1,
                       maxScale: 6,
@@ -1680,8 +1732,10 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                         ),
                       ),
                     ),
+                    ),
                   );
                 },
+                ),
               ),
             ),
           ),

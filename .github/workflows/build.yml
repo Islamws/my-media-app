@@ -127,6 +127,8 @@ jobs:
         run: flutter test test/cut_guard_test.dart
       - name: Video actions bar
         run: flutter test test/video_actions_bar_test.dart
+      - name: Photo swiping
+        run: flutter test test/photo_swipe_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.
