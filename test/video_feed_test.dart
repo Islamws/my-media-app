@@ -165,6 +165,22 @@ void main() {
     expect(find.text('3 / 3'), findsOneWidget);
   });
 
+  testWidgets('a landscape clip sits on the app background, not on black bands',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: VideoFeedPage(
+        paths: const ['/v/wide.mp4'],
+        index: 0,
+        playerFactory: _FakePlayer.new,
+        onOpenPlayer: (_) {},
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
+    expect(scaffold.backgroundColor, Colors.transparent,
+        reason: 'black above and below a landscape clip reads as a broken page');
+  });
+
   testWidgets('one video is still a feed, with no swipe hint', (tester) async {
     final fake = _FakePlayer();
     await tester.pumpWidget(MaterialApp(

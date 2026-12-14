@@ -317,7 +317,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
     final custom = widget.cover?.call(context, i);
     if (custom != null) return custom;
     return ColoredBox(
-      color: Colors.black,
+      color: Colors.transparent,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -331,7 +331,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white38, fontSize: 15),
+                style: const TextStyle(color: Colors.white54, fontSize: 15),
               ),
             ),
           ],
@@ -343,8 +343,11 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
   @override
   Widget build(BuildContext context) {
     final total = widget.paths.length;
+    // The video sits at its own shape on the app's own background, the way the
+    // long-press card did. Black bands above and below a landscape clip read as
+    // a broken page, not as a player.
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: Colors.transparent,
       body: Stack(
         children: [
           PageView.builder(
