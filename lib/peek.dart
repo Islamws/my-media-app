@@ -368,6 +368,10 @@ class _VideoPeekState extends State<_VideoPeek> {
   /// the picture has not moved yet, so the poster stays until this advances.
   int _posMs = 0;
   bool _restarted = false;
+  /// The second attempt draws without the hardware path. A player that never
+  /// moves off position zero has usually got no usable output, and this is the
+  /// other output to try.
+  bool _software = false;
   int _gen = 0;
   Timer? _playCheck;
   final List<StreamSubscription> _subs = [];
@@ -387,7 +391,7 @@ class _VideoPeekState extends State<_VideoPeek> {
     try {
       final player = mk.Player();
       _player = player;
-      _controller = VideoController(player);
+      _controller = _controllerFor(player);
       WidgetsBinding.instance.addPostFrameCallback((_) => _start());
     } catch (_) {
       _failed = true;
@@ -408,13 +412,25 @@ class _VideoPeekState extends State<_VideoPeek> {
       // surface that never arrives must not hold playback hostage, and it
       // attaches on its own when it is ready. The wait is bounded for the same
       // reason.
+      // The surface has to exist before the file is opened. A player opened
+      // without one reports playing, knows the file's length, and then sits at
+      // position zero forever because it has nowhere to put a frame.
       try {
         await controller?.platform.future
-            .timeout(const Duration(milliseconds: 1500));
-        _log('surface ready id=${controller?.id.value} rect=${controller?.rect.value}');
+            .timeout(const Duration(milliseconds: 4000));
       } catch (e) {
-        _log('surface not ready yet: $e');
+        _log('surface slow: $e');
       }
+      var waited = 0;
+      while (mounted &&
+          gen == _gen &&
+          (_controller?.id.value == null || _controller?.rect.value == null) &&
+          waited < 4000) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        waited += 100;
+      }
+      _log('surface ready id=${controller?.id.value} '
+          'rect=${controller?.rect.value} after ${waited}ms');
       if (!mounted || gen != _gen) return;
       _log('poster ${_poster.isEmpty ? 'none' : 'shown'}, opening now');
       _subs.add(player.stream.error.listen((e) {
@@ -444,6 +460,25 @@ class _VideoPeekState extends State<_VideoPeek> {
       // leaves a still frame and no sound. Keep asking on a short leash until
       // the player says it is running.
       _keepPlaying();
+      // A seek is the cheapest way to make a stuck player re-evaluate its
+      // output; it also moves a file that opened on a frame it cannot show.
+      Future<void>.delayed(const Duration(milliseconds: 1500), () {
+        if (!mounted || gen != _gen) return;
+        if (player.state.position.inMilliseconds == 0 && player.state.playing) {
+          _log('still at zero after 1.5s, nudging with a seek');
+          player.seek(const Duration(milliseconds: 1));
+        }
+      });
+      // Four seconds with the picture still at zero is not a slow file: it is
+      // a player with no working output. Rebuild it on the other one.
+      Future<void>.delayed(const Duration(seconds: 4), () {
+        if (!mounted || gen != _gen) return;
+        if (_software) return;
+        if (player.state.position.inMilliseconds == 0 && player.state.playing) {
+          _log('still at zero after 4s, retrying without hardware rendering');
+          _restart(software: true);
+        }
+      });
       for (final ms in [800, 2000, 4000]) {
         Future<void>.delayed(Duration(milliseconds: ms), () {
           if (!mounted) return;
@@ -496,10 +531,18 @@ class _VideoPeekState extends State<_VideoPeek> {
     });
   }
 
-  Future<void> _restart() async {
+  VideoController _controllerFor(mk.Player player) => VideoController(
+        player,
+        configuration:
+            VideoControllerConfiguration(enableHardwareAcceleration: !_software),
+      );
+
+  Future<void> _restart({bool software = false}) async {
     if (_restarted) return;
     _restarted = true;
-    _log('restart: still not playing, building a new surface');
+    if (software) _software = true;
+    _log('restart: still not playing, building a new surface '
+        '(software=$_software)');
     _playCheck?.cancel();
     final old = _player;
     _player = null;
@@ -511,7 +554,7 @@ class _VideoPeekState extends State<_VideoPeek> {
     final player = mk.Player();
     setState(() {
       _player = player;
-      _controller = VideoController(player);
+      _controller = _controllerFor(player);
     });
     await _start();
   }
@@ -553,6 +596,10 @@ class _VideoPeekState extends State<_VideoPeek> {
     final video = controller == null || _failed
         ? null
         : Video(
+            // A fresh widget for a fresh controller: media_kit's Video binds
+            // its subscriptions when it is created, so swapping the controller
+            // under it would leave it listening to the old player.
+            key: ObjectKey(controller),
             controller: controller,
             controls: NoVideoControls,
             fit: BoxFit.cover,
