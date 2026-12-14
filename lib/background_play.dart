@@ -1,5 +1,8 @@
 import 'diagnostics.dart';
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'package:path_provider/path_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -320,4 +323,145 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
       ),
     );
   }
+}
+
+/// Asks the phone for the two things a media session needs: the notification
+/// permission (Android 13 and up), and being left alone by battery management.
+Future<void> askForBackgroundPlayback() async {
+  try {
+    await _ch.invokeMethod('requestNotifications');
+  } catch (_) {
+    // Not on Android, or an older build: ask the way the app asks for other
+    // permissions so the flow still does something.
+    try {
+      await Permission.notification.request();
+    } catch (_) {}
+  }
+  try {
+    await _ch.invokeMethod<String>('requestBatteryExempt');
+  } catch (_) {
+    try {
+      await Permission.ignoreBatteryOptimizations.request();
+    } catch (_) {}
+  }
+}
+
+/// True when the music is missing something it needs to survive the screen
+/// going off. Kept separate and pure so the decision can be tested.
+bool needsBackgroundPrompt({required bool exempt, required bool notifications}) =>
+    !exempt || !notifications;
+
+File? _offerFile;
+bool _askedThisRun = false;
+
+Future<bool> _alreadyOffered() async {
+  try {
+    _offerFile ??= File(
+        '${(await getApplicationSupportDirectory()).path}/background.json');
+    if (!await _offerFile!.exists()) return false;
+    final j = jsonDecode(await _offerFile!.readAsString()) as Map;
+    return j['offered'] == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> _markOffered() async {
+  try {
+    _offerFile ??= File(
+        '${(await getApplicationSupportDirectory()).path}/background.json');
+    await _offerFile!.writeAsString(jsonEncode({'offered': true}));
+  } catch (_) {}
+}
+
+/// Once, and only when something is actually missing: offered from the Music
+/// tab when a song starts, never on launch and never twice.
+Future<void> offerBackgroundHelp(BuildContext context) async {
+  if (_askedThisRun) return;
+  _askedThisRun = true;
+  final exempt = await ignoringBattery();
+  final notifications = await notificationsOn();
+  if (!needsBackgroundPrompt(exempt: exempt, notifications: notifications)) return;
+  if (await _alreadyOffered()) return;
+  await _markOffered();
+  if (!context.mounted) return;
+  await _showBackgroundOffer(context,
+      missingBattery: !exempt, missingNotifications: !notifications);
+}
+
+/// For the test only: the same sheet, with what is missing named.
+Future<void> showBackgroundOfferForTest(BuildContext context,
+        {required bool missingBattery, required bool missingNotifications}) =>
+    _showBackgroundOffer(context,
+        missingBattery: missingBattery, missingNotifications: missingNotifications);
+
+Future<void> _showBackgroundOffer(BuildContext context,
+    {required bool missingBattery, required bool missingNotifications}) {
+  final scheme = Theme.of(context).colorScheme;
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (ctx) => SafeArea(
+      child: SingleChildScrollView(
+        child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(children: [
+              Icon(Icons.headphones, color: scheme.primary),
+              const SizedBox(width: 10),
+              const Expanded(
+                child: Text('Keep the music playing',
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Text(
+              [
+                'When the screen goes off, this phone is allowed to stop apps '
+                    'that are playing music.',
+                if (missingNotifications)
+                  'It also needs to show a notification with the play controls, '
+                      'which Android 13 and newer ask permission for.',
+                if (missingBattery)
+                  'Allowing the app to run in the background is what keeps the '
+                      'song going with the screen locked.',
+              ].join(' '),
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await askForBackgroundPlayback();
+              },
+              icon: const Icon(Icons.check),
+              label: const Text('Allow'),
+            ),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Not now'),
+                ),
+              ),
+              Expanded(
+                child: TextButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    openBackgroundHelp(context);
+                  },
+                  child: const Text('What else can stop it'),
+                ),
+              ),
+            ]),
+          ],
+        ),
+      ),
+      ),
+    ),
+  );
 }

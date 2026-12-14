@@ -698,6 +698,36 @@ __OPEN_WITH_MIMES__
     /// Opens the phone maker's "auto-launch / run in background" screen
     /// (Honor, Huawei, Xiaomi, Oppo, Vivo, Samsung...). Falls back to the
     /// app's own settings page.
+    /// The system's own "let this app run in the background" question. Some
+    /// phones have removed that dialog, so a refusal falls back to the maker's
+    /// battery screen rather than doing nothing.
+    private fun requestBatteryExempt(): String {
+        return try {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (pm.isIgnoringBatteryOptimizations(packageName)) return "already"
+            val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName"))
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(i)
+            "asked"
+        } catch (e: Exception) {
+            try { openAppLaunch() } catch (_: Exception) { }
+            "settings"
+        }
+    }
+
+    /// The Android 13 notification permission, asked from inside the app: a
+    /// media session with no notification is a service the system is free to
+    /// stop, so this is part of keeping the music alive.
+    private fun requestNotifications() {
+        if (Build.VERSION.SDK_INT < 33) return
+        try {
+            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED) return
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 4311)
+        } catch (e: Exception) { }
+    }
+
     private fun openAppLaunch(): String {
         val screens = listOf(
             ComponentName("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
@@ -1059,6 +1089,11 @@ __OPEN_WITH_MIMES__
                         result.success(pm.isIgnoringBatteryOptimizations(packageName))
                     }
                     "openAppLaunch" -> result.success(openAppLaunch())
+                    "requestBatteryExempt" -> result.success(requestBatteryExempt())
+                    "requestNotifications" -> {
+                        requestNotifications()
+                        result.success(true)
+                    }
                     "notificationsOn" -> result.success(notificationsOn())
                     "musicDiag" -> result.success(musicDiag())
                     "testNotification" -> result.success(testNotification())
