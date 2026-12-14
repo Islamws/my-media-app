@@ -525,7 +525,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
     clipFiles(paths, cut: true);
     final report = await _busy('Moving...', () => pasteClipboardInto(context, dir));
     if (!mounted) return;
-    setState(() {});
+    setState(() {
+      if ((report?.pasted.isNotEmpty ?? false)) _selected.clear();
+    });
     await _load(keepScroll: true);
     final done = report?.pasted.length ?? 0;
     final notes = report?.notes ?? const <String>[];
@@ -1170,7 +1172,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
     return DraggableTile(
       paths: paths,
       label: e.name,
-      onHoldWithoutMove: onLong,
+      // The same press both selects and lifts: the tile is highlighted while
+      // it follows the finger, and stays selected if he puts it back down.
+      onLift: () {
+        if (!_selected.contains(e.path)) onLong();
+      },
       onDraggingChanged: (on) {
         if (!mounted) return;
         setState(() => _dragging = on);

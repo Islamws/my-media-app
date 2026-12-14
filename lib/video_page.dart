@@ -22,7 +22,6 @@ import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
-import 'drag_drop.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -366,10 +365,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               ],
             ),
           );
-          return FolderDropTarget(
-            onDrop: (paths) => _dropVideos(dirs[i], paths),
-            child: tile,
-          );
+          return tile;
         },
       );
       if (resume == null) return grid;
@@ -464,10 +460,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           final on = _sel.contains(f.path);
           // Holding a video picks it up; letting go without dropping it does
           // what a long press did before.
-          final carried = selecting && on ? _sel.toList() : [f.path];
           final tile = InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => tap(i),
+            onLongPress: () => longPress(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -499,13 +495,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               ],
             ),
           );
-          return DraggableTile(
-            paths: carried,
-            label: titleOf(f.path),
-            icon: Icons.movie,
-            onHoldWithoutMove: () => longPress(i),
-            child: tile,
-          );
+          return tile;
         },
       );
     }
@@ -640,14 +630,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     _snack(report.ok
         ? '${report.pasted.length} $verb to ${baseName(dest)}'
         : '${report.pasted.length} $verb, ${report.notes.length} skipped');
-  }
-
-  /// A video or a batch dropped on a folder is a move, and it goes through
-  /// the same paste path so a taken name still asks first.
-  Future<void> _dropVideos(String dest, List<String> paths) async {
-    clipFiles(paths, cut: true);
-    await _pasteVideos(dest);
-    if (mounted) setState(_sel.clear);
   }
 
   void _open(String? dir) {

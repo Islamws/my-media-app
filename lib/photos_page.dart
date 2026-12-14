@@ -18,7 +18,6 @@ import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'file_ops.dart';
 import 'file_clipboard.dart';
-import 'drag_drop.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
@@ -922,11 +921,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             ],
           ),
         );
-        if (f.path == allPhotosKey) return tile;
-        return FolderDropTarget(
-          onDrop: (paths) => _dropInto(f.path, paths),
-          child: tile,
-        );
+        return tile;
       },
     );
   }
@@ -1030,15 +1025,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final sel = _selected.contains(path);
         // Holding a photo picks it up; letting go without dropping it opens
         // the peek, which is what a long press did before.
-        final carried = _selecting && sel ? _selected.toList() : [path];
-        return DraggableTile(
-          paths: carried,
-          label: baseName(path),
-          icon: Icons.photo,
-          onHoldWithoutMove: () => _selecting ? _toggle(path) : peek(photo),
-          child: GestureDetector(
-            onTap: () => open(i),
-            child: LayoutBuilder(
+        return GestureDetector(
+          onLongPress: () => _selecting ? _toggle(path) : peek(photo),
+          onTap: () => open(i),
+          child: LayoutBuilder(
             builder: (_, box) => ClipRRect(
               borderRadius: BorderRadius.circular(v.radiusFor(box.maxWidth)),
               child: Stack(
@@ -1059,18 +1049,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               ),
             ),
           ),
-          ),
         );
       },
     );
-  }
-
-  /// A photo or a batch dropped on a folder is a move, and it goes through
-  /// the same paste path so a taken name still asks first.
-  Future<void> _dropInto(String dest, List<String> paths) async {
-    clipFiles(paths, cut: true);
-    await _pastePhotos(dest);
-    if (mounted) setState(() => _selected.clear());
   }
 
   /// The buttons shown in the bar above the tabs while selecting.

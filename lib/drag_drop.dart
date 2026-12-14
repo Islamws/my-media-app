@@ -16,9 +16,17 @@ class DraggableTile extends StatelessWidget {
   final List<String> paths;
   final Widget child;
 
-  /// Called when the tile was held but not dropped anywhere, which is the
-  /// gesture that selects it (or opens the peek).
-  final VoidCallback onHoldWithoutMove;
+  /// Called the moment the tile leaves the surface, before the finger has
+  /// moved anywhere. This is what selects it: the same press both selects and
+  /// lifts, so the tile is highlighted while it follows the finger.
+  final VoidCallback? onLift;
+
+  /// Called when a folder took the drop, so the screen can clear the selection
+  /// that the lift started.
+  final VoidCallback? onDropped;
+
+  /// Called when the tile was held, lifted, and put down on nothing.
+  final VoidCallback? onHoldWithoutMove;
 
   /// Told when a drag starts and ends, so a screen can scroll a long folder
   /// while a drag is live.
@@ -31,7 +39,9 @@ class DraggableTile extends StatelessWidget {
     super.key,
     required this.paths,
     required this.child,
-    required this.onHoldWithoutMove,
+    this.onLift,
+    this.onDropped,
+    this.onHoldWithoutMove,
     this.onDraggingChanged,
     this.label = '',
     this.icon = Icons.insert_drive_file,
@@ -69,10 +79,17 @@ class DraggableTile extends StatelessWidget {
         ),
       ),
       childWhenDragging: Opacity(opacity: 0.35, child: child),
-      onDragStarted: () => onDraggingChanged?.call(true),
+      onDragStarted: () {
+        onDraggingChanged?.call(true);
+        onLift?.call();
+      },
       onDragEnd: (details) {
         onDraggingChanged?.call(false);
-        if (!details.wasAccepted) onHoldWithoutMove();
+        if (details.wasAccepted) {
+          onDropped?.call();
+        } else {
+          onHoldWithoutMove?.call();
+        }
       },
       child: child,
     );
