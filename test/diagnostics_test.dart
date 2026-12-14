@@ -26,6 +26,42 @@ void main() {
     expect(text, isNot(contains('line 0\n')));
   });
 
+
+  test('a report carries no paths, no file links and no tokens', () {
+    const raw = 'cut failed for /storage/emulated/0/DCIM/Camera/VID_2024.mp4\n'
+        'content://media/external/video/media/4412 would not open\n'
+        'file:///data/user/0/com.example/cache/thumb.jpg missing\n'
+        'GET https://cdn.example.com/a/b.jpg?token=SECRET123&sig=abc failed\n'
+        'upload key=ABCDEF123 rejected\n'
+        'opened /storage/emulated/0/Private Videos\n'
+        'error type: FileSystemException, after 1200ms\n';
+    final clean = sanitizeReport(raw);
+    expect(clean, contains('VID_2024.mp4'), reason: 'the last part still helps');
+    expect(clean, isNot(contains('/storage')));
+    expect(clean, isNot(contains('content://')));
+    expect(clean, isNot(contains('file://')));
+    expect(clean, isNot(contains('SECRET123')));
+    expect(clean, isNot(contains('ABCDEF123')));
+    expect(clean, isNot(contains('Private Videos')));
+    expect(clean, contains('<hidden link>'));
+    expect(clean, contains('<folder>'));
+    expect(clean, contains('https://cdn.example.com/a/b.jpg'));
+    // The parts that actually diagnose a bug survive.
+    expect(clean, contains('FileSystemException'));
+    expect(clean, contains('1200ms'));
+    expect(clean, contains('cut failed for'));
+  });
+
+  test('the report the sheet shows is already clean', () async {
+    ErrorLog.entries.clear();
+    RecentActions.lines.clear();
+    DebugLog.lines.clear();
+    ErrorLog.add('open /storage/emulated/0/DCIM/holiday.jpg failed');
+    final text = await diagnosticsText();
+    expect(text, isNot(contains('/storage/emulated/0')));
+    expect(text, contains('holiday.jpg'));
+  });
+
   test('the errors are a ring buffer, newest kept', () {
     ErrorLog.entries.clear();
     for (var i = 0; i < 80; i++) {

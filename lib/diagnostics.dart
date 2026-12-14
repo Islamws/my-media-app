@@ -149,6 +149,46 @@ class RecentActionsObserver extends NavigatorObserver {
 
 final recentActionsObserver = RecentActionsObserver();
 
+/// A report is meant to be pasted into a chat, and the same APK is shared with
+/// friends, so the text must be safe by construction: no paths, no file or
+/// content links, no tokens. What is left is what actually diagnoses a bug -
+/// which part spoke, what kind of error, the message, and when.
+String sanitizeReport(String raw) {
+  var out = raw;
+
+  // Links to a place on the phone. Nothing about them helps a diagnosis.
+  out = out.replaceAll(
+      RegExp(r'\b(?:content|file|android\.resource)://\S*'), '<hidden link>');
+
+  // A web link keeps the host but loses everything after the question mark,
+  // which is where signatures and tokens ride.
+  out = out.replaceAllMapped(RegExp(r'https?://\S+'), (m) {
+    final url = m.group(0)!;
+    final q = url.indexOf('?');
+    return q < 0 ? url : url.substring(0, q);
+  });
+
+  // A token that is spelled out without a link around it.
+  out = out.replaceAll(
+      RegExp(
+          r'(?<=[?&\s])(token|access_token|auth|sig|signature|key|password)=[^&\s]+',
+          caseSensitive: false),
+      r'\1=<hidden>');
+
+  // Absolute paths keep their last part, so the report still says what kind of
+  // file failed, not where it lives. A folder name is dropped whole, because
+  // the folder is the private part.
+  out = out.replaceAllMapped(
+      RegExp(r'(?<![\w:/])/(?:[\w.\-]+/)*([\w.\-]+)'), (m) {
+    final last = m.group(1)!;
+    final dot = last.lastIndexOf('.');
+    final isFile = dot > 0 && dot < last.length - 1 && last.length - dot <= 9;
+    return isFile ? last : '<folder>';
+  });
+
+  return out;
+}
+
 /// What the sheet shows: the phone and the build first, then the errors, then
 /// the app's own recent log lines as context.
 Future<String> diagnosticsText() async {
@@ -188,7 +228,7 @@ Future<String> diagnosticsText() async {
       ..writeln('Recent activity (oldest of these first):')
       ..writeln(recent.join('\n'));
   }
-  return buffer.toString();
+  return sanitizeReport(buffer.toString());
 }
 
 Future<void> showDiagnostics(BuildContext context) async {
@@ -224,7 +264,9 @@ class DiagnosticsSheet extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurface)),
             const SizedBox(height: 4),
-            Text('The phone and build are at the top. Copy it into a message.',
+            Text(
+                'The phone and build are at the top. Paths, file links and tokens are '
+                'stripped out, so it is safe to paste anywhere.',
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             const SizedBox(height: 10),
             ConstrainedBox(
