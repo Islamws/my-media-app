@@ -142,7 +142,7 @@ Future<void> setRingtoneFlow(BuildContext context, String path, String type) asy
         builder: (ctx) => AlertDialog(
           title: const Text('Allow changing the ringtone'),
           content: const Text(
-              'Android needs you to allow "Modify system settings" for All in One once.\n\n'
+              'Android needs you to allow "Modify system settings" for Mediora once.\n\n'
               'Turn it on in the next screen, then come back and try again.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),

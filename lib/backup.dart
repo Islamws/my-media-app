@@ -137,7 +137,7 @@ Future<({int playlists, int stars, String? error})> _read(File file) async {
   try {
     final j = jsonDecode(await file.readAsString());
     if (j is! Map || j['kind'] != backupKind) {
-      return (playlists: 0, stars: 0, error: 'Not an All-in-One backup');
+      return (playlists: 0, stars: 0, error: 'Not a Mediora backup');
     }
     final stores = j['stores'];
     if (stores is! Map) {
@@ -177,7 +177,7 @@ Future<ImportResult> importBackup(File file, {bool merge = true}) async {
   try {
     final j = jsonDecode(await file.readAsString());
     if (j is! Map || j['kind'] != backupKind) {
-      return ImportResult(0, 0, error: 'Not an All-in-One backup');
+      return ImportResult(0, 0, error: 'Not a Mediora backup');
     }
     final version = j['version'];
     if (version is int && version > backupVersion) {

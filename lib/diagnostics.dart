@@ -199,7 +199,7 @@ Future<String> diagnosticsText() async {
   } catch (_) {}
 
   final buffer = StringBuffer()
-    ..writeln('All in One report')
+    ..writeln('Mediora report')
     ..writeln('Build: $version')
     ..writeln('Android: ${Platform.operatingSystemVersion}')
     ..writeln('Screen: ${Platform.numberOfProcessors} cores')
@@ -307,7 +307,7 @@ class DiagnosticsSheet extends StatelessWidget {
                     icon: const Icon(Icons.share_outlined, size: 18),
                     label: const Text('Share'),
                     onPressed: () => SharePlus.instance.share(
-                        ShareParams(text: text, subject: 'All in One report')),
+                        ShareParams(text: text, subject: 'Mediora report')),
                   ),
                 ),
               ],

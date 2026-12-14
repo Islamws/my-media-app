@@ -46,7 +46,7 @@ class _AboutPageState extends State<AboutPage> {
   }
 
   String get _deviceLine =>
-      'App: All in One $_version\nAndroid: ${Platform.operatingSystemVersion}';
+      'App: Mediora $_version\nAndroid: ${Platform.operatingSystemVersion}';
 
   Future<void> _report() async {
     final how = await showModalBottomSheet<String>(
@@ -70,11 +70,11 @@ class _AboutPageState extends State<AboutPage> {
       ),
     );
     if (how == null) return;
-    final text = 'Problem in All in One:\n\n\n---\n$_deviceLine';
+    final text = 'Problem in Mediora:\n\n\n---\n$_deviceLine';
     if (how == 'wa') {
       _open('https://wa.me/$_whatsapp?text=${Uri.encodeComponent(text)}');
     } else {
-      _open('mailto:$_email?subject=${Uri.encodeComponent('All in One - problem report')}'
+      _open('mailto:$_email?subject=${Uri.encodeComponent('Mediora - problem report')}'
           '&body=${Uri.encodeComponent(text)}');
     }
   }
@@ -84,12 +84,12 @@ class _AboutPageState extends State<AboutPage> {
     try {
       final apk = await const MethodChannel('allinone/photo').invokeMethod<String>('ownApk');
       if (apk == null) return;
-      final out = '${(await getTemporaryDirectory()).path}/All in One.apk';
+      final out = '${(await getTemporaryDirectory()).path}/Mediora.apk';
       await File(apk).copy(out);
       await SharePlus.instance.share(ShareParams(
         files: [XFile(out, mimeType: 'application/vnd.android.package-archive')],
-        text: 'All in One - music, videos, photos and files in one app.\n'
-            'Download: https://github.com/Islamws/my-media-app/releases/download/apk/All-in-One.apk',
+        text: 'Mediora - music, videos, photos and files in one app.\n'
+            'Download: https://github.com/Islamws/my-media-app/releases/download/apk/Mediora.apk',
       ));
     } catch (_) {
       if (mounted) {
@@ -146,7 +146,7 @@ class _AboutPageState extends State<AboutPage> {
             ),
           ),
           const SizedBox(height: 12),
-          Center(child: Text('All in One', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
+          Center(child: Text('Mediora', style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
           const SizedBox(height: 4),
           Center(
             child: GestureDetector(
@@ -224,7 +224,7 @@ class _AboutPageState extends State<AboutPage> {
               title: const Text('Email'),
               subtitle: const Text(_email),
               trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => _open('mailto:$_email?subject=${Uri.encodeComponent('All in One')}'),
+              onTap: () => _open('mailto:$_email?subject=${Uri.encodeComponent('Mediora')}'),
             ),
           ]),
 
@@ -246,7 +246,7 @@ class _AboutPageState extends State<AboutPage> {
               title: const Text('Open-source licenses'),
               onTap: () => showLicensePage(
                 context: context,
-                applicationName: 'All in One',
+                applicationName: 'Mediora',
                 applicationVersion: _version,
                 applicationLegalese: '© ${DateTime.now().year} $_devNameEn',
               ),

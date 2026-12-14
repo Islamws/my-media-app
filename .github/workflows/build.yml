@@ -182,11 +182,13 @@ jobs:
           zip -9 -q all-in-one-apk.zip All-in-One.apk
           unzip -tq all-in-one-apk.zip
           unzip -p all-in-one-apk.zip All-in-One.apk | cmp - All-in-One.apk
+          cp All-in-One.apk Mediora.apk
+          zip -9 -q mediora-apk.zip Mediora.apk
       - name: Publish APK and ZIP from main only
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view apk >/dev/null 2>&1 || gh release create apk --title "All in One - latest" --notes "Latest build"
-          gh release upload apk All-in-One.apk all-in-one-apk.zip --clobber
-          gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download the APK directly, or extract it from all-in-one-apk.zip before installing."
+          gh release view apk >/dev/null 2>&1 || gh release create apk --title "Mediora - latest" --notes "Latest build"
+          gh release upload apk Mediora.apk mediora-apk.zip All-in-One.apk all-in-one-apk.zip --clobber
+          gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download the APK directly, or extract it from mediora-apk.zip before installing." --title "Mediora - latest"

@@ -827,7 +827,7 @@ Future<String> makePdf(List<String> paths, String target,
 }
 
 Future<Uint8List> _buildPdf(List<Uint8List> pages, bool a4) async {
-  final doc = pw.Document(title: 'Photos', creator: 'All in One');
+  final doc = pw.Document(title: 'Photos', creator: 'Mediora');
   for (final b in pages) {
     final img = pw.MemoryImage(b);
     final w = (img.width ?? 1).toDouble();

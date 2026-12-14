@@ -63,7 +63,7 @@ class AllInOneApp extends StatelessWidget {
       builder: (context, _) {
         final custom = appLook.hasBackground;
         return MaterialApp(
-          title: 'All in One',
+          title: 'Mediora',
           debugShowCheckedModeBanner: false,
           navigatorObservers: [recentActionsObserver],
           theme: ThemeData(

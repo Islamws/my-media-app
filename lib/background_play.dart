@@ -154,7 +154,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
             IconButton(icon: const Icon(Icons.refresh), tooltip: 'Check again', onPressed: _refresh),
           ]),
           const SizedBox(height: 4),
-          line(d['appNotifications'] != false, 'Notifications for All in One are ${d['appNotifications'] == false ? 'OFF' : 'on'}'),
+          line(d['appNotifications'] != false, 'Notifications for Mediora are ${d['appNotifications'] == false ? 'OFF' : 'on'}'),
           if (d.containsKey('icon'))
             line(d['icon'] == true, 'Notification icon ${d['icon'] == true ? 'present' : 'MISSING'}'),
           if (d.containsKey('postPermission'))
@@ -256,7 +256,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
                     'with play / pause / next.'
                 : 'The music notification is turned off, so the song doesn\'t show in the notifications '
                     'or on the lock screen, and the phone thinks the app is idle and stops it. '
-                    'Tap the button and turn on notifications for All in One '
+                    'Tap the button and turn on notifications for Mediora '
                     '(also "Lock screen" and "Status bar" if your phone shows them).',
             _notif
                 ? null
@@ -297,10 +297,10 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
             3,
             _honor ? 'App launch: manage manually' : 'Allow running in the background',
             _honor
-                ? 'Tap the button. Find "All in One" in the list and turn its switch OFF '
+                ? 'Tap the button. Find "Mediora" in the list and turn its switch OFF '
                     '(that is "Manage automatically"). In the window that opens, turn ON all three: '
                     'Auto-launch, Secondary launch and Run in background, then tap OK.'
-                : 'Tap the button, find "All in One" and allow it to auto-start / run in the background '
+                : 'Tap the button, find "Mediora" and allow it to auto-start / run in the background '
                     '(on some phones: Battery ▸ Unrestricted).',
             FilledButton.icon(
               onPressed: _openLaunch,
@@ -312,7 +312,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
           step(
             4,
             'Lock the app in recent apps (optional)',
-            'Open the recent apps screen, pull down on All in One (or tap the lock icon) so the phone '
+            'Open the recent apps screen, pull down on Mediora (or tap the lock icon) so the phone '
                 'never clears it.',
             null,
           ),

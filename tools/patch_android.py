@@ -84,7 +84,7 @@ if '<!-- Open with files -->' not in s:
     # subsequent Open with intents go to onNewIntent on the existing activity.
     s = s[:activity.end()] + filters + s[activity.end():]
 
-s = re.sub(r'android:label="[^"]*"', 'android:label="All in One"', s, count=1)
+s = re.sub(r'android:label="[^"]*"', 'android:label="Mediora"', s, count=1)
 
 # Many internet radio stations stream over plain http, which Android blocks for
 # apps unless the app says otherwise. Android has no per-request opt-in, so the
@@ -193,7 +193,7 @@ open('android/app/src/main/res/layout/recent_widget.xml', 'w', encoding='utf-8')
 
 open('android/app/src/main/res/values/widget.xml', 'w', encoding='utf-8').write('''<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_title">All-in-One</string>
+    <string name="widget_title">Mediora</string>
     <string name="widget_empty">Nothing played yet. Open the app and play something.</string>
     <string name="widget_label">Recent media</string>
 
@@ -663,7 +663,7 @@ __OPEN_WITH_MIMES__
                 android.app.Notification.Builder(this, "com.islamws.all_in_one.music")
             else android.app.Notification.Builder(this)
             val n = b.setSmallIcon(R.drawable.ic_stat_music)
-                .setContentTitle("All in One")
+                .setContentTitle("Mediora")
                 .setContentText("Test: if you can see this, notifications work")
                 .setAutoCancel(true)
                 .build()
