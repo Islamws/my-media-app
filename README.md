@@ -23,11 +23,6 @@
 
 ---
 
-## Screenshots · صور من البرنامج
-
-<!-- SCREENSHOTS -->
-<p align="center"><i>Coming soon</i></p>
-
 ## Features · المميزات
 
 | | English | عربي |
