@@ -352,6 +352,23 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     });
   }
 
+  /// A tap in the middle pauses and plays. The controls come up with it, so
+  /// he can see what changed, and they stay up while it is paused.
+  void _onTap() {
+    if (playerTapAction(locked: _locked) == PlayerTap.controls) {
+      _toggleControls();
+      return;
+    }
+    final wasPlaying = _vp.state.playing;
+    _vp.playOrPause();
+    setState(() => _showControls = true);
+    if (wasPlaying) {
+      _scheduleHide();
+    } else {
+      _hideTimer?.cancel();
+    }
+  }
+
   void _toggleControls() {
     setState(() => _showControls = !_showControls);
     if (_showControls) _scheduleHide();
@@ -695,9 +712,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void _fingerUp(int pointer) {
     _zoomState.up(pointer);
     if (_zoomState.fingers.isNotEmpty) return;
-    if (_zoomState.zoom > 1.01) {
-      _flash('Zoom ${(_zoomState.zoom * 100).round()}%', icon: Icons.zoom_in_rounded);
-    } else if (_zoomState.zoom != 1 || _zoomState.offsetX != 0 || _zoomState.offsetY != 0) {
+    // No zoom readout: the picture is the feedback. Only a pinch that never
+    // happened still needs putting back.
+    if (_zoomState.zoom <= 1.01 &&
+        (_zoomState.zoom != 1 || _zoomState.offsetX != 0 || _zoomState.offsetY != 0)) {
       setState(_zoomState.reset);
     }
   }
@@ -705,7 +723,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void _resetZoom() {
     if (_zoomState.zoom == 1 && _zoomState.offsetX == 0 && _zoomState.offsetY == 0) return;
     setState(_zoomState.reset);
-    _flash('Zoom 100%', icon: Icons.zoom_out_rounded);
   }
 
   @override
@@ -750,7 +767,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onPointerCancel: (e) => _fingerUp(e.pointer),
                   child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _toggleControls,
+                  onTap: _onTap,
                                     onLongPressStart: _locked
                       ? null
                       : (_) {
@@ -1168,3 +1185,10 @@ class _BookmarkNameDialogState extends State<_BookmarkNameDialog> {
     actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(onPressed: _save, child: const Text('Save'))]);
 }
+
+/// What a single tap does. While the controls are locked, a tap only brings
+/// the controls back; everywhere else it pauses and plays.
+enum PlayerTap { togglePlayback, controls }
+
+PlayerTap playerTapAction({required bool locked}) =>
+    locked ? PlayerTap.controls : PlayerTap.togglePlayback;
