@@ -14,11 +14,9 @@ import 'video_folder_icons.dart';
 import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
-import 'delete_flow.dart';
 import 'diagnostics.dart';
 import 'global_search_page.dart';
-import 'peek.dart';
-import 'share_sheet.dart';
+import 'video_feed_page.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
 import 'sort_order.dart';
@@ -310,6 +308,25 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     )));
   }
 
+  /// A tap on a video opens it with nothing around it, and a swipe there
+  /// moves through the rest of this list, so browsing does not mean going back
+  /// to the grid for every clip. A tap on the playing video opens the player.
+  void _openFeed(List<VideoFile> sorted, int index) {
+    if (sorted.isEmpty || index < 0 || index >= sorted.length) return;
+    final v = videoView;
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VideoFeedPage(
+        paths: [for (final f in sorted) f.path],
+        index: index,
+        watchVersions: [for (final f in sorted) f.version],
+        cover: (_, i) => LayoutBuilder(
+          builder: (_, box) => VideoCover(v,
+              file: sorted[i], width: box.maxWidth, height: box.maxHeight),
+        ),
+      ),
+    ));
+  }
+
   /// Lengths for "longest first", filled from the poster cache the tiles
   /// already use, and filled in the background so a big folder never blocks.
   final Map<String, int> _lengths = {};
@@ -469,12 +486,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     // A tap plays the video in the full player, and a long press shows the same
     // peek card a photo gets. The feed is in the ⋮ sheet for now.
     void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
+    // A long press opens the feed: the card stays for photos, and this is
+    // the only way into the feed.
     void longPress(int i) {
       if (_sel.isNotEmpty) {
         _toggle(paths[i]);
         return;
       }
-      _peekVideo(sorted[i]);
+      _openFeed(sorted, i);
     }
     void menu(int i) => _openVideoActions([sorted[i]]);
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
@@ -567,33 +586,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   List<VideoFile> get _picked => [for (final f in _shown) if (_sel.contains(f.path)) f];
 
   void _clearSelection() { if (mounted) setState(_sel.clear); }
-
-  /// A quick look at one video with the actions under it, without leaving
-  /// the list.
-  void _peekVideo(VideoFile f) {
-    showMediaPeek(context,
-        path: f.path,
-        title: titleOf(f.path),
-        subtitle: niceSize(f.size),
-        video: true,
-        // The same five a photo gets, in the same order. Everything else is in
-        // More, which is the video action sheet.
-        actions: [
-          PeekAction(Icons.play_arrow_rounded, 'Play',
-              () => _playFile(_shown, f.path)),
-          PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
-          PeekAction(Icons.drive_file_rename_outline, 'Rename', () async {
-            if (await renameVideo(context, f.path)) {
-              videoLibrary.scan();
-            }
-          }),
-          PeekAction(Icons.delete_outline, 'Delete', () {
-            binPaths(context, [f.path],
-                afterDelete: (_) => videoLibrary.removeFiles([f.path]));
-          }, danger: true),
-        ],
-        onMore: () async => _openVideoActions([f]));
-  }
 
   void _openVideoActions(List<VideoFile> files) {
     if (files.isEmpty) return;
