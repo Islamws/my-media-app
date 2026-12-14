@@ -1,7 +1,10 @@
+import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'library.dart' show player;
 
@@ -12,16 +15,73 @@ const _userAgent =
     'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 '
     '(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
 
-/// Tells the app when the page starts playing, so our own music player can
-/// stop and the two never play over each other.
+/// Keeps the site believing it is on screen, so it does not pause the song
+/// when the app goes to the background or the screen is locked.
+const _visibleJs = '''
+(function () {
+  if (window.__aioVisible) return;
+  window.__aioVisible = true;
+  function prop(name, value) {
+    try {
+      Object.defineProperty(Document.prototype, name, { get: function () { return value; }, configurable: true });
+      Object.defineProperty(document, name, { get: function () { return value; }, configurable: true });
+    } catch (e) {}
+  }
+  prop('hidden', false);
+  prop('webkitHidden', false);
+  prop('visibilityState', 'visible');
+  prop('webkitVisibilityState', 'visible');
+  try { document.hasFocus = function () { return true; }; } catch (e) {}
+  var stop = function (e) { e.stopImmediatePropagation(); };
+  ['visibilitychange', 'webkitvisibilitychange', 'pagehide', 'freeze'].forEach(function (t) {
+    window.addEventListener(t, stop, true);
+    document.addEventListener(t, stop, true);
+  });
+  window.addEventListener('blur', function (e) { if (e.target === window) e.stopImmediatePropagation(); }, true);
+})();
+''';
+
+/// Tells the app when the page plays or pauses (with the song's name), so
+/// the background notification is right and our own player never plays at
+/// the same time. Also answers "Still listening?" by itself.
 const _hookJs = '''
 if (!window.__allInOne) {
   window.__allInOne = true;
-  document.addEventListener('play', function () {
-    AllInOne.postMessage('play');
-  }, true);
+  function info(state) {
+    var t = '', a = '';
+    try {
+      var m = navigator.mediaSession && navigator.mediaSession.metadata;
+      if (m) { t = m.title || ''; a = m.artist || ''; }
+    } catch (e) {}
+    AllInOne.postMessage(JSON.stringify({ s: state, t: t, a: a }));
+  }
+  document.addEventListener('play', function () { info('play'); }, true);
+  document.addEventListener('playing', function () { info('play'); }, true);
+  document.addEventListener('pause', function () { info('pause'); }, true);
+  document.addEventListener('ended', function () { info('pause'); }, true);
+  setInterval(function () {
+    var d = document.querySelector('ytmusic-you-there-renderer');
+    if (d) {
+      var b = d.querySelector('button, yt-button-renderer, tp-yt-paper-button');
+      if (b) b.click();
+    }
+    var v = document.querySelector('video');
+    if (v && !v.paused) info('play');
+  }, 5000);
 }
 ''';
+
+/// Play/Pause from the notification.
+const _toggleJs = '''
+(function () {
+  var b = document.querySelector('#play-pause-button');
+  if (b) { b.click(); return; }
+  var m = document.querySelector('video');
+  if (m) { if (m.paused) m.play(); else m.pause(); }
+})();
+''';
+
+const _bg = MethodChannel('allinone/ytbg');
 
 const _pauseJs =
     "document.querySelectorAll('video,audio').forEach(function(m){m.pause();});";
@@ -38,19 +98,35 @@ class YtMusicWebView extends StatefulWidget {
 
 class YtMusicWebViewState extends State<YtMusicWebView> {
   WebViewController? _web;
-  bool _hintHidden = false;
   int _progress = 0;
   bool _canGoBack = false;
   bool _failed = false;
   StreamSubscription<bool>? _playing;
+  bool _ytPlaying = false;
+  String _lastNote = '';
 
   @override
   void initState() {
     super.initState();
+    _bg.setMethodCallHandler((call) async {
+      if (call.method == 'toggle') {
+        await _web?.runJavaScript(_toggleJs).catchError((_) {});
+      } else if (call.method == 'stop') {
+        _ytPlaying = false;
+        _lastNote = '';
+        await _web?.runJavaScript(_pauseJs).catchError((_) {});
+      }
+    });
     if (widget.isActive) _start();
     // When our own player starts a song, pause YouTube Music.
     _playing = player.playingStream.listen((on) {
-      if (on) _web?.runJavaScript(_pauseJs).catchError((_) {});
+      if (!on) return;
+      _web?.runJavaScript(_pauseJs).catchError((_) {});
+      if (_ytPlaying || _lastNote.isNotEmpty) {
+        _ytPlaying = false;
+        _lastNote = '';
+        _bg.invokeMethod('stop').catchError((_) => null);
+      }
     });
   }
 
@@ -63,7 +139,30 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   @override
   void dispose() {
     _playing?.cancel();
+    _bg.setMethodCallHandler(null);
+    _bg.invokeMethod('stop').catchError((_) => null);
     super.dispose();
+  }
+
+  /// Shows / updates the notification that keeps the app awake in the
+  /// background while the site plays.
+  void _onPage(String msg) {
+    String state = msg, title = '', artist = '';
+    try {
+      final j = jsonDecode(msg) as Map;
+      state = j['s'] as String? ?? '';
+      title = j['t'] as String? ?? '';
+      artist = j['a'] as String? ?? '';
+    } catch (_) {}
+    final playing = state == 'play';
+    if (playing && player.playing) player.pause();
+    if (!playing && !_ytPlaying) return;
+    _ytPlaying = playing;
+    final note = '$playing|$title|$artist';
+    if (note == _lastNote) return;
+    _lastNote = note;
+    _bg.invokeMethod('update', {'title': title, 'artist': artist, 'playing': playing})
+        .catchError((_) => null);
   }
 
   /// Takes the site back to its home page.
@@ -82,17 +181,17 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setUserAgent(_userAgent)
       ..setBackgroundColor(Colors.black)
-      ..addJavaScriptChannel('AllInOne', onMessageReceived: (m) {
-        if (m.message == 'play' && player.playing) player.pause();
-      })
+      ..addJavaScriptChannel('AllInOne', onMessageReceived: (m) => _onPage(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) {
           if (mounted) setState(() => _progress = p);
         },
         onPageStarted: (_) {
+          c.runJavaScript(_visibleJs).catchError((_) {});
           if (mounted) setState(() => _failed = false);
         },
         onPageFinished: (_) {
+          c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
           _updateBack();
         },
@@ -109,6 +208,11 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
             : NavigationDecision.prevent,
       ))
       ..loadRequest(Uri.parse(_home));
+    // Let the page resume playing from the notification without a tap.
+    final android = c.platform;
+    if (android is AndroidWebViewController) {
+      android.setMediaPlaybackRequiresUserGesture(false);
+    }
     setState(() => _web = c);
   }
 
@@ -128,8 +232,6 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     if (web == null) return const SizedBox.shrink();
     return Column(
       children: [
-        if (!_hintHidden)
-          YtMusicBackgroundHint(onClose: () => setState(() => _hintHidden = true)),
         Expanded(child: _webArea(web)),
       ],
     );
@@ -190,8 +292,8 @@ class YtMusicBackgroundHint extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'YouTube Music plays only while the app is open. For lock-screen '
-                'playback, use the Music tab.',
+                'Music keeps playing when you leave the app or lock the screen. '
+                'Use the notification to pause or stop it.',
                 style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
               ),
             ),

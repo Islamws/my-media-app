@@ -32,6 +32,9 @@ services = '''
                 <action android:name="android.media.browse.MediaBrowserService"/>
             </intent-filter>
         </service>
+        <service android:name=".KeepAliveService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false"/>
         <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"
             android:exported="true">
             <intent-filter>
@@ -1002,6 +1005,23 @@ __OPEN_WITH_MIMES__
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/share")
             .setMethodCallHandler { call, result -> share.handle(call, result) }
 
+        // YouTube Music: keep the song going when the app is left or the screen locks.
+        val ytChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/ytbg")
+        KeepAliveService.onAction = { a -> main.post { ytChannel.invokeMethod(a, null) } }
+        ytChannel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "update" -> {
+                    try {
+                        KeepAliveService.update(this, call.argument<String>("title") ?: "",
+                            call.argument<String>("artist") ?: "", call.argument<Boolean>("playing") ?: true)
+                        result.success(true)
+                    } catch (e: Exception) { result.success(false) }
+                }
+                "stop" -> { KeepAliveService.stop(this); result.success(true) }
+                else -> result.notImplemented()
+            }
+        }
+
         // Office to PDF: drawn by Android itself so Arabic joins correctly.
         val officePdf = OfficePdf(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/office-pdf")
@@ -1448,6 +1468,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'recent_widget.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'RecentWidgetProvider.kt'), 'w', encoding='utf-8').write(src)
     print('added RecentWidgetProvider.kt')
+    src = open(os.path.join(here, 'keep_alive.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'KeepAliveService.kt'), 'w', encoding='utf-8').write(src)
+    print('added KeepAliveService.kt')
     src = open(os.path.join(here, 'office_pdf.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'OfficePdf.kt'), 'w', encoding='utf-8').write(src)
     print('added OfficePdf.kt')
