@@ -11,7 +11,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
-import 'editor/editor_home.dart' show editVideoNow, pickEditorMedia, isPhotoPath;
+import 'editor/editor_home.dart' show pickEditorMedia, isPhotoPath;
 import 'editor/editor_model.dart' show EText, paintText, fmtMs, editorDir;
 import 'editor/editor_native.dart';
 import 'crop_box.dart';
@@ -93,23 +93,6 @@ Future<void> showVideoTools(BuildContext context, String path) async {
                         style: const TextStyle(fontSize: 12)),
                   ]),
                 ),
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
-                onTap: () => Navigator.pop(ctx, 'editor'),
-                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: Theme.of(ctx).colorScheme.primaryContainer,
-                    child: Icon(Icons.movie_edit,
-                        color: Theme.of(ctx).colorScheme.onPrimaryContainer),
-                  ),
-                  const SizedBox(height: 6),
-                  const Text('Edit in video editor',
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      style: TextStyle(fontSize: 12)),
-                ]),
-              ),
             ],
           ),
         ]),
@@ -118,10 +101,6 @@ Future<void> showVideoTools(BuildContext context, String path) async {
     ),
   );
   if (pick == null || !context.mounted) return;
-  if (pick == 'editor') {
-    await editVideoNow(context, path);
-    return;
-  }
   await openVideoTool(context, path, VTool.values.byName(pick));
 }
 

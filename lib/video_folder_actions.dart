@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'video_tools_page.dart';
 import 'file_clipboard.dart';
+import 'nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
 import 'package:open_filex/open_filex.dart';
-import 'editor/editor_home.dart' show clipsFor;
+import 'editor/editor_home.dart' show clipsFor, editVideoNow;
 import 'editor/editor_native.dart' show MediaInfo, mediaInfo, mediaScan;
 import 'editor/editor_model.dart';
 import 'editor/editor_page.dart';
@@ -245,15 +246,63 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
 }) async {
   if (paths.isEmpty) return;
   final path = paths.length == 1 ? paths.single : null;
+
+  // The five things he does most, in the app's own floating bar, with More
+  // for the rest. A long press on a video never reaches this: it opens the
+  // feed.
+  const barKeys = ['move', 'copy', 'share', 'delete', 'edit', 'more'];
+  final barPick = await showModalBottomSheet<String>(
+    context: context,
+    backgroundColor: Colors.transparent,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(children: [
+              const Icon(Icons.movie_outlined, size: 20),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                    path == null ? '${paths.length} selected' : baseName(path),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ),
+              Text(niceSize(bytes), style: Theme.of(ctx).textTheme.bodySmall),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          FloatingActionPill(
+            items: const [
+              NavItem(Icons.content_cut, Icons.content_cut, 'Cut'),
+              NavItem(Icons.copy, Icons.copy, 'Copy'),
+              NavItem(Icons.share_outlined, Icons.share_outlined, 'Share'),
+              NavItem(Icons.delete_outline, Icons.delete_outline, 'Delete'),
+              NavItem(Icons.movie_edit, Icons.movie_edit, 'Edit'),
+              NavItem(Icons.more_horiz, Icons.more_horiz, 'More'),
+            ],
+            onTap: (i) => Navigator.pop(ctx, barKeys[i]),
+          ),
+        ]),
+      ),
+    ),
+  );
+  if (barPick == null || !context.mounted) return;
+  if (barPick != 'more') {
+    await _runVideoAction(context, barPick, paths, path,
+        bytes: bytes, onSelect: onSelect, onSelectAll: onSelectAll,
+        onClearSelection: onClearSelection, onFinished: onFinished,
+        allSelected: allSelected);
+    return;
+  }
+
   final actions = <(IconData, String, String)>[
     if (path != null) (Icons.handyman_outlined, 'Video tools', 'tools'),
     // The editor now lives inside Video tools, as one of its tiles.
     if (path == null) (Icons.movie_edit, 'Make a video', 'make'),
     if (path != null) (Icons.open_in_new, 'Open with another app', 'open'),
     if (onSelect != null) (Icons.check_circle_outline, 'Select', 'select'),
-    (Icons.share_outlined, 'Share', 'share'),
-    (Icons.copy, 'Copy', 'copy'),
-    (Icons.content_cut, 'Cut', 'move'),
     if (path != null) (Icons.drive_file_rename_outline, 'Rename', 'rename'),
     (Icons.info_outline, 'Details', 'info'),
     if (onSelectAll != null) (Icons.select_all, 'Select all', 'all'),
@@ -265,7 +314,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
           : 'Add to favourites',
       'star'
     ),
-    (Icons.delete_outline, 'Delete', 'delete'),
   ];
   final pick = await showModalBottomSheet<String>(
     context: context,
@@ -304,7 +352,25 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
     ))),
   );
   if (pick == null || !context.mounted) return;
+  await _runVideoAction(context, pick, paths, path,
+      bytes: bytes, onSelect: onSelect, onSelectAll: onSelectAll,
+      onClearSelection: onClearSelection, onFinished: onFinished,
+      allSelected: allSelected);
+}
+
+/// Does one thing from either sheet: the floating bar or the More list.
+Future<void> _runVideoAction(BuildContext context, String pick,
+    List<String> paths, String? path, {
+  required int bytes,
+  VoidCallback? onSelect,
+  VoidCallback? onSelectAll,
+  VoidCallback? onClearSelection,
+  VoidCallback? onFinished,
+  bool allSelected = false,
+}) async {
   switch (pick) {
+    case 'edit':
+      await editVideoNow(context, path!);
     case 'tools':
       await showVideoTools(context, path!);
     case 'make':

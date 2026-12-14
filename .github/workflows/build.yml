@@ -125,8 +125,8 @@ jobs:
         run: flutter test test/sort_test.dart
       - name: Cut guard
         run: flutter test test/cut_guard_test.dart
-      - name: Video tools sheet
-        run: flutter test test/video_tools_sheet_test.dart
+      - name: Video actions bar
+        run: flutter test test/video_actions_bar_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.
