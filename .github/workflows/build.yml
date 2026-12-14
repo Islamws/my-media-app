@@ -123,10 +123,10 @@ jobs:
         run: flutter test test/yt_music_hint_test.dart
       - name: Sorting
         run: flutter test test/sort_test.dart
-      - name: Cut guard
-        run: flutter test test/cut_guard_test.dart
       - name: Video actions bar
         run: flutter test test/video_actions_bar_test.dart
+      - name: No cut tool
+        run: flutter test test/no_cut_tool_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping

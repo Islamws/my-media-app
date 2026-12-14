@@ -21,12 +21,12 @@ import 'storage_roots.dart';
 import 'video_compress.dart';
 import 'video_page.dart' show videoLibrary;
 
-/// One-tap video tools: cut, compress, crop, MP3, watermark, rotate.
-enum VTool { cut, compress, crop, mp3, watermark, unwatermark, rotate }
+/// One-tap video tools: compress, crop, MP3, watermark, rotate. Cutting a
+/// clip is the editor's job now, so there is no Cut tool here.
+enum VTool { compress, crop, mp3, watermark, unwatermark, rotate }
 
 extension VToolText on VTool {
   String get title => switch (this) {
-        VTool.cut => 'Cut video',
         VTool.compress => 'Compress',
         VTool.crop => 'Crop',
         VTool.mp3 => 'Extract MP3',
@@ -35,7 +35,6 @@ extension VToolText on VTool {
         VTool.rotate => 'Rotate',
       };
   IconData get icon => switch (this) {
-        VTool.cut => Icons.content_cut,
         VTool.compress => Icons.compress,
         VTool.crop => Icons.crop,
         VTool.mp3 => Icons.music_note_outlined,
@@ -44,7 +43,6 @@ extension VToolText on VTool {
         VTool.rotate => Icons.rotate_90_degrees_cw_outlined,
       };
   String get suffix => switch (this) {
-        VTool.cut => 'cut',
         VTool.compress => 'small',
         VTool.crop => 'crop',
         VTool.mp3 => 'audio',
@@ -133,7 +131,6 @@ class _VideoToolPageState extends State<VideoToolPage> {
 
   // cut / mp3
   RangeValues _range = const RangeValues(0, 1);
-  bool _removePart = false;
   int _kbps = 192;
   // compress
   int _res = 0; // short side, 0 = same
@@ -176,7 +173,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
       if (!mounted) return;
       setState(() => _pos = p);
       // Play only inside the chosen part.
-      if ((tool == VTool.cut && !_removePart || tool == VTool.mp3) &&
+      if (tool == VTool.mp3 &&
           _dur > 0 &&
           p.inMilliseconds >= _endMs &&
           _playing) {
@@ -313,7 +310,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
     // failure that is handled and shown never becomes an uncaught error.
     DebugLog.add('${tool.name}: start file=${widget.path} size=$_fileSize '
         'info=${i == null ? 'none' : '${i.width}x${i.height} ${i.durationMs}ms'} '
-        'range=$_startMs-$_endMs remove=$_removePart');
+        'range=$_startMs-$_endMs');
     if (i == null || _dur <= 0) {
       // Silence here looked like a dead button: the file's length was never
       // read, so say so and stop.
@@ -323,22 +320,6 @@ class _VideoToolPageState extends State<VideoToolPage> {
       return;
     }
     _player.pause();
-    if (tool == VTool.cut && _endMs - _startMs < 300 && !_removePart) {
-      ErrorLog.add('cut stopped: the chosen part is '
-          '${_endMs - _startMs}ms, under the 300ms minimum');
-      _toast('Choose a longer part');
-      return;
-    }
-    // The whole video selected is not a cut: it would re-encode the entire
-    // file and hand back the same thing, which looks like the button doing
-    // nothing. Say so instead, and say what to do.
-    if (tool == VTool.cut && !_removePart && coversWholeVideo(_startMs, _endMs, _dur)) {
-      DebugLog.add('cut stopped: the range $_startMs-$_endMs covers the whole '
-          'video ($_dur ms)');
-      _toast('The whole video is selected. Drag a handle to choose the part '
-          'to keep, or switch to Remove this part.');
-      return;
-    }
     if (tool == VTool.watermark && !_markImage && _markText.text.trim().isEmpty) {
       _toast('Write the watermark text first');
       return;
@@ -522,17 +503,6 @@ class _VideoToolPageState extends State<VideoToolPage> {
     final clips = <Map<String, dynamic>>[];
     final overlays = <Map<String, dynamic>>[];
     switch (tool) {
-      case VTool.cut:
-        if (_removePart) {
-          if (_startMs > 200) clips.add(clip(0, _startMs));
-          if (_dur - _endMs > 200) clips.add(clip(_endMs, _dur));
-          if (clips.isEmpty) {
-            _toast('That would remove the whole video');
-            return null;
-          }
-        } else {
-          clips.add(clip(_startMs, _endMs));
-        }
       case VTool.compress:
         (w, h) = _compressSize;
         bitrate = (_compressBitrate * scale).round().clamp(400000, 25000000);
@@ -684,7 +654,7 @@ const ReportAction(),
   /// the app believing it is playing, which looked like a dead play button.
   /// When that happens the clip is loaded again with playback enabled.
   Future<void> _startPlayback() async {
-    final insidePart = (tool == VTool.cut && !_removePart) || tool == VTool.mp3;
+    final insidePart = tool == VTool.mp3;
     final start = insidePart &&
             (_pos.inMilliseconds < _startMs || _pos.inMilliseconds >= _endMs - 100)
         ? Duration(milliseconds: _startMs)
@@ -899,8 +869,7 @@ const ReportAction(),
       );
 
   Widget _panel() => switch (tool) {
-        VTool.cut => _rangePanel(cut: true),
-        VTool.mp3 => _rangePanel(cut: false),
+        VTool.mp3 => _rangePanel(),
         VTool.compress => _compressPanel(),
         VTool.crop => _cropPanel(),
         VTool.rotate => _rotatePanel(),
@@ -908,25 +877,13 @@ const ReportAction(),
         VTool.unwatermark => _unwatermarkPanel(),
       };
 
-  Widget _rangePanel({required bool cut}) {
-    final len = _removePart ? _dur - (_endMs - _startMs) : _endMs - _startMs;
+  Widget _rangePanel() {
+    final len = _endMs - _startMs;
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      if (cut) ...[
-        SegmentedButton<bool>(
-          segments: const [
-            ButtonSegment(value: false, label: Text('Keep this part'), icon: Icon(Icons.crop_free)),
-            ButtonSegment(value: true, label: Text('Remove this part'), icon: Icon(Icons.content_cut)),
-          ],
-          selected: {_removePart},
-          onSelectionChanged: (s) => setState(() => _removePart = s.first),
-        ),
-        const SizedBox(height: 12),
-      ],
       _FrameRange(
         path: widget.path,
         durationMs: _dur,
         range: _range,
-        removing: cut && _removePart,
         onChanged: (r) {
           final moved = r.start != _range.start ? r.start : r.end;
           setState(() => _range = r);
@@ -937,12 +894,12 @@ const ReportAction(),
       Row(children: [
         Text('From ${fmtMs(_startMs, tenths: true)}'),
         const Spacer(),
-        Text(cut ? 'New length ${fmtMs(len)}' : 'Length ${fmtMs(len)}',
+        Text('Length ${fmtMs(len)}',
             style: const TextStyle(color: accent, fontWeight: FontWeight.w600)),
         const Spacer(),
         Text('To ${fmtMs(_endMs, tenths: true)}'),
       ]),
-      if (!cut) ...[
+      ...[
         const SizedBox(height: 14),
         _label('Quality'),
         SegmentedButton<int>(
@@ -1219,13 +1176,11 @@ class _FrameRange extends StatelessWidget {
   final String path;
   final int durationMs;
   final RangeValues range;
-  final bool removing;
   final ValueChanged<RangeValues> onChanged;
   const _FrameRange({
     required this.path,
     required this.durationMs,
     required this.range,
-    required this.removing,
     required this.onChanged,
   });
 
@@ -1263,22 +1218,17 @@ class _FrameRange extends StatelessWidget {
           child: LayoutBuilder(builder: (context, box) {
             final w = box.maxWidth;
             final shade = Colors.black.withValues(alpha: 0.65);
-            return Stack(children: removing
-                ? [
-                    Positioned(left: range.start * w, width: (range.end - range.start) * w, top: 0, bottom: 0,
-                        child: Container(color: Colors.red.withValues(alpha: 0.45))),
-                  ]
-                : [
-                    Positioned(left: 0, width: range.start * w, top: 0, bottom: 0, child: Container(color: shade)),
-                    Positioned(left: range.end * w, right: 0, top: 0, bottom: 0, child: Container(color: shade)),
-                    Positioned(
-                      left: range.start * w,
-                      width: (range.end - range.start) * w,
-                      top: 0,
-                      bottom: 0,
-                      child: Container(decoration: BoxDecoration(border: Border.all(color: accent, width: 2))),
-                    ),
-                  ]);
+            return Stack(children: [
+              Positioned(left: 0, width: range.start * w, top: 0, bottom: 0, child: Container(color: shade)),
+              Positioned(left: range.end * w, right: 0, top: 0, bottom: 0, child: Container(color: shade)),
+              Positioned(
+                left: range.start * w,
+                width: (range.end - range.start) * w,
+                top: 0,
+                bottom: 0,
+                child: Container(decoration: BoxDecoration(border: Border.all(color: accent, width: 2))),
+              ),
+            ]);
           }),
         ),
         Positioned.fill(
@@ -1384,7 +1334,3 @@ class _ProgressDialogState extends State<_ProgressDialog> {
 
 /// True when the chosen range is the whole file, give or take a moment at each
 /// end, so "keep this part" would copy the video rather than cut it.
-bool coversWholeVideo(int startMs, int endMs, int durMs) {
-  if (durMs <= 0) return true;
-  return startMs <= 300 && durMs - endMs <= 300;
-}

@@ -84,7 +84,12 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
     expect(find.text('Edit in video editor'), findsNothing);
-    expect(find.text('Cut video'), findsOneWidget);
+    // Cut video is gone: cutting is the editor's job now.
+    expect(find.text('Cut video'), findsNothing);
+    for (final tool in ['Compress', 'Crop', 'Extract MP3', 'Add watermark',
+      'Remove watermark', 'Rotate']) {
+      expect(find.text(tool), findsOneWidget, reason: '$tool is still a tool');
+    }
   });
 
   testWidgets('the feed keeps a door under More for one video', (tester) async {
