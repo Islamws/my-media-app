@@ -5,6 +5,7 @@ import 'package:open_filex/open_filex.dart';
 import 'file_manager_page.dart' show fileExt;
 import 'library.dart' show baseName;
 import 'office_reader.dart';
+import 'open_in_sheets.dart';
 import 'xlsx_editor.dart';
 
 /// True for the document types the app can show on its own.
@@ -109,6 +110,12 @@ const ReportAction(),
                 PopupMenuItem(value: 'col+', child: Text('Add column left')),
                 PopupMenuItem(value: 'col-', child: Text('Delete this column')),
               ],
+            ),
+          if (isSpreadsheet(widget.path))
+            TextButton.icon(
+              onPressed: () => openSpreadsheetInSheets(context, widget.path),
+              icon: const Icon(Icons.grid_on, size: 18),
+              label: const Text('Sheets'),
             ),
           IconButton(
             tooltip: 'Open with another app',

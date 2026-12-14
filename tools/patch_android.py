@@ -307,6 +307,7 @@ open(gp, 'w', encoding='utf-8').write(g)
 #    answers the "allinone/apps" channel used by the Apps screen.
 kt = r'''package com.islamws.all_in_one
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.ContentObserver
 import android.content.pm.ApplicationInfo
@@ -768,7 +769,38 @@ __OPEN_WITH_MIMES__
         watchMedia(flutterEngine)
         openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
         openChannel?.setMethodCallHandler { call, result ->
-            if (call.method != "next") {
+            if (call.method == "openWith") {
+                // Hand one file to one named app: Google Sheets is what he
+                // wants for a workbook, and the system chooser buries it.
+                val path = call.argument<String>("path")
+                val pkg = call.argument<String>("package")
+                val mime = call.argument<String>("mime") ?: "application/octet-stream"
+                if (path == null) {
+                    result.error("bad_args", "No file given", null)
+                    return@setMethodCallHandler
+                }
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this, "$packageName.files", File(path))
+                    val send = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (pkg != null) {
+                        send.setPackage(pkg)
+                        if (send.resolveActivity(packageManager) == null) {
+                            result.error("missing", "That app is not installed", null)
+                            return@setMethodCallHandler
+                        }
+                    }
+                    startActivity(send)
+                    result.success(null)
+                } catch (e: ActivityNotFoundException) {
+                    result.error("missing", "That app is not installed", null)
+                } catch (e: Exception) {
+                    result.error("open_failed", e.message ?: "Couldn't open it", null)
+                }
+            } else if (call.method != "next") {
                 result.notImplemented()
             } else if (pendingOpen.isEmpty()) {
                 result.success(null)

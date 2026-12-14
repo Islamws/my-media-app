@@ -1,4 +1,5 @@
 import 'activity_profile.dart';
+import 'open_in_sheets.dart';
 import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -786,6 +787,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               ),
               const Divider(height: 1),
+              if (!e.isDir && isSpreadsheet(e.path))
+                item(Icons.grid_on, 'Open in Google Sheets',
+                    () => openSpreadsheetInSheets(context, e.path)),
               if (!e.isDir) item(Icons.open_in_new, 'Open with another app', () => _openWithApp(e.path)),
               if (!e.isDir && sourceTypeOf(e.path) != null)
                 item(Icons.transform, 'Convert to images',
