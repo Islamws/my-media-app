@@ -1,5 +1,6 @@
 import 'activity_profile.dart';
 import 'diagnostics.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'tab_home.dart';
@@ -152,6 +153,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
   String? _error;
   final Set<String> _selected = {};
   FileClip? get _clip => fileClipboard.value;
+  bool _dragging = false;
+  Timer? _autoScroll;
+  double _dragY = 0;
   // List or grid, remembered separately for every folder.
   final Map<String, bool> _gridFor = {};
   File? _viewFile;
@@ -486,6 +490,47 @@ class _FileManagerPageState extends State<FileManagerPage> {
     _snack(notes.isEmpty
         ? '$done item(s) $verb'
         : '$done $verb, ${notes.length} not: ${notes.first}',
+        brief: notes.isEmpty);
+  }
+
+  void _stopAutoScroll() {
+    _autoScroll?.cancel();
+    _autoScroll = null;
+  }
+
+  /// A long folder has to keep moving under the finger, or a file can only be
+  /// dropped on what already fits on screen.
+  void _onDragPointer(PointerMoveEvent e) {
+    _dragY = e.position.dy;
+    if (!_dragging) return;
+    final h = MediaQuery.sizeOf(context).height;
+    final up = _dragY < 140;
+    final down = _dragY > h - 220;
+    if (!up && !down) {
+      _stopAutoScroll();
+      return;
+    }
+    _autoScroll ??= Timer.periodic(const Duration(milliseconds: 16), (_) {
+      if (!_sc.hasClients) return;
+      final delta = up ? -14.0 : 14.0;
+      final to = (_sc.offset + delta).clamp(0.0, _sc.position.maxScrollExtent);
+      if (to != _sc.offset) _sc.jumpTo(to);
+    });
+  }
+
+  /// A file dropped on a folder moves into it: the drop is the cut.
+  Future<void> _dropInto(String dir, List<String> paths) async {
+    if (paths.isEmpty) return;
+    clipFiles(paths, cut: true);
+    final report = await _busy('Moving...', () => pasteClipboardInto(context, dir));
+    if (!mounted) return;
+    setState(() {});
+    await _load(keepScroll: true);
+    final done = report?.pasted.length ?? 0;
+    final notes = report?.notes ?? const <String>[];
+    _snack(notes.isEmpty
+        ? '$done item(s) moved into ${baseName(dir)}'
+        : '$done moved, ${notes.length} not: ${notes.first}',
         brief: notes.isEmpty);
   }
 
@@ -1109,6 +1154,68 @@ class _FileManagerPageState extends State<FileManagerPage> {
     void onLong() => _toggle(e.path);
     final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
+    final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap, onLong);
+    // A folder is a place to drop things; a file is a thing to pick up. A
+    // long press that never moves still selects, which is what it did before.
+    if (e.isDir) {
+      return DragTarget<List<String>>(
+        onWillAcceptWithDetails: (d) =>
+            d.data.isNotEmpty &&
+            !d.data.contains(e.path) &&
+            !d.data.any((p) => isInside(e.path, p)),
+        onAcceptWithDetails: (d) => _dropInto(e.path, d.data),
+        builder: (context, candidate, _) => AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            color: candidate.isEmpty
+                ? null
+                : scheme.primary.withValues(alpha: 0.22),
+            border: candidate.isEmpty
+                ? null
+                : Border.all(color: scheme.primary, width: 2),
+          ),
+          child: body,
+        ),
+      );
+    }
+    if (_selecting) return body;
+    final paths = sel && _selected.isNotEmpty ? _selected.toList() : [e.path];
+    return LongPressDraggable<List<String>>(
+      data: paths,
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: Material(
+        color: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: scheme.primary,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(paths.length > 1 ? Icons.layers : Icons.insert_drive_file,
+                size: 16, color: scheme.onPrimary),
+            const SizedBox(width: 6),
+            Text(paths.length > 1 ? '${paths.length} items' : e.name,
+                style: TextStyle(color: scheme.onPrimary, fontSize: 12)),
+          ]),
+        ),
+      ),
+      childWhenDragging: Opacity(opacity: 0.35, child: body),
+      onDragStarted: () => setState(() => _dragging = true),
+      onDragEnd: (details) {
+        setState(() => _dragging = false);
+        _stopAutoScroll();
+        // Held but not moved: that is the selection gesture, as before.
+        if (!details.wasAccepted) onLong();
+      },
+      child: body,
+    );
+  }
+
+  Widget _tileBody(Entry e, bool sel, bool highlighted, bool cut,
+      String subtitle, VoidCallback onTap, VoidCallback onLong) {
+    final scheme = Theme.of(context).colorScheme;
     if (_grid) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -1242,16 +1349,15 @@ class _FileManagerPageState extends State<FileManagerPage> {
       },
       child: Scaffold(
         appBar: _appBar(),
-        body: RefreshIndicator(
-          onRefresh: () => _load(keepScroll: true),
-          child: _body(),
+        body: Listener(
+          onPointerMove: _onDragPointer,
+          child: RefreshIndicator(
+            onRefresh: () => _load(keepScroll: true),
+            child: _body(),
+          ),
         ),
         floatingActionButton: clip != null
-            ? FloatingActionButton.extended(
-                onPressed: _paste,
-                icon: const Icon(Icons.content_paste),
-                label: Text('${clip.cut ? 'Move' : 'Paste'} ${clip.paths.length} here'),
-              )
+            ? null
             : _selecting
                 ? null
                 // Lift it above the app's floating bottom bar.
