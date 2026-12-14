@@ -139,6 +139,8 @@ jobs:
         run: flutter test test/storage_migration_test.dart
       - name: Open a workbook in Google Sheets
         run: flutter test test/open_in_sheets_test.dart
+      - name: Open with chooser
+        run: flutter test test/open_with_sheet_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
       - name: Build APK (with retries)

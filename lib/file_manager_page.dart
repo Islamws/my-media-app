@@ -1,5 +1,6 @@
 import 'activity_profile.dart';
 import 'open_in_sheets.dart';
+import 'open_with_sheet.dart';
 import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -374,7 +375,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
 
   // ---------------------------------------------------------------- open
 
-  void _open(Entry e) {
+  Future<void> _open(Entry e) async {
     if (e.isDir) {
       _go(e.path);
       return;
@@ -399,9 +400,21 @@ class _FileManagerPageState extends State<FileManagerPage> {
       case Kind.archive when canExtract(e.path):
         _extract(e.path);
       case Kind.sheet || Kind.doc || Kind.slides when canPreviewOffice(e.path):
-        openOfficeFile(context, e.path);
+        // His own viewer first, then every app on the phone that can open it,
+        // each with its icon, instead of a system dialog he has to read.
+        await showOpenWithSheet(context,
+            path: e.path,
+            hereLabel: 'Open in Mediora',
+            openHere: () => openOfficeFile(context, e.path));
       default:
-        _openWithApp(e.path);
+        final mime = mimeForPath(e.path);
+        final apps = await appsForMime(mime);
+        if (!mounted) return;
+        if (apps.isEmpty) {
+          await _openWithApp(e.path);
+        } else {
+          await showOpenWithSheet(context, path: e.path);
+        }
     }
   }
 

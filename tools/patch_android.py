@@ -313,7 +313,9 @@ import android.database.ContentObserver
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.pdf.PdfRenderer
@@ -769,7 +771,47 @@ __OPEN_WITH_MIMES__
         watchMedia(flutterEngine)
         openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
         openChannel?.setMethodCallHandler { call, result ->
-            if (call.method == "openWith") {
+            if (call.method == "appsForMime") {
+                // Every app on the phone that claims this kind of file, so the
+                // choice is a list he can see instead of a system dialog.
+                val mime = call.argument<String>("mime") ?: "*/*"
+                try {
+                    val probe = Intent(Intent.ACTION_VIEW).setType(mime)
+                    val found = packageManager.queryIntentActivities(
+                        probe, PackageManager.MATCH_DEFAULT_ONLY)
+                    val seen = HashSet<String>()
+                    val out = ArrayList<Map<String, Any?>>()
+                    for (ri in found) {
+                        val pkg = ri.activityInfo?.packageName ?: continue
+                        if (pkg == packageName) continue
+                        if (!seen.add(pkg)) continue
+                        val label = try {
+                            ri.loadLabel(packageManager).toString()
+                        } catch (e: Exception) { pkg }
+                        val icon = try {
+                            val d: Drawable = ri.loadIcon(packageManager)
+                            val bmp = when (d) {
+                                is BitmapDrawable -> d.bitmap
+                                else -> {
+                                    val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                                    val c = Canvas(b)
+                                    d.setBounds(0, 0, 96, 96)
+                                    d.draw(c)
+                                    b
+                                }
+                            }
+                            val bos = ByteArrayOutputStream()
+                            bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
+                            bos.toByteArray()
+                        } catch (e: Exception) { null }
+                        out.add(mapOf("package" to pkg, "label" to label, "icon" to icon))
+                    }
+                    out.sortBy { (it["label"] as? String)?.lowercase() ?: "" }
+                    result.success(out)
+                } catch (e: Exception) {
+                    result.error("query_failed", e.message ?: "Couldn't list apps", null)
+                }
+            } else if (call.method == "openWith") {
                 // Hand one file to one named app: Google Sheets is what he
                 // wants for a workbook, and the system chooser buries it.
                 val path = call.argument<String>("path")
