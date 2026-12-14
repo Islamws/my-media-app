@@ -412,26 +412,11 @@ class _VideoPeekState extends State<_VideoPeek> {
       // surface that never arrives must not hold playback hostage, and it
       // attaches on its own when it is ready. The wait is bounded for the same
       // reason.
-      // The surface has to exist before the file is opened. A player opened
-      // without one reports playing, knows the file's length, and then sits at
-      // position zero forever because it has nowhere to put a frame.
-      try {
-        await controller?.platform.future
-            .timeout(const Duration(milliseconds: 4000));
-      } catch (e) {
-        _log('surface slow: $e');
-      }
-      var waited = 0;
-      while (mounted &&
-          gen == _gen &&
-          (_controller?.id.value == null || _controller?.rect.value == null) &&
-          waited < 4000) {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        waited += 100;
-      }
-      _log('surface ready id=${controller?.id.value} '
-          'rect=${controller?.rect.value} after ${waited}ms');
-      if (!mounted || gen != _gen) return;
+      // The texture only exists once there is a video track, so the file has
+      // to be opened first and the surface waited for afterwards. Waiting for
+      // the id before the open is a deadlock, and it cost a build.
+      _log('opening with id=${controller?.id.value} '
+          'rect=${controller?.rect.value}');
       _log('poster ${_poster.isEmpty ? 'none' : 'shown'}, opening now');
       _subs.add(player.stream.error.listen((e) {
         ErrorLog.add('peek video error: $e');
@@ -450,15 +435,27 @@ class _VideoPeekState extends State<_VideoPeek> {
           setState(() => _playing = v);
         }
       }));
+      // The same sequence the full player uses, in the same order, because
+      // that is the one that is known to run on his phone: quiet first, open
+      // with play, then ask once more, then leave it alone. The peek used to
+      // add a playlist loop and keep re-asking every 400ms, and a player that
+      // is nagged while it loads can sit on its first frame forever.
       await player.setVolume(0); // a peek is quiet by default
-      await player.setPlaylistMode(mk.PlaylistMode.loop);
       if (!mounted || gen != _gen) return;
       await player.open(mk.Media(widget.path), play: true);
       if (!mounted || gen != _gen) return;
       _log('opened, playing=${player.state.playing}');
-      // A play asked for while a file is still loading is often dropped, which
-      // leaves a still frame and no sound. Keep asking on a short leash until
-      // the player says it is running.
+      await player.play();
+      final native = player.platform;
+      if (native is mk.NativePlayer) {
+        try {
+          await native.setProperty('secondary-sid', 'no');
+        } catch (_) {}
+      }
+      // Loop the clip by hand, since the playlist loop is gone.
+      _subs.add(player.stream.completed.listen((done) {
+        if (done && mounted) player.seek(Duration.zero);
+      }));
       _keepPlaying();
       // A seek is the cheapest way to make a stuck player re-evaluate its
       // output; it also moves a file that opened on a frame it cannot show.
@@ -506,7 +503,9 @@ class _VideoPeekState extends State<_VideoPeek> {
     try {
       if (File(widget.path).lengthSync() > 300 * 1024 * 1024) limit = 60;
     } catch (_) {}
-    _playCheck = Timer.periodic(const Duration(milliseconds: 400), (t) async {
+    // Two seconds apart, twice: enough for a slow file, not enough to fight
+    // a player that is still loading.
+    _playCheck = Timer.periodic(const Duration(seconds: 2), (t) async {
       final player = _player;
       if (!mounted || player == null) {
         t.cancel();
@@ -522,7 +521,7 @@ class _VideoPeekState extends State<_VideoPeek> {
       // If asking is not enough, the surface itself is suspect: make a fresh
       // player and surface once, now that the sheet has finished sliding in,
       // and try the file again.
-      if (tries == 6 && !_restarted) {
+      if (tries == 2 && !_restarted) {
         t.cancel();
         _restart();
         return;
@@ -595,16 +594,7 @@ class _VideoPeekState extends State<_VideoPeek> {
     final controller = _controller;
     final video = controller == null || _failed
         ? null
-        : Video(
-            // A fresh widget for a fresh controller: media_kit's Video binds
-            // its subscriptions when it is created, so swapping the controller
-            // under it would leave it listening to the old player.
-            key: ObjectKey(controller),
-            controller: controller,
-            controls: NoVideoControls,
-            fit: BoxFit.cover,
-            fill: Colors.black,
-          );
+        : _PeekTexture(controller: controller);
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -815,4 +805,59 @@ class _CornerMask extends CustomPainter {
   @override
   bool shouldRepaint(_CornerMask old) =>
       old.radius != radius || old.color != color;
+}
+
+/// The card's own picture: the player's texture drawn directly, with nothing
+/// between it and the card. media_kit's Video widget decides for itself when
+/// to show the texture (it hides it until the player reports a width and a
+/// height), and when that decision goes wrong the card is simply black with no
+/// way to tell why. Here the id and the rect are read from the controller on
+/// every change, and what was used is written to the report.
+class _PeekTexture extends StatefulWidget {
+  final VideoController controller;
+  const _PeekTexture({required this.controller});
+
+  @override
+  State<_PeekTexture> createState() => _PeekTextureState();
+}
+
+class _PeekTextureState extends State<_PeekTexture> {
+  int? _lastId;
+  Rect? _lastRect;
+
+  void _note(int? id, Rect? rect) {
+    if (id == _lastId && rect == _lastRect) return;
+    _lastId = id;
+    _lastRect = rect;
+    DebugLog.add('peek-video: texture id=$id rect=$rect');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int?>(
+      valueListenable: widget.controller.id,
+      builder: (context, id, _) => ValueListenableBuilder<Rect?>(
+        valueListenable: widget.controller.rect,
+        builder: (context, rect, _) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _note(id, rect);
+          });
+          if (id == null || rect == null || rect.width < 1 || rect.height < 1) {
+            return const SizedBox.expand();
+          }
+          return FittedBox(
+            fit: BoxFit.cover,
+            child: SizedBox(
+              width: rect.width,
+              height: rect.height,
+              child: Texture(
+                textureId: id,
+                filterQuality: FilterQuality.medium,
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
