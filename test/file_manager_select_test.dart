@@ -108,4 +108,53 @@ void main() {
     expect(File('${root.path}/a.txt').existsSync(), isFalse,
         reason: 'a move leaves no original behind');
   });
+
+  testWidgets('in the grid a held folder is selected and never opened',
+      (tester) async {
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3.0;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+          MaterialApp(home: FileManagerPage(root: root.path, grid: true)));
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    // A real hold, longer than the long-press timeout, then a lift.
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('one')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.up();
+    await settle(tester);
+
+    expect(find.textContaining('1 selected'), findsOneWidget,
+        reason: 'the hold selects the folder');
+    expect(find.text('two'), findsOneWidget,
+        reason: 'the lift must not have opened the folder');
+    expect(find.text('three'), findsOneWidget);
+
+    // And a second folder still adds.
+    final second =
+        await tester.startGesture(tester.getCenter(find.text('two')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await second.up();
+    await settle(tester);
+    expect(find.textContaining('2 selected'), findsOneWidget);
+  });
+
+  testWidgets('a held file is selected and never opened', (tester) async {
+    await pumpManager(tester);
+
+    final gesture =
+        await tester.startGesture(tester.getCenter(find.text('a.txt')));
+    await tester.pump(const Duration(milliseconds: 700));
+    await gesture.up();
+    await settle(tester);
+
+    expect(find.textContaining('1 selected'), findsOneWidget);
+    expect(find.text('b.txt'), findsOneWidget,
+        reason: 'a hold must not open the file');
+  });
 }

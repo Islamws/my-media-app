@@ -141,10 +141,12 @@ class FileManagerPage extends StatefulWidget {
   /// False while it sits in a hidden tab, so Back belongs to the visible tab.
   final bool isActive;
 
-  /// Only for tests: browse this folder instead of the phone's storage. The
-  /// app always leaves it null.
+  /// Only for tests: browse this folder instead of the phone's storage, and
+  /// start in the grid instead of the list. The app always leaves both null.
   final String? root;
-  const FileManagerPage({super.key, this.isActive = true, this.root});
+  final bool? grid;
+  const FileManagerPage(
+      {super.key, this.isActive = true, this.root, this.grid});
 
   @override
   State<FileManagerPage> createState() => _FileManagerPageState();
@@ -164,7 +166,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   // List or grid, remembered separately for every folder.
   final Map<String, bool> _gridFor = {};
   File? _viewFile;
-  bool get _grid => _gridFor[_dir] ?? false;
+  bool get _grid => _gridFor[_dir] ?? widget.grid ?? false;
   bool _showHidden = false;
   bool _showReport = false;
   FmSort _sort = FmSort.name;
