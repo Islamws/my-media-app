@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// The video menu is the app's floating bar now: Cut, Copy, Share, Delete,
 /// Edit, More, in that order, with everything else behind More.
 
-Future<void> openMenu(WidgetTester tester, {double width = 360}) async {
+Future<void> openMenu(WidgetTester tester,
+    {double width = 360, VoidCallback? onPlayFeed}) async {
   tester.view.physicalSize = Size(width * 3, 780 * 3);
   tester.view.devicePixelRatio = 3.0;
   addTearDown(tester.view.reset);
@@ -15,7 +16,8 @@ Future<void> openMenu(WidgetTester tester, {double width = 360}) async {
       body: Builder(
         builder: (context) => TextButton(
           onPressed: () => showVideoActions(context, const ['/x/clip.mp4'],
-              bytes: 365100000, onSelect: () {}, onSelectAll: () {}),
+              bytes: 365100000, onSelect: () {}, onSelectAll: () {},
+              onPlayFeed: onPlayFeed),
           child: const Text('open'),
         ),
       ),
@@ -83,5 +85,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Edit in video editor'), findsNothing);
     expect(find.text('Cut video'), findsOneWidget);
+  });
+
+  testWidgets('the feed keeps a door under More for one video', (tester) async {
+    var opened = 0;
+    await openMenu(tester, onPlayFeed: () => opened++);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play as a feed'), findsOneWidget);
+    await tester.tap(find.text('Play as a feed'));
+    await tester.pumpAndSettle();
+    expect(opened, 1);
+  });
+
+  testWidgets('a sheet with nowhere to go shows no feed row', (tester) async {
+    await openMenu(tester);
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Play as a feed'), findsNothing);
   });
 }

@@ -16,6 +16,9 @@ import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'diagnostics.dart';
 import 'global_search_page.dart';
+import 'delete_flow.dart';
+import 'peek.dart';
+import 'share_sheet.dart';
 import 'video_feed_page.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
@@ -486,14 +489,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     // A tap plays the video in the full player, and a long press shows the same
     // peek card a photo gets. The feed is in the ⋮ sheet for now.
     void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
-    // A long press opens the feed: the card stays for photos, and this is
-    // the only way into the feed.
+    // A long press shows the same card a photo gets, and the feed is a row in
+    // its More sheet, so neither one is lost.
     void longPress(int i) {
       if (_sel.isNotEmpty) {
         _toggle(paths[i]);
         return;
       }
-      _openFeed(sorted, i);
+      _peekVideo(sorted[i]);
     }
     void menu(int i) => _openVideoActions([sorted[i]]);
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
@@ -587,6 +590,31 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   void _clearSelection() { if (mounted) setState(_sel.clear); }
 
+  /// A quick look at one video with the actions under it, without leaving
+  /// the list. The same card a photo gets, with the same five.
+  void _peekVideo(VideoFile f) {
+    showMediaPeek(context,
+        path: f.path,
+        title: titleOf(f.path),
+        subtitle: niceSize(f.size),
+        video: true,
+        actions: [
+          PeekAction(Icons.fullscreen, 'Open',
+              () => _playFile(_shown, f.path)),
+          PeekAction(Icons.share_outlined, 'Share', () => shareFiles([f.path])),
+          PeekAction(Icons.drive_file_rename_outline, 'Rename', () async {
+            if (await renameVideo(context, f.path)) {
+              videoLibrary.scan();
+            }
+          }),
+          PeekAction(Icons.delete_outline, 'Delete', () {
+            binPaths(context, [f.path],
+                afterDelete: (_) => videoLibrary.removeFiles([f.path]));
+          }, danger: true),
+        ],
+        onMore: () async => _openVideoActions([f]));
+  }
+
   void _openVideoActions(List<VideoFile> files) {
     if (files.isEmpty) return;
     final scope = List<VideoFile>.of(_shown);
@@ -597,6 +625,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
       onClearSelection: _sel.isEmpty ? null : _clearSelection,
       onFinished: _clearSelection,
+      // One video at a time: the feed opens on it and swipes through the list
+      // as it is shown now.
+      onPlayFeed: files.length == 1
+          ? () {
+              final i = _shown.indexWhere((f) => f.path == files.single.path);
+              if (i >= 0) _openFeed(_shown, i);
+            }
+          : null,
     );
   }
 

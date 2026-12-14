@@ -243,13 +243,14 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   VoidCallback? onClearSelection,
   VoidCallback? onFinished,
   bool allSelected = false,
+  VoidCallback? onPlayFeed,
 }) async {
   if (paths.isEmpty) return;
   final path = paths.length == 1 ? paths.single : null;
 
   // The five things he does most, in the app's own floating bar, with More
   // for the rest. A long press on a video never reaches this: it opens the
-  // feed.
+  // peek card, and the feed is the first row under More.
   const barKeys = ['move', 'copy', 'share', 'delete', 'edit', 'more'];
   final barPick = await showModalBottomSheet<String>(
     context: context,
@@ -298,6 +299,8 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   }
 
   final actions = <(IconData, String, String)>[
+    if (path != null && onPlayFeed != null)
+      (Icons.play_circle_outline, 'Play as a feed', 'feed'),
     if (path != null) (Icons.handyman_outlined, 'Video tools', 'tools'),
     // The editor now lives inside Video tools, as one of its tiles.
     if (path == null) (Icons.movie_edit, 'Make a video', 'make'),
@@ -352,6 +355,10 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
     ))),
   );
   if (pick == null || !context.mounted) return;
+  if (pick == 'feed') {
+    onPlayFeed?.call();
+    return;
+  }
   await _runVideoAction(context, pick, paths, path,
       bytes: bytes, onSelect: onSelect, onSelectAll: onSelectAll,
       onClearSelection: onClearSelection, onFinished: onFinished,
