@@ -38,6 +38,7 @@ class YtMusicWebView extends StatefulWidget {
 
 class YtMusicWebViewState extends State<YtMusicWebView> {
   WebViewController? _web;
+  bool _hintHidden = false;
   int _progress = 0;
   bool _canGoBack = false;
   bool _failed = false;
@@ -125,6 +126,16 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   Widget build(BuildContext context) {
     final web = _web;
     if (web == null) return const SizedBox.shrink();
+    return Column(
+      children: [
+        if (!_hintHidden)
+          YtMusicBackgroundHint(onClose: () => setState(() => _hintHidden = true)),
+        Expanded(child: _webArea(web)),
+      ],
+    );
+  }
+
+  Widget _webArea(WebViewController web) {
     return Stack(
       children: [
         WebViewWidget(controller: web),
@@ -155,6 +166,45 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// One line, no promise: the site is a web page, and Android pauses a web page
+/// when the app is not on screen. Music that keeps playing with the screen
+/// locked lives in the Music tab, which has a real background service.
+class YtMusicBackgroundHint extends StatelessWidget {
+  final VoidCallback? onClose;
+  const YtMusicBackgroundHint({super.key, this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      color: scheme.surfaceContainerHigh,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+        child: Row(
+          children: [
+            Icon(Icons.info_outline, size: 16, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'YouTube Music plays only while the app is open. For lock-screen '
+                'playback, use the Music tab.',
+                style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
+              ),
+            ),
+            if (onClose != null)
+              IconButton(
+                tooltip: 'Hide this',
+                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.close, size: 16, color: scheme.onSurfaceVariant),
+                onPressed: onClose,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
