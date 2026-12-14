@@ -61,7 +61,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Timer? _toastTimer;
   String? _toast;
 
-  double _tapX = 0;
   Duration _dragBase = Duration.zero;
   double _dragDx = 0;
   Duration? _dragTarget;
@@ -350,23 +349,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _hideTimer = Timer(const Duration(seconds: 4), () {
       if (mounted) setState(() => _showControls = false);
     });
-  }
-
-  /// A tap in the middle pauses and plays. The controls come up with it, so
-  /// he can see what changed, and they stay up while it is paused.
-  void _onTap() {
-    if (playerTapAction(locked: _locked) == PlayerTap.controls) {
-      _toggleControls();
-      return;
-    }
-    final wasPlaying = _vp.state.playing;
-    _vp.playOrPause();
-    setState(() => _showControls = true);
-    if (wasPlaying) {
-      _scheduleHide();
-    } else {
-      _hideTimer?.cancel();
-    }
   }
 
   void _toggleControls() {
@@ -767,7 +749,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   onPointerCancel: (e) => _fingerUp(e.pointer),
                   child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onTap: _onTap,
+                  onTap: _toggleControls,
                                     onLongPressStart: _locked
                       ? null
                       : (_) {
@@ -782,18 +764,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                           _vp.setRate(_prevRate);
                           setState(() => _toast = null);
                         },
-                  onDoubleTapDown: (d) => _tapX = d.localPosition.dx,
                   onDoubleTap: _locked
                       ? null
                       : () {
-                          if (_zoomState.zoom > 1.01) {
+                          if (playerDoubleTapAction(zoomed: _zoomState.zoom > 1.01) ==
+                              PlayerDoubleTap.resetZoom) {
                             _resetZoom();
-                          } else if (_tapX < w / 3) {
-                            _seekBy(-10);
-                          } else if (_tapX > 2 * w / 3) {
-                            _seekBy(10);
-                          } else {
-                            _vp.playOrPause();
+                            return;
+                          }
+                          final wasPlaying = _vp.state.playing;
+                          _vp.playOrPause();
+                          // Pausing is easy to miss on a still frame: bring the
+                          // bar up so the pause shows.
+                          if (wasPlaying) {
+                            setState(() => _showControls = true);
+                            _hideTimer?.cancel();
                           }
                         },
                   onHorizontalDragStart: _locked
@@ -1186,9 +1171,9 @@ class _BookmarkNameDialogState extends State<_BookmarkNameDialog> {
       FilledButton(onPressed: _save, child: const Text('Save'))]);
 }
 
-/// What a single tap does. While the controls are locked, a tap only brings
-/// the controls back; everywhere else it pauses and plays.
-enum PlayerTap { togglePlayback, controls }
+/// What a double tap does. A zoomed picture resets; everywhere else the
+/// double tap pauses and plays. A single tap only shows and hides the bar.
+enum PlayerDoubleTap { resetZoom, togglePlayback }
 
-PlayerTap playerTapAction({required bool locked}) =>
-    locked ? PlayerTap.controls : PlayerTap.togglePlayback;
+PlayerDoubleTap playerDoubleTapAction({required bool zoomed}) =>
+    zoomed ? PlayerDoubleTap.resetZoom : PlayerDoubleTap.togglePlayback;
