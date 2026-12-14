@@ -1384,6 +1384,9 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   /// on a missed "up" would lock the pager, which is exactly the "it only
   /// works on the third swipe" report.
   final Set<int> _pointers = {};
+  final Map<int, Offset> _at = {};
+  double _pinchStart = 0;
+  double _pinchBase = 1;
   bool get _twoFingers => _pointers.length >= 2;
   Timer? _slideshow;
   final Map<String, TransformationController> _zoom = {};
@@ -1604,6 +1607,47 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     }
   }
 
+  /// A pinch is two fingers, and only two: one finger must always belong to
+  /// the pager. The zoom widget's own recogniser could not tell the difference,
+  /// which is why it used to steal the swipe, so the pinch is done here.
+  void _pointerDown(PointerDownEvent e) {
+    _at[e.pointer] = e.position;
+    if (_pointers.add(e.pointer)) {
+      if (_at.length == 2) {
+        final d = (_at.values.first - _at.values.last).distance;
+        _pinchStart = d;
+        _pinchBase = _zoomFor(_photos[_index].path).value.getMaxScaleOnAxis();
+      }
+      setState(() {});
+    }
+  }
+
+  void _pointerMove(PointerMoveEvent e) {
+    if (!_at.containsKey(e.pointer)) return;
+    _at[e.pointer] = e.position;
+    if (_at.length < 2 || _pinchStart < 1) return;
+    final a = _at.values.toList();
+    final d = (a[0] - a[1]).distance;
+    final target = (_pinchBase * d / _pinchStart).clamp(1.0, 6.0);
+    final c = _zoomFor(_photos[_index].path);
+    final current = c.value.getMaxScaleOnAxis();
+    if (current <= 0) return;
+    final focal = (a[0] + a[1]) / 2;
+    final m = c.value.clone()
+      ..translate(focal.dx, focal.dy)
+      ..scale(target / current)
+      ..translate(-focal.dx, -focal.dy);
+    c.value = m;
+    final z = target > 1.01;
+    if (z != _zoomed) setState(() => _zoomed = z);
+  }
+
+  void _pointerUp(int id) {
+    _at.remove(id);
+    if (_at.length < 2) _pinchStart = 0;
+    if (_pointers.remove(id)) setState(() {});
+  }
+
   /// Lets go of the drag: snaps to the nearest photo, or on to the next one
   /// when the finger was moving fast, which is what a swipe is.
   void _settlePage(double velocity) {
@@ -1636,15 +1680,10 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
           // Count fingers on screen: with two or more, the pager stops
           // swiping so the pinch goes to the zoom instead.
           Listener(
-            onPointerDown: (e) {
-              if (_pointers.add(e.pointer)) setState(() {});
-            },
-            onPointerUp: (e) {
-              if (_pointers.remove(e.pointer)) setState(() {});
-            },
-            onPointerCancel: (e) {
-              if (_pointers.remove(e.pointer)) setState(() {});
-            },
+            onPointerDown: _pointerDown,
+            onPointerMove: _pointerMove,
+            onPointerUp: (e) => _pointerUp(e.pointer),
+            onPointerCancel: (e) => _pointerUp(e.pointer),
             child: LayoutBuilder(
               builder: (context, box) => GestureDetector(
                 // Only when the photo is at its own size: a zoomed photo pans
