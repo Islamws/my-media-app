@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'media_texture.dart';
 import 'resume_store.dart' show DebugLog;
 import 'dart:async';
 import 'dart:convert';
@@ -185,6 +186,18 @@ class _VideoToolPageState extends State<VideoToolPage> {
     _video.platform.future.then((_) {
       if (mounted) _player.open(mk.Media(widget.path), play: false);
     }).catchError((_) {});
+    // The same evidence the peek writes: what the preview's texture and
+    // position are doing, so a report says whether the picture is moving.
+    for (final ms in [1000, 3000]) {
+      Future<void>.delayed(Duration(milliseconds: ms), () {
+        if (!mounted) return;
+        DebugLog.add('trim: at ${ms}ms playing=${_player.state.playing} '
+            'pos=${_player.state.position.inMilliseconds} '
+            'dur=${_player.state.duration.inMilliseconds} '
+            'size=${_player.state.width}x${_player.state.height} '
+            'id=${_video.id.value} rect=${_video.rect.value}');
+      });
+    }
     mediaInfo(widget.path).then((i) {
       if (!mounted) return;
       setState(() {
@@ -711,7 +724,10 @@ const ReportAction(),
       );
 
   Widget _preview() {
-    final video = Video(controller: _video, controls: NoVideoControls, fill: Colors.black);
+    // Drawn directly, like the peek card: media_kit's Video widget hides the
+    // texture until it decides the player is ready, and while it is hidden
+    // nothing consumes the frames, so the player stalls at position zero.
+    final video = MediaTexture(controller: _video, tag: 'trim');
     Widget frame = AspectRatio(
       aspectRatio: _srcAspect,
       child: LayoutBuilder(builder: (context, box) {

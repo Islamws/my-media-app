@@ -15,6 +15,7 @@ import 'nav_bar.dart';
 import 'editor/editor_native.dart' show videoPoster;
 import 'file_ops.dart' show renameTo;
 import 'library.dart' as lib show baseName, player;
+import 'media_texture.dart';
 import 'photo_display.dart';
 import 'song_actions.dart' show askName;
 
@@ -594,7 +595,7 @@ class _VideoPeekState extends State<_VideoPeek> {
     final controller = _controller;
     final video = controller == null || _failed
         ? null
-        : _PeekTexture(controller: controller);
+        : MediaTexture(controller: controller, tag: 'peek-video');
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -805,59 +806,4 @@ class _CornerMask extends CustomPainter {
   @override
   bool shouldRepaint(_CornerMask old) =>
       old.radius != radius || old.color != color;
-}
-
-/// The card's own picture: the player's texture drawn directly, with nothing
-/// between it and the card. media_kit's Video widget decides for itself when
-/// to show the texture (it hides it until the player reports a width and a
-/// height), and when that decision goes wrong the card is simply black with no
-/// way to tell why. Here the id and the rect are read from the controller on
-/// every change, and what was used is written to the report.
-class _PeekTexture extends StatefulWidget {
-  final VideoController controller;
-  const _PeekTexture({required this.controller});
-
-  @override
-  State<_PeekTexture> createState() => _PeekTextureState();
-}
-
-class _PeekTextureState extends State<_PeekTexture> {
-  int? _lastId;
-  Rect? _lastRect;
-
-  void _note(int? id, Rect? rect) {
-    if (id == _lastId && rect == _lastRect) return;
-    _lastId = id;
-    _lastRect = rect;
-    DebugLog.add('peek-video: texture id=$id rect=$rect');
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int?>(
-      valueListenable: widget.controller.id,
-      builder: (context, id, _) => ValueListenableBuilder<Rect?>(
-        valueListenable: widget.controller.rect,
-        builder: (context, rect, _) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _note(id, rect);
-          });
-          if (id == null || rect == null || rect.width < 1 || rect.height < 1) {
-            return const SizedBox.expand();
-          }
-          return FittedBox(
-            fit: BoxFit.cover,
-            child: SizedBox(
-              width: rect.width,
-              height: rect.height,
-              child: Texture(
-                textureId: id,
-                filterQuality: FilterQuality.medium,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
 }
