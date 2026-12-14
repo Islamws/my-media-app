@@ -26,6 +26,10 @@ void main() {
     expect(find.text('Video tools'), findsOneWidget);
     expect(find.text('Edit in video editor'), findsNothing,
         reason: 'it belongs inside the tools, not beside them');
+    expect(find.text('Play'), findsNothing,
+        reason: 'the card\'s own bar is the way into the player');
+    expect(find.text('Play as a feed'), findsNothing,
+        reason: 'he does not need a second way into the feed');
   });
 
   testWidgets('Video tools carries the editor as one of its tiles',

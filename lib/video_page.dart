@@ -600,7 +600,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final scope = List<VideoFile>.of(_shown);
     showVideoActions(context, [for (final f in files) f.path],
       bytes: files.fold(0, (n, f) => n + f.size),
-      onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
       onSelect: () => setState(() => _sel.addAll([for (final f in files) f.path])),
       allSelected: _sel.length == scope.length,
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),

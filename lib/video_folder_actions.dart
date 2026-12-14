@@ -237,7 +237,6 @@ Future<void> _delete(BuildContext context, String dir, int count, void Function(
 /// The single action sheet used by row menus and selection mode.
 Future<void> showVideoActions(BuildContext context, List<String> paths, {
   required int bytes,
-  VoidCallback? onPlay,
   VoidCallback? onSelect,
   VoidCallback? onSelectAll,
   VoidCallback? onClearSelection,
@@ -247,7 +246,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   if (paths.isEmpty) return;
   final path = paths.length == 1 ? paths.single : null;
   final actions = <(IconData, String, String)>[
-    if (path != null && onPlay != null) (Icons.play_arrow, 'Play', 'play'),
     if (path != null) (Icons.handyman_outlined, 'Video tools', 'tools'),
     // The editor now lives inside Video tools, as one of its tiles.
     if (path == null) (Icons.movie_edit, 'Make a video', 'make'),
@@ -307,8 +305,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   );
   if (pick == null || !context.mounted) return;
   switch (pick) {
-    case 'play':
-      onPlay?.call();
     case 'tools':
       await showVideoTools(context, path!);
     case 'make':
