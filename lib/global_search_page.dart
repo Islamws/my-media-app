@@ -1,9 +1,9 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 
 import 'global_search.dart';
 import 'library.dart';
@@ -129,11 +129,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       await openOfficeFile(context, path);
       return;
     }
-    final result = await OpenFilex.open(path);
+    final result = await openAnyFile(path);
     if (!mounted) return;
-    if (result.type == ResultType.noAppToOpen) {
+    if (result.noApp) {
       _tell('No app on this phone can open this file');
-    } else if (result.type != ResultType.done) {
+    } else if (result.done == false) {
       _tell("Couldn't open: ${result.message}");
     }
   }

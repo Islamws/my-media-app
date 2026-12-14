@@ -1,4 +1,5 @@
 import 'activity_profile.dart';
+import 'open_elsewhere.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -6,7 +7,6 @@ import 'package:exif/exif.dart';
 import 'tab_home.dart';
 import 'storage_roots.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
 import 'app_look.dart';
 import 'diagnostics.dart';
@@ -739,13 +739,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   /// Hands the photo to another app that can open it.
   Future<void> _openPhotoWithApp(String path) async {
-    final result = await OpenFilex.open(path);
+    final result = await openAnyFile(path);
     if (!mounted) return;
-    if (result.type != ResultType.done) {
+    if (result.done == false) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-            content: Text(result.type == ResultType.noAppToOpen
+            content: Text(result.noApp
                 ? 'No other app on this phone can open it'
                 : "Couldn't open: ${result.message}")));
     }

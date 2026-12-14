@@ -1,8 +1,8 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 
 import 'favourites.dart';
 import 'library.dart';
@@ -79,11 +79,11 @@ class _FavouritesPageState extends State<FavouritesPage> {
       await playQueue([musicLibrary.trackFor(item.path)], 0);
       return;
     }
-    final result = await OpenFilex.open(item.path);
+    final result = await openAnyFile(item.path);
     if (!mounted) return;
-    if (result.type == ResultType.noAppToOpen) {
+    if (result.noApp) {
       _tell('No app on this phone can open this file');
-    } else if (result.type != ResultType.done) {
+    } else if (result.done == false) {
       _tell("Couldn't open: ${result.message}");
     }
   }

@@ -331,7 +331,18 @@ class _EditorPageState extends State<EditorPage>
     if (player.state.volume != gain * 100) await player.setVolume(gain * 100);
   }
 
-  void _togglePlay() => _playing ? _pause() : _play();
+  /// A press acts on its own. The decision comes from the engine, because the
+  /// app's own flag could say "playing" while the player was paused, and the
+  /// press then did nothing at all.
+  void _togglePlay() {
+    final enginePlaying = _vp.state.playing || _mp.state.playing;
+    DebugLog.add('editor: press app=$_playing engine=$enginePlaying');
+    pressPreview(
+      decide: () => previewPress(appPlaying: _playing, enginePlaying: enginePlaying),
+      play: _play,
+      pause: _pause,
+    );
+  }
 
   Future<void> _play() async {
     if (_p.clips.isEmpty || _closed) {
@@ -350,6 +361,15 @@ class _EditorPageState extends State<EditorPage>
     _lastUiUpdate = 0;
     if (!_ticker.isActive) _ticker.start();
     await _show(_t, play: true);
+    if (!mounted || !_playing || _closed) return;
+    // The command can be superseded while it runs, and then the picture never
+    // starts even though the button says it did. The engine is the truth.
+    final i = _p.clipAt(_t);
+    final clip = _p.clips[i];
+    if (clip.image || _vp.state.playing) return;
+    DebugLog.add('editor: play did not start, nudging the engine');
+    await _ensurePreviewPlaying(
+        _request, clip, clip.sourceAt(_t - _p.clipStart(i)));
   }
 
   Future<void> _pause() {

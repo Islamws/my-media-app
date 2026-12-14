@@ -139,12 +139,14 @@ jobs:
         run: flutter test test/storage_migration_test.dart
       - name: Open a workbook in Google Sheets
         run: flutter test test/open_in_sheets_test.dart
-      - name: Open with chooser
-        run: flutter test test/open_with_sheet_test.dart
       - name: Editor preview surface
         run: flutter test test/editor_preview_surface_test.dart
       - name: Editor transport queue
         run: flutter test test/editor_transport_test.dart
+      - name: Editor play presses
+        run: flutter test test/editor_press_test.dart
+      - name: Open with another app
+        run: flutter test test/open_elsewhere_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
       - name: Build APK (with retries)

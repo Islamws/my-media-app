@@ -1,10 +1,10 @@
 import 'dart:io';
+import 'open_elsewhere.dart';
 import 'video_tools_page.dart';
 import 'file_clipboard.dart';
 import 'nav_bar.dart';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
-import 'package:open_filex/open_filex.dart';
 import 'editor/editor_home.dart' show clipsFor, editVideoNow;
 import 'editor/editor_native.dart' show MediaInfo, mediaInfo, mediaScan;
 import 'editor/editor_model.dart';
@@ -385,7 +385,7 @@ Future<void> _runVideoAction(BuildContext context, String pick,
     case 'share':
       await shareVideos(paths);
     case 'open':
-      await OpenFilex.open(path!);
+      await openAnyFile(path!);
     case 'select':
       onSelect?.call();
     case 'rename':

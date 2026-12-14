@@ -1,10 +1,10 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'auth.dart';
@@ -215,10 +215,10 @@ class _PrivateFolderPageState extends State<PrivateFolderPage>
   }
 
   Future<void> _open(PrivateEntry entry) async {
-    final result = await OpenFilex.open(entry.path);
+    final result = await openAnyFile(entry.path);
     if (!mounted) return;
-    if (result.type != ResultType.done) {
-      _say(result.type == ResultType.noAppToOpen
+    if (result.done == false) {
+      _say(result.noApp
           ? 'No app on this phone can open this file'
           : "Couldn't open: ${result.message}");
     }

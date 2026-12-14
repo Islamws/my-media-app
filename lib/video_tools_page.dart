@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'media_texture.dart';
 import 'resume_store.dart' show DebugLog;
 import 'dart:async';
@@ -9,7 +10,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 import 'editor/editor_home.dart' show pickEditorMedia, isPhotoPath;
 import 'editor/editor_model.dart' show EText, paintText, fmtMs, editorDir;
@@ -473,7 +473,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
-              OpenFilex.open(out);
+              openAnyFile(out);
             },
             child: const Text('Play'),
           ),

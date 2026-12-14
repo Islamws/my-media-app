@@ -51,3 +51,30 @@ Future<void> chainTransport(
     onError?.call(e);
   });
 }
+
+/// What a press of the play button should do.
+///
+/// The app used to decide from its own flag, which could say "playing" while
+/// the player was paused; the press then did nothing, and a second press
+/// "worked". The engine's own state decides now.
+enum PreviewPress { play, pause }
+
+PreviewPress previewPress({
+  required bool appPlaying,
+  required bool enginePlaying,
+}) =>
+    appPlaying && enginePlaying ? PreviewPress.pause : PreviewPress.play;
+
+/// Runs one press against the player. Each press acts on its own: it reads the
+/// engine, then plays or pauses once.
+Future<void> pressPreview({
+  required PreviewPress Function() decide,
+  required Future<void> Function() play,
+  required Future<void> Function() pause,
+}) async {
+  if (decide() == PreviewPress.pause) {
+    await pause();
+  } else {
+    await play();
+  }
+}

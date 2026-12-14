@@ -1,6 +1,6 @@
 import 'activity_profile.dart';
+import 'open_elsewhere.dart';
 import 'open_in_sheets.dart';
-import 'open_with_sheet.dart';
 import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -12,7 +12,6 @@ import 'storage_scan.dart' show StorageItem;
 import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 import 'selection_bar.dart';
 import 'share_sheet.dart';
 import 'about_page.dart';
@@ -400,30 +399,18 @@ class _FileManagerPageState extends State<FileManagerPage> {
       case Kind.archive when canExtract(e.path):
         _extract(e.path);
       case Kind.sheet || Kind.doc || Kind.slides when canPreviewOffice(e.path):
-        // His own viewer first, then every app on the phone that can open it,
-        // each with its icon, instead of a system dialog he has to read.
-        await showOpenWithSheet(context,
-            path: e.path,
-            hereLabel: 'Open in Mediora',
-            openHere: () => openOfficeFile(context, e.path));
+        openOfficeFile(context, e.path);
       default:
-        final mime = mimeForPath(e.path);
-        final apps = await appsForMime(mime);
-        if (!mounted) return;
-        if (apps.isEmpty) {
-          await _openWithApp(e.path);
-        } else {
-          await showOpenWithSheet(context, path: e.path);
-        }
+        await _openWithApp(e.path);
     }
   }
 
   Future<void> _openWithApp(String path) async {
-    final r = await OpenFilex.open(path);
+    final r = await openAnyFile(path);
     if (!mounted) return;
-    if (r.type == ResultType.noAppToOpen) {
+    if (r.noApp) {
       _snack('No app on this phone can open this file');
-    } else if (r.type != ResultType.done) {
+    } else if (r.done == false) {
       _snack("Couldn't open: ${r.message}");
     }
   }

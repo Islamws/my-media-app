@@ -1,8 +1,8 @@
 import 'dart:convert';
+import 'open_elsewhere.dart';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'home_widget.dart';
@@ -92,13 +92,13 @@ Future<void> openRecentMedia(BuildContext context, String path) async {
       }
     }
   }
-  final result = await OpenFilex.open(path);
+  final result = await openAnyFile(path);
   if (!context.mounted) return;
-  if (result.type != ResultType.done) {
+  if (result.done == false) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-          content: Text(result.type == ResultType.noAppToOpen
+          content: Text(result.noApp
               ? 'No app on this phone can open this file'
               : "Couldn't open: ${result.message}")));
   }

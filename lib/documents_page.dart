@@ -1,10 +1,10 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:io';
 import 'global_search_page.dart';
 import 'office_page.dart';
 import 'dart:isolate';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 import 'share_sheet.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart' show startConvert;
@@ -194,11 +194,11 @@ class _DocumentsPageState extends State<DocumentsPage>
       await openOfficeFile(context, d.path);
       return;
     }
-    final r = await OpenFilex.open(d.path);
+    final r = await openAnyFile(d.path);
     if (!mounted) return;
-    if (r.type == ResultType.noAppToOpen) {
+    if (r.noApp) {
       _snack('No app on this phone can open ${fileExt(d.path).toUpperCase()} files');
-    } else if (r.type != ResultType.done) {
+    } else if (r.done == false) {
       _snack("Couldn't open: ${r.message}");
     }
   }

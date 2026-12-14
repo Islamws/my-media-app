@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:convert';
 import 'photo_display.dart';
 import 'dart:io';
@@ -6,7 +7,6 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -785,7 +785,7 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
         FilledButton(
           onPressed: () {
             Navigator.pop(ctx);
-            OpenFilex.open(out!);
+            openAnyFile(out!);
           },
           child: const Text('Open'),
         ),

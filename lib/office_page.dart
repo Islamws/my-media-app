@@ -1,6 +1,6 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'package:flutter/material.dart';
-import 'package:open_filex/open_filex.dart';
 
 import 'file_manager_page.dart' show fileExt;
 import 'library.dart' show baseName;
@@ -80,13 +80,13 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
   }
 
   Future<void> _openElsewhere() async {
-    final result = await OpenFilex.open(widget.path);
+    final result = await openAnyFile(widget.path);
     if (!mounted) return;
-    if (result.type != ResultType.done) {
+    if (result.done == false) {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-            content: Text(result.type == ResultType.noAppToOpen
+            content: Text(result.noApp
                 ? 'No other app on this phone can open it'
                 : "Couldn't open: ${result.message}")));
     }

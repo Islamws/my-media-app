@@ -771,45 +771,32 @@ __OPEN_WITH_MIMES__
         watchMedia(flutterEngine)
         openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
         openChannel?.setMethodCallHandler { call, result ->
-            if (call.method == "appsForMime") {
-                // Every app on the phone that claims this kind of file, so the
-                // choice is a list he can see instead of a system dialog.
+            if (call.method == "openChooser") {
+                // Android's own chooser, for when the app list comes back empty
+                // or the caller just wants the system's dialog. The open_filex
+                // plugin never registers in this build, so its channel throws
+                // and every "open with another app" died silently.
+                val path = call.argument<String>("path")
                 val mime = call.argument<String>("mime") ?: "*/*"
+                if (path == null) {
+                    result.error("bad_args", "No file given", null)
+                    return@setMethodCallHandler
+                }
                 try {
-                    val probe = Intent(Intent.ACTION_VIEW).setType(mime)
-                    val found = packageManager.queryIntentActivities(
-                        probe, PackageManager.MATCH_DEFAULT_ONLY)
-                    val seen = HashSet<String>()
-                    val out = ArrayList<Map<String, Any?>>()
-                    for (ri in found) {
-                        val pkg = ri.activityInfo?.packageName ?: continue
-                        if (pkg == packageName) continue
-                        if (!seen.add(pkg)) continue
-                        val label = try {
-                            ri.loadLabel(packageManager).toString()
-                        } catch (e: Exception) { pkg }
-                        val icon = try {
-                            val d: Drawable = ri.loadIcon(packageManager)
-                            val bmp = when (d) {
-                                is BitmapDrawable -> d.bitmap
-                                else -> {
-                                    val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-                                    val c = Canvas(b)
-                                    d.setBounds(0, 0, 96, 96)
-                                    d.draw(c)
-                                    b
-                                }
-                            }
-                            val bos = ByteArrayOutputStream()
-                            bmp.compress(Bitmap.CompressFormat.PNG, 100, bos)
-                            bos.toByteArray()
-                        } catch (e: Exception) { null }
-                        out.add(mapOf("package" to pkg, "label" to label, "icon" to icon))
-                    }
-                    out.sortBy { (it["label"] as? String)?.lowercase() ?: "" }
-                    result.success(out)
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this, "$packageName.files", File(path))
+                    val send = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    val chooser = Intent.createChooser(send, "Open with")
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    startActivity(chooser)
+                    result.success(null)
+                } catch (e: ActivityNotFoundException) {
+                    result.error("missing", "No app on this phone can open it", null)
                 } catch (e: Exception) {
-                    result.error("query_failed", e.message ?: "Couldn't list apps", null)
+                    result.error("open_failed", e.message ?: "Couldn't open it", null)
                 }
             } else if (call.method == "openWith") {
                 // Hand one file to one named app: Google Sheets is what he

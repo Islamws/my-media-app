@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'open_elsewhere.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
@@ -8,7 +9,6 @@ import 'file_manager_page.dart' show Kind, kindLook, fmSize, fmDate;
 import 'library.dart' show baseName;
 import 'office_pdf.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage, photoLibrary;
-import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
 
 
@@ -69,7 +69,7 @@ Future<void> startOfficeToPdf(BuildContext context, String path,
         TextButton(
           onPressed: () {
             Navigator.pop(ctx);
-            OpenFilex.open(out!.path);
+            openAnyFile(out!.path);
           },
           child: const Text('Open'),
         ),
