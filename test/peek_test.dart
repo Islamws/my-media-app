@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:all_in_one/nav_bar.dart';
+import 'package:all_in_one/diagnostics.dart' show reportButtonVisible;
 import 'package:all_in_one/peek.dart';
 
 Future<Uint8List> _tallPng() async {
@@ -253,5 +254,52 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Share'), findsNothing);
     expect(ran, isFalse);
+  });
+
+  testWidgets('the card offers a report whatever the switch says',
+      (tester) async {
+    // The switch is off by default and the icon is hidden with it. The card
+    // that is broken is exactly where he needs to send a report, so the More
+    // sheet must always carry one.
+    reportButtonVisible.value = false;
+    final dir = Directory.systemTemp.createTempSync('peek_report_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/clip.mp4';
+    File(path).writeAsStringSync('x');
+
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              onPressed: () => showMediaPeek(context,
+                  path: path,
+                  title: 'clip.mp4',
+                  video: true,
+                  actions: [PeekAction(Icons.play_arrow, 'Play', () {})],
+                  more: [PeekAction(Icons.share_outlined, 'Share', () {})]),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bug_report), findsNothing,
+        reason: 'the switch is off, so no icon on the card');
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    expect(find.text('Report a problem'), findsOneWidget);
+  });
+
+  test('the card never clips the video texture', () {
+    // A rounded clip over a Texture is composited through an offscreen layer
+    // and turns the picture black on some phones while the player keeps
+    // running. The card masks its corners instead.
+    final source = File('lib/peek.dart').readAsStringSync();
+    expect(source, contains('clipBehavior: Clip.none'));
+    expect(source, contains('_CornerMask'));
   });
 }

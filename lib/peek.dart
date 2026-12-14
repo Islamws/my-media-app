@@ -197,7 +197,12 @@ class _PeekSheetState extends State<PeekSheet> {
                   child: Material(
                     color: scheme.surfaceContainerHigh,
                     borderRadius: BorderRadius.circular(24),
-                    clipBehavior: Clip.antiAlias,
+                    // No clip here on purpose: a rounded clip over a Texture is
+                    // composited through an offscreen layer, and on some phones
+                    // that turns the video black while the player keeps
+                    // running. The corners are masked below instead, which
+                    // paints the same shape without touching the texture.
+                    clipBehavior: Clip.none,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -220,6 +225,17 @@ class _PeekSheetState extends State<PeekSheet> {
                                             subtitle: subtitle,
                                             scheme: scheme),
                                       ),
+                              ),
+                              // The rounded corners, painted on top rather
+                              // than clipped, so the video keeps its texture.
+                              Positioned.fill(
+                                child: IgnorePointer(
+                                  child: CustomPaint(
+                                    painter: _CornerMask(
+                                        radius: 24,
+                                        color: scheme.surfaceContainerHigh),
+                                  ),
+                                ),
                               ),
                               // Anything he has to tap inside a peek has to be
                               // above the scrim, so the Report button travels
@@ -300,6 +316,17 @@ class _PeekSheetState extends State<PeekSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // A report must never depend on a setting he cannot find: the
+              // card that is broken is exactly where he needs to send one.
+              ListTile(
+                leading: Icon(Icons.bug_report_outlined, color: scheme.onSurfaceVariant),
+                title: const Text('Report a problem'),
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await showDiagnostics(context);
+                },
+              ),
+              const Divider(height: 1),
               for (final action in actions)
                 ListTile(
                   leading: Icon(action.icon,
@@ -337,6 +364,9 @@ class _VideoPeekState extends State<_VideoPeek> {
   String _poster = '';
   bool _failed = false;
   bool _playing = false;
+  /// The position the player has reached. A player can say it is playing while
+  /// the picture has not moved yet, so the poster stays until this advances.
+  int _posMs = 0;
   bool _restarted = false;
   int _gen = 0;
   Timer? _playCheck;
@@ -390,6 +420,13 @@ class _VideoPeekState extends State<_VideoPeek> {
       _subs.add(player.stream.error.listen((e) {
         ErrorLog.add('peek video error: $e');
       }));
+      _subs.add(player.stream.position.listen((p) {
+        if (!mounted) return;
+        _posMs = p.inMilliseconds;
+        // The first real picture: the poster steps aside here, not when the
+        // player merely says it is playing.
+        if (_playing && _posMs > 400) setState(() {});
+      }));
       _subs.add(player.stream.playing.listen((v) {
         if (!mounted) return;
         if (v != _playing) {
@@ -411,6 +448,7 @@ class _VideoPeekState extends State<_VideoPeek> {
         Future<void>.delayed(Duration(milliseconds: ms), () {
           if (!mounted) return;
           _log('at ${ms}ms playing=${player.state.playing} '
+              'pos=${player.state.position.inMilliseconds} '
               'dur=${player.state.duration.inMilliseconds} '
               'size=${player.state.width}x${player.state.height} '
               'buffering=${player.state.buffering} '
@@ -427,6 +465,12 @@ class _VideoPeekState extends State<_VideoPeek> {
   void _keepPlaying() {
     _playCheck?.cancel();
     var tries = 0;
+    // A 1.4 GB clip can take far longer than five seconds to deliver its first
+    // frame, and giving up early is what leaves a card that never starts.
+    var limit = 12;
+    try {
+      if (File(widget.path).lengthSync() > 300 * 1024 * 1024) limit = 60;
+    } catch (_) {}
     _playCheck = Timer.periodic(const Duration(milliseconds: 400), (t) async {
       final player = _player;
       if (!mounted || player == null) {
@@ -448,7 +492,7 @@ class _VideoPeekState extends State<_VideoPeek> {
         _restart();
         return;
       }
-      if (++tries >= 12) t.cancel();
+      if (++tries >= limit) t.cancel();
     });
   }
 
@@ -498,6 +542,10 @@ class _VideoPeekState extends State<_VideoPeek> {
     super.dispose();
   }
 
+  /// True once the picture is actually moving, not merely once the player
+  /// says it is playing.
+  bool get _live => _playing && _posMs > 400;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -516,7 +564,7 @@ class _VideoPeekState extends State<_VideoPeek> {
         // The poster is only a stand-in until the video really runs. Leaving it
         // underneath a dead texture is what made a frozen card look like a
         // video's first frame.
-        if (_poster.isNotEmpty && !_playing)
+        if (_poster.isNotEmpty && !_live)
           SmartPhoto(_poster, fit: BoxFit.cover)
         else if (video == null)
           Center(
@@ -524,6 +572,23 @@ class _VideoPeekState extends State<_VideoPeek> {
                 size: 48, color: scheme.onSurfaceVariant),
           ),
         if (video != null) RepaintBoundary(child: video),
+        // Nothing to look at yet: say so instead of showing a black card that
+        // looks broken. A big clip can take a while to put its first frame up.
+        if (!_live && _poster.isEmpty)
+          Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.play_circle_outline,
+                    size: 26, color: Colors.white.withValues(alpha: 0.7)),
+                const SizedBox(height: 8),
+                Text('Starting...',
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.white.withValues(alpha: 0.8))),
+              ],
+            ),
+          ),
         Positioned(
           right: 8,
           bottom: 8,
@@ -678,4 +743,29 @@ Future<String?> renameMedia(BuildContext context, String path) async {
     }
     return null;
   }
+}
+
+/// Paints the four corner wedges of a rounded rectangle in the card's own
+/// colour, so a card can have rounded corners without clipping the video
+/// texture underneath.
+class _CornerMask extends CustomPainter {
+  final double radius;
+  final Color color;
+  const _CornerMask({required this.radius, required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rounded = Path()
+      ..addRRect(RRect.fromRectAndRadius(rect, Radius.circular(radius)));
+    final square = Path()..addRect(rect);
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, square, rounded),
+      Paint()..color = color,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CornerMask old) =>
+      old.radius != radius || old.color != color;
 }
