@@ -117,6 +117,8 @@ jobs:
         run: flutter test test/file_clipboard_test.dart
       - name: Drag and drop
         run: flutter test test/drag_drop_test.dart
+      - name: File Manager selection
+        run: flutter test test/file_manager_select_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.

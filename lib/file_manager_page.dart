@@ -140,14 +140,18 @@ enum FmSort { name, newest, largest, type }
 class FileManagerPage extends StatefulWidget {
   /// False while it sits in a hidden tab, so Back belongs to the visible tab.
   final bool isActive;
-  const FileManagerPage({super.key, this.isActive = true});
+
+  /// Only for tests: browse this folder instead of the phone's storage. The
+  /// app always leaves it null.
+  final String? root;
+  const FileManagerPage({super.key, this.isActive = true, this.root});
 
   @override
   State<FileManagerPage> createState() => _FileManagerPageState();
 }
 
 class _FileManagerPageState extends State<FileManagerPage> {
-  String _dir = _internal;
+  late String _dir = widget.root ?? _internal;
   String? _revealedFile;
   List<Entry> _entries = [];
   bool _loading = true;
@@ -166,7 +170,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   FmSort _sort = FmSort.name;
   bool _searching = false;
   String _query = '';
-  List<String> _roots = [_internal];
+  late List<String> _roots = [widget.root ?? _internal];
   final Map<String, double> _scroll = {}; // remember position per folder
   final ScrollController _sc = ScrollController();
 
@@ -177,7 +181,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   @override
   void initState() {
     super.initState();
-    _findRoots();
+    if (widget.root == null) _findRoots();
     _load();
     _loadViews();
     FmPrefs.load().then((_) {
@@ -488,6 +492,9 @@ class _FileManagerPageState extends State<FileManagerPage> {
     final verb = clip.cut ? 'moved' : 'copied';
     final done = report?.pasted.length ?? 0;
     final notes = report?.notes ?? const <String>[];
+    // Nothing landed: the clipboard must not keep holding a cut, or the files
+    // stay dimmed for a move that never happened.
+    if (done == 0) clearClipboard();
     _snack(notes.isEmpty
         ? '$done item(s) $verb'
         : '$done $verb, ${notes.length} not: ${notes.first}',
@@ -1156,7 +1163,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
     void onLong() => _toggle(e.path);
     final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
-    final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap);
+    final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap,
+        onLong: e.isDir ? onLong : null);
     // A folder is a place to drop things; a file is a thing to pick up. The
     // tile itself owns no long press, so the drag always wins the gesture and
     // a hold that never moves comes back as the selection it used to be.
@@ -1187,12 +1195,14 @@ class _FileManagerPageState extends State<FileManagerPage> {
   }
 
   Widget _tileBody(Entry e, bool sel, bool highlighted, bool cut,
-      String subtitle, VoidCallback onTap) {
+      String subtitle, VoidCallback onTap,
+      {VoidCallback? onLong}) {
     final scheme = Theme.of(context).colorScheme;
     if (_grid) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
+        onLongPress: onLong,
         child: Opacity(
           opacity: cut ? 0.5 : 1,
           child: Container(
@@ -1225,7 +1235,11 @@ class _FileManagerPageState extends State<FileManagerPage> {
     }
     return Opacity(
       opacity: cut ? 0.5 : 1,
-      child: ListTile(
+      // Its own Material, so the drop highlight painted around it cannot hide
+      // the row's own background or its ink.
+      child: Material(
+        type: MaterialType.transparency,
+        child: ListTile(
         selected: highlighted,
         selectedTileColor: scheme.primary.withValues(alpha: 0.15),
         leading: FileEntryIcon(entry: e, size: 44),
@@ -1236,6 +1250,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 color: sel ? scheme.primary : null)
             : IconButton(icon: const Icon(Icons.more_vert), onPressed: () => _itemMenu(e)),
         onTap: onTap,
+        onLongPress: onLong,
+        ),
       ),
     );
   }
