@@ -487,7 +487,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
     // A tap plays the video in the full player, and a long press shows the same
-    // peek card a photo gets. The feed is in the ⋮ sheet for now.
+    // peek card a photo gets. The feed is the first row under More.
     void tap(int i) => selecting ? _toggle(paths[i]) : _playFile(sorted, paths[i]);
     // A long press shows the same card a photo gets, and the feed is a row in
     // its More sheet, so neither one is lost.

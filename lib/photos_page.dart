@@ -683,10 +683,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   /// Opens the viewer on [photo] inside [folder].
   void _openPhotoInViewer(BuildContext context, PhotoFolder folder, PhotoFile photo) {
-    final index = folder.photos.indexWhere((f) => f.path == photo.path);
+    // The same order the grid is showing, so swiping on from the opened photo
+    // walks the album the way he sees it.
+    final shown = _ordered(folder);
+    final index = shown.indexWhere((f) => f.path == photo.path);
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PhotoViewerPage(
-        photos: folder.photos,
+        photos: shown,
         index: index < 0 ? 0 : index,
       ),
     ));
@@ -723,20 +726,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   /// The album's photos in the order he chose.
-  List<PhotoFile> _ordered(PhotoFolder folder) {
-    final list = [...folder.photos];
-    int byName(PhotoFile a, PhotoFile b) =>
-        naturalCompare(baseName(a.path), baseName(b.path));
-    list.sort((a, b) => switch (_sort) {
-          SortOrder.nameNatural => byName(a, b),
-          SortOrder.newest => b.modified.compareTo(a.modified),
-          SortOrder.oldest => a.modified.compareTo(b.modified),
-          SortOrder.largest => b.size.compareTo(a.size),
-          SortOrder.smallest => a.size.compareTo(b.size),
-          SortOrder.longest || SortOrder.type => byName(a, b),
-        });
-    return list;
-  }
+  List<PhotoFile> _ordered(PhotoFolder folder) =>
+      orderedPhotos(folder, _sort);
 
   Future<void> _moreMenu(PhotoFolder folder) async {
     final pick = await showModalBottomSheet<String>(
@@ -1017,19 +1008,24 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ]);
     }
 
+    // The tile he taps is the picture that opens. The grid draws _ordered, so
+    // indexing into the album's own list here opened a different photo
+    // entirely, and the viewer swiped through the wrong order too.
+    final shown = _ordered(folder);
     void open(int i) {
+      final target = viewerTargetFor(shown, i);
       if (_selecting) {
-        _toggle(folder.photos[i].path);
+        _toggle(shown[i].path);
       } else {
         Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => PhotoViewerPage(photos: [...folder.photos], index: i),
+          builder: (_) =>
+              PhotoViewerPage(photos: target.photos, index: target.index),
         ));
       }
     }
 
     if (v.layout == MediaLayout.list) {
       final s = v.listIcon;
-      final shown = _ordered(folder);
       return ListView.builder(
         padding: EdgeInsets.only(bottom: 12 + bottom),
         itemCount: shown.length,
@@ -1056,7 +1052,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         },
       );
     }
-    final shown = _ordered(folder);
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(gap, gap, gap, gap + bottom),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -2356,3 +2351,26 @@ class _FileThumb extends StatelessWidget {
     );
   }
 }
+
+/// One album's photos in the order the grid shows them.
+List<PhotoFile> orderedPhotos(PhotoFolder folder, SortOrder sort) {
+  final list = [...folder.photos];
+  int byName(PhotoFile a, PhotoFile b) =>
+      naturalCompare(baseName(a.path), baseName(b.path));
+  list.sort((a, b) => switch (sort) {
+        SortOrder.nameNatural => byName(a, b),
+        SortOrder.newest => b.modified.compareTo(a.modified),
+        SortOrder.oldest => a.modified.compareTo(b.modified),
+        SortOrder.largest => b.size.compareTo(a.size),
+        SortOrder.smallest => a.size.compareTo(b.size),
+        SortOrder.longest || SortOrder.type => byName(a, b),
+      });
+  return list;
+}
+
+/// What a tap on tile [index] opens: the viewer pages through the very list
+/// the grid is showing. Handing the viewer the album's own order instead is
+/// what opened a different photo from the one under his finger.
+({List<PhotoFile> photos, int index}) viewerTargetFor(
+        List<PhotoFile> shown, int index) =>
+    (photos: shown, index: shown.isEmpty ? 0 : index.clamp(0, shown.length - 1));

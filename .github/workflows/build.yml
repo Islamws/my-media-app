@@ -131,6 +131,8 @@ jobs:
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping
         run: flutter test test/photo_swipe_test.dart
+      - name: Photo open matches the tile
+        run: flutter test test/photo_open_test.dart
       - name: Player tap
         run: flutter test test/player_tap_test.dart
       - name: Build APK (with retries)
