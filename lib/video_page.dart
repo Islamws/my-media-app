@@ -1,4 +1,5 @@
 import 'activity_profile.dart';
+import 'dart:async';
 import 'dart:io';
 import 'tab_home.dart';
 import 'storage_roots.dart';
@@ -6,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
+import 'media_index.dart';
 import 'media_view.dart';
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
@@ -58,6 +60,37 @@ class VideoLibrary extends ChangeNotifier {
   List<VideoFile> files = [];
   bool scanning = false;
   bool hasScanned = false;
+  bool fromIndex = false; // what is on screen came from the saved index
+
+  static const _indexName = 'videos';
+
+  /// Opens on the saved index, then catches up in the background, so the tab
+  /// does not wait for a walk of the whole of storage before showing anything.
+  Future<void> open() async {
+    if (hasScanned || scanning) return;
+    final entries = await MediaIndex.load(_indexName);
+    if (entries.isNotEmpty) {
+      applyIndex(entries);
+      notifyListeners();
+    }
+    unawaited(scan());
+  }
+
+  /// Builds the list from saved entries alone, touching no file.
+  void applyIndex(Map<String, IndexEntry> entries) {
+    files = [
+      for (final e in entries.entries)
+        VideoFile(e.key, e.value.size, e.value.modified)
+    ];
+    hasScanned = true;
+    fromIndex = true;
+  }
+
+  Map<String, IndexEntry> indexEntries() => {
+        for (final f in files) f.path: IndexEntry(f.size, f.modified)
+      };
+
+  void _indexSoon() => MediaIndex.saveSoon(_indexName, indexEntries);
 
   Future<void> scan() async {
     if (scanning) return;
@@ -71,8 +104,10 @@ class VideoLibrary extends ChangeNotifier {
     files = out;
     videoWatch.discover(out.map((f) => f.version), full: true);
     hasScanned = true;
+    fromIndex = false;
     scanning = false;
     notifyListeners();
+    await MediaIndex.flush(_indexName, indexEntries());
   }
 
   /// A folder was renamed or moved from [from] to [to].
@@ -94,6 +129,7 @@ class VideoLibrary extends ChangeNotifier {
     }).toList();
     videoWatch.relocated(changed);
     notifyListeners();
+    _indexSoon();
   }
 
   /// Forgets these videos (after delete).
@@ -102,6 +138,7 @@ class VideoLibrary extends ChangeNotifier {
     files = [for (final f in files) if (!gone.contains(f.path)) f];
     videoWatch.forget(gone);
     notifyListeners();
+    _indexSoon();
   }
 
   /// Adds these videos (after a copy).
@@ -134,6 +171,7 @@ class VideoLibrary extends ChangeNotifier {
     files = byPath.values.toList();
     videoWatch.discover(changed.map((f) => f.version));
     notifyListeners();
+    _indexSoon();
   }
 
   /// Forgets every video in [dir] and below (after delete).
@@ -243,12 +281,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   }
 
   void _maybeScan() {
-    if (granted &&
-        widget.isActive &&
-        !videoLibrary.hasScanned &&
-        !videoLibrary.scanning) {
-      videoLibrary.scan();
-    }
+    if (granted && widget.isActive) videoLibrary.open();
   }
 
   Future<void> _ask() async {

@@ -21,6 +21,7 @@ import 'file_clipboard.dart';
 import 'sort_order.dart';
 import 'sort_sheet.dart';
 import 'library.dart' show baseName;
+import 'media_index.dart';
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
@@ -100,6 +101,47 @@ class PhotoLibrary extends ChangeNotifier {
   List<PhotoFolder> folders = []; // folder with the newest photo first
   bool scanning = false;
   bool hasScanned = false;
+  bool fromIndex = false; // what is on screen came from the saved index
+
+  static const _indexName = 'photos';
+
+  /// Opens on the saved index, then catches up in the background. The first
+  /// launch, or a lost index, falls back to the walk.
+  Future<void> open() async {
+    if (hasScanned || scanning) return;
+    final entries = await MediaIndex.load(_indexName);
+    if (entries.isNotEmpty) {
+      applyIndex(entries);
+      notifyListeners();
+    }
+    // The walk still happens, but nothing waits for it any more.
+    unawaited(scan());
+  }
+
+  /// Builds the albums from saved entries alone. No file is touched, so this
+  /// is safe to call while the app is starting.
+  void applyIndex(Map<String, IndexEntry> entries) {
+    final groups = <String, List<PhotoFile>>{};
+    for (final e in entries.entries) {
+      groups
+          .putIfAbsent(_dirOf(e.key), () => [])
+          .add(PhotoFile(e.key, e.value.size,
+              DateTime.fromMillisecondsSinceEpoch(e.value.modified)));
+    }
+    folders = [for (final g in groups.entries) PhotoFolder(g.key, g.value)];
+    _sortAll();
+    hasScanned = true;
+    fromIndex = true;
+  }
+
+  Map<String, IndexEntry> indexEntries() => {
+        for (final f in folders)
+          for (final p in f.photos)
+            p.path: IndexEntry(p.size, p.modified.millisecondsSinceEpoch)
+      };
+
+  void _indexSoon() =>
+      MediaIndex.saveSoon(_indexName, indexEntries);
 
   Future<void> scan() async {
     if (scanning) return;
@@ -118,8 +160,10 @@ class PhotoLibrary extends ChangeNotifier {
     ];
     _sortAll();
     hasScanned = true;
+    fromIndex = false;
     scanning = false;
     notifyListeners();
+    await MediaIndex.flush(_indexName, indexEntries());
   }
 
   void _sortAll() {
@@ -137,6 +181,7 @@ class PhotoLibrary extends ChangeNotifier {
     }
     _sortAll();
     notifyListeners();
+    _indexSoon();
   }
 
   /// Add a photo back (after it was restored from the bin).
@@ -167,12 +212,14 @@ class PhotoLibrary extends ChangeNotifier {
     folders = [for (final e in groups.entries) PhotoFolder(e.key, e.value.values.toList())];
     _sortAll();
     notifyListeners();
+    _indexSoon();
   }
 
   /// Forgets the album [dir] and every album inside it.
   void forgetTree(String dir) {
     folders.removeWhere((f) => f.path == dir || f.path.startsWith('$dir/'));
     notifyListeners();
+    _indexSoon();
   }
 
   /// Reads the photos under [dir] (after a copy, move or rename).
@@ -417,12 +464,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   void _maybeScan() {
-    if (granted &&
-        widget.isActive &&
-        !photoLibrary.hasScanned &&
-        !photoLibrary.scanning) {
-      photoLibrary.scan();
-    }
+    if (granted && widget.isActive) photoLibrary.open();
   }
 
   Future<void> _ask() async {
