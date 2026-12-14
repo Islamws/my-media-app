@@ -18,6 +18,8 @@ import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'file_ops.dart';
 import 'file_clipboard.dart';
+import 'sort_order.dart';
+import 'sort_sheet.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
@@ -373,6 +375,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SortPrefs.load().then((_) {
+      if (mounted) setState(() => _sort = SortPrefs.of('photos'));
+    });
     _check();
     _home = tabHome.listen('photos', () => _openFolder(null));
   }
@@ -702,6 +707,37 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   /// The album's ⋮ menu: the bin, and the album's own options.
+  SortOrder _sort = defaultSort;
+
+  Future<void> _pickSort() async {
+    final picked = await showSortSheet(context, current: _sort, options: const [
+      SortOrder.nameNatural,
+      SortOrder.newest,
+      SortOrder.oldest,
+      SortOrder.largest,
+      SortOrder.smallest,
+    ]);
+    if (picked == null || !mounted) return;
+    setState(() => _sort = picked);
+    SortPrefs.set('photos', picked);
+  }
+
+  /// The album's photos in the order he chose.
+  List<PhotoFile> _ordered(PhotoFolder folder) {
+    final list = [...folder.photos];
+    int byName(PhotoFile a, PhotoFile b) =>
+        naturalCompare(baseName(a.path), baseName(b.path));
+    list.sort((a, b) => switch (_sort) {
+          SortOrder.nameNatural => byName(a, b),
+          SortOrder.newest => b.modified.compareTo(a.modified),
+          SortOrder.oldest => a.modified.compareTo(b.modified),
+          SortOrder.largest => b.size.compareTo(a.size),
+          SortOrder.smallest => a.size.compareTo(b.size),
+          SortOrder.longest || SortOrder.type => byName(a, b),
+        });
+    return list;
+  }
+
   Future<void> _moreMenu(PhotoFolder folder) async {
     final pick = await showModalBottomSheet<String>(
       context: context,
@@ -714,6 +750,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onTap: () => Navigator.pop(ctx, 'bin'),
           ),
           ListTile(
+            leading: const Icon(Icons.sort),
+            title: const Text('Sort'),
+            subtitle: Text(sortLabel(_sort)),
+            onTap: () => Navigator.pop(ctx, 'sort'),
+          ),
+          ListTile(
             leading: const Icon(Icons.tune),
             title: const Text('Album options'),
             onTap: () => Navigator.pop(ctx, 'album'),
@@ -724,6 +766,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     if (!mounted || pick == null) return;
     if (pick == 'bin') {
       _openTrash();
+    } else if (pick == 'sort') {
+      _pickSort();
     } else {
       _albumMenu(folder);
     }
@@ -985,11 +1029,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
     if (v.layout == MediaLayout.list) {
       final s = v.listIcon;
+      final shown = _ordered(folder);
       return ListView.builder(
         padding: EdgeInsets.only(bottom: 12 + bottom),
-        itemCount: folder.photos.length,
+        itemCount: shown.length,
         itemBuilder: (context, i) {
-          final p = folder.photos[i];
+          final p = shown[i];
           final sel = _selected.contains(p.path);
           return ListTile(
             selected: sel,
@@ -1011,6 +1056,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         },
       );
     }
+    final shown = _ordered(folder);
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(gap, gap, gap, gap + bottom),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -1018,9 +1064,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         mainAxisSpacing: gap,
         crossAxisSpacing: gap,
       ),
-      itemCount: folder.photos.length,
+      itemCount: shown.length,
       itemBuilder: (context, i) {
-        final photo = folder.photos[i];
+        final photo = shown[i];
         final path = photo.path;
         final sel = _selected.contains(path);
         // Holding a photo picks it up; letting go without dropping it opens

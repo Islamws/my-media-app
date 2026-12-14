@@ -310,6 +310,16 @@ class _VideoToolPageState extends State<VideoToolPage> {
       _toast('Choose a longer part');
       return;
     }
+    // The whole video selected is not a cut: it would re-encode the entire
+    // file and hand back the same thing, which looks like the button doing
+    // nothing. Say so instead, and say what to do.
+    if (tool == VTool.cut && !_removePart && coversWholeVideo(_startMs, _endMs, _dur)) {
+      DebugLog.add('cut stopped: the range $_startMs-$_endMs covers the whole '
+          'video ($_dur ms)');
+      _toast('The whole video is selected. Drag a handle to choose the part '
+          'to keep, or switch to Remove this part.');
+      return;
+    }
     if (tool == VTool.watermark && !_markImage && _markText.text.trim().isEmpty) {
       _toast('Write the watermark text first');
       return;
@@ -1348,4 +1358,11 @@ class _ProgressDialogState extends State<_ProgressDialog> {
           ],
         ),
       );
+}
+
+/// True when the chosen range is the whole file, give or take a moment at each
+/// end, so "keep this part" would copy the video rather than cut it.
+bool coversWholeVideo(int startMs, int endMs, int durMs) {
+  if (durMs <= 0) return true;
+  return startMs <= 300 && durMs - endMs <= 300;
 }

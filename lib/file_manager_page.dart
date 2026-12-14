@@ -22,6 +22,8 @@ import 'converter_page.dart';
 import 'documents_page.dart';
 import 'editor/editor_native.dart' show Poster, videoPoster;
 import 'file_clipboard.dart';
+import 'sort_order.dart';
+import 'sort_sheet.dart';
 import 'drag_drop.dart';
 import 'file_ops.dart';
 import 'library.dart';
@@ -133,8 +135,6 @@ class Entry {
   Kind get kind => isDir ? Kind.folder : kindOf(path);
 }
 
-enum FmSort { name, newest, largest, type }
-
 // ---------------------------------------------------------------- page
 
 class FileManagerPage extends StatefulWidget {
@@ -169,7 +169,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   bool get _grid => _gridFor[_dir] ?? widget.grid ?? false;
   bool _showHidden = false;
   bool _showReport = false;
-  FmSort _sort = FmSort.name;
+  SortOrder _sort = defaultSort;
   bool _searching = false;
   String _query = '';
   late List<String> _roots = [widget.root ?? _internal];
@@ -202,6 +202,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
   late final VoidCallback _home;
 
   Future<void> _loadViews() async {
+    await SortPrefs.load();
+    if (mounted) setState(() => _sort = SortPrefs.of('files'));
     try {
       _viewFile = File('${(await getApplicationSupportDirectory()).path}/files_view.json');
       if (await _viewFile!.exists()) {
@@ -210,6 +212,20 @@ class _FileManagerPageState extends State<FileManagerPage> {
         if (mounted) setState(() {});
       }
     } catch (_) {}
+  }
+
+  Future<void> _pickSort() async {
+    final picked = await showSortSheet(context, current: _sort, options: const [
+      SortOrder.nameNatural,
+      SortOrder.newest,
+      SortOrder.oldest,
+      SortOrder.largest,
+      SortOrder.smallest,
+      SortOrder.type,
+    ]);
+    if (picked == null || !mounted) return;
+    setState(() => _sort = picked);
+    SortPrefs.set('files', picked);
   }
 
   void _toggleGrid() {
@@ -290,20 +306,27 @@ class _FileManagerPageState extends State<FileManagerPage> {
     if (_query.isNotEmpty) {
       list = list.where((e) => e.name.toLowerCase().contains(_query)).toList();
     }
-    int byName(Entry a, Entry b) => a.name.toLowerCase().compareTo(b.name.toLowerCase());
+    int byName(Entry a, Entry b) => naturalCompare(a.name, b.name);
     final sorted = [...list]..sort((a, b) {
         if (a.isDir != b.isDir) return a.isDir ? -1 : 1; // folders first
         switch (_sort) {
-          case FmSort.name:
+          case SortOrder.nameNatural:
             return byName(a, b);
-          case FmSort.newest:
+          case SortOrder.newest:
             return b.modified.compareTo(a.modified);
-          case FmSort.largest:
+          case SortOrder.oldest:
+            return a.modified.compareTo(b.modified);
+          case SortOrder.largest:
             final c = b.size.compareTo(a.size);
             return a.isDir || c == 0 ? byName(a, b) : c;
-          case FmSort.type:
+          case SortOrder.smallest:
+            final c = a.size.compareTo(b.size);
+            return a.isDir || c == 0 ? byName(a, b) : c;
+          case SortOrder.type:
             final c = fileExt(a.path).compareTo(fileExt(b.path));
             return c != 0 ? c : byName(a, b);
+          case SortOrder.longest:
+            return byName(a, b); // no lengths here
         }
       });
     final reveal = _revealedFile;
@@ -916,6 +939,8 @@ class _FileManagerPageState extends State<FileManagerPage> {
         PopupMenuButton<String>(
           onSelected: (v) {
             switch (v) {
+              case 'sort':
+                _pickSort();
               case 'view':
                 _toggleGrid();
               case 'new':
@@ -958,6 +983,13 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 child: ListTile(
                     leading: Icon(_grid ? Icons.view_list : Icons.grid_view),
                     title: Text(_grid ? 'List view' : 'Grid view'))),
+            PopupMenuItem(
+                value: 'sort',
+                child: ListTile(
+                    leading: const Icon(Icons.sort),
+                    title: const Text('Sort'),
+                    trailing: Text(sortLabel(_sort),
+                        style: Theme.of(context).textTheme.bodySmall))),
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
             const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Storage analyzer'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),

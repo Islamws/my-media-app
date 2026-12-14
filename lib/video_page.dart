@@ -22,6 +22,8 @@ import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
+import 'sort_order.dart';
+import 'sort_sheet.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -185,10 +187,22 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   bool granted = false;
   String? openFolder;
 
+  SortOrder _sort = defaultSort;
+
+  Future<void> _pickSort() async {
+    final picked = await showSortSheet(context, current: _sort);
+    if (picked == null || !mounted) return;
+    setState(() => _sort = picked);
+    SortPrefs.set('videos', picked);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    SortPrefs.load().then((_) {
+      if (mounted) setState(() => _sort = SortPrefs.of('videos'));
+    });
     _check();
     _home = tabHome.listen('video', () {
       if (openFolder != null || _sel.isNotEmpty) _open(null);
@@ -244,7 +258,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   List<String> _sortedDirs(Map<String, List<VideoFile>> groups) {
     int newest(String d) => groups[d]!.fold(0, (m, f) => f.modified > m ? f.modified : m);
-    int byName(String a, String b) => baseName(a).toLowerCase().compareTo(baseName(b).toLowerCase());
+    int byName(String a, String b) => naturalCompare(baseName(a), baseName(b));
     return groups.keys.toList()
       ..sort((a, b) => switch (videoView.order) {
             FolderOrder.name => byName(a, b),
@@ -316,8 +330,48 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     ));
   }
 
-  List<VideoFile> _sortedVideos(List<VideoFile> list) => [...list]..sort((a, b) =>
-      baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
+  /// Lengths for "longest first", filled from the poster cache the tiles
+  /// already use, and filled in the background so a big folder never blocks.
+  final Map<String, int> _lengths = {};
+
+  void _loadLengths(List<VideoFile> list) {
+    for (final f in list) {
+      if (_lengths.containsKey(f.path)) continue;
+      videoPoster(f.path).then((p) {
+        if (!mounted) return;
+        _lengths[f.path] = p.durationMs;
+        if (_sort == SortOrder.longest) setState(() {});
+      }).catchError((_) {});
+    }
+  }
+
+  List<VideoFile> _sortedVideos(List<VideoFile> list) {
+    _loadLengths(list);
+    int byName(VideoFile a, VideoFile b) =>
+        naturalCompare(baseName(a.path), baseName(b.path));
+    final out = [...list]..sort((a, b) {
+        switch (_sort) {
+          case SortOrder.nameNatural:
+            return byName(a, b);
+          case SortOrder.newest:
+            return b.modified.compareTo(a.modified);
+          case SortOrder.oldest:
+            return a.modified.compareTo(b.modified);
+          case SortOrder.largest:
+            return b.size.compareTo(a.size);
+          case SortOrder.smallest:
+            return a.size.compareTo(b.size);
+          case SortOrder.longest:
+            final la = _lengths[a.path] ?? -1;
+            final lb = _lengths[b.path] ?? -1;
+            if (la != lb) return lb.compareTo(la);
+            return byName(a, b);
+          case SortOrder.type:
+            return byName(a, b);
+        }
+      });
+    return out;
+  }
 
   Widget _folders(Map<String, List<VideoFile>> groups) {
     final v = videoView;
@@ -674,6 +728,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                       onChanged: (to) => setState(() => openFolder = to));
                 case 'editor':
                   openVideoEditor(context);
+                case 'sort':
+                  _pickSort();
                 case 'view':
                   showMediaViewSettings(context, videoView);
                 case 'look':
