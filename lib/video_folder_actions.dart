@@ -4,7 +4,7 @@ import 'file_clipboard.dart';
 import 'package:flutter/material.dart';
 import 'share_sheet.dart';
 import 'package:open_filex/open_filex.dart';
-import 'editor/editor_home.dart' show clipsFor, editVideoNow;
+import 'editor/editor_home.dart' show clipsFor;
 import 'editor/editor_native.dart' show MediaInfo, mediaInfo, mediaScan;
 import 'editor/editor_model.dart';
 import 'editor/editor_page.dart';
@@ -250,8 +250,8 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   final actions = <(IconData, String, String)>[
     if (path != null && onPlay != null) (Icons.play_arrow, 'Play', 'play'),
     if (path != null) (Icons.handyman_outlined, 'Video tools', 'tools'),
-    if (path != null) (Icons.movie_edit, 'Edit in video editor', 'edit')
-    else (Icons.movie_edit, 'Make a video', 'make'),
+    // The editor now lives inside Video tools, as one of its tiles.
+    if (path == null) (Icons.movie_edit, 'Make a video', 'make'),
     if (path != null) (Icons.open_in_new, 'Open with another app', 'open'),
     if (onFeed != null) (Icons.slideshow, 'Play as a feed', 'feed'),
     if (onSelect != null) (Icons.check_circle_outline, 'Select', 'select'),
@@ -313,8 +313,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       onPlay?.call();
     case 'tools':
       await showVideoTools(context, path!);
-    case 'edit':
-      await editVideoNow(context, path!);
     case 'make':
       await makeVideoFrom(context, paths);
     case 'share':

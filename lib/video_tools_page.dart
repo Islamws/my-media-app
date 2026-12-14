@@ -11,7 +11,7 @@ import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:share_plus/share_plus.dart';
-import 'editor/editor_home.dart' show pickEditorMedia, isPhotoPath;
+import 'editor/editor_home.dart' show editVideoNow, pickEditorMedia, isPhotoPath;
 import 'editor/editor_model.dart' show EText, paintText, fmtMs, editorDir;
 import 'editor/editor_native.dart';
 import 'crop_box.dart';
@@ -56,11 +56,16 @@ extension VToolText on VTool {
 
 /// Lets the user choose a tool, then opens it.
 Future<void> showVideoTools(BuildContext context, String path) async {
-  final tool = await showModalBottomSheet<VTool>(
+  // The editor is one of the tools now: it opens the same clip and belongs
+  // beside the rest of them rather than in the card's own menu.
+  final pick = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
-      child: Padding(
+      // Scrollable, so the tiles never overflow a short screen now that the
+      // editor is one of them.
+      child: SingleChildScrollView(
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Text('Video tools', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
@@ -74,7 +79,7 @@ Future<void> showVideoTools(BuildContext context, String path) async {
               for (final t in VTool.values)
                 InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.pop(ctx, t),
+                  onTap: () => Navigator.pop(ctx, t.name),
                   child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                     CircleAvatar(
                       radius: 24,
@@ -88,14 +93,36 @@ Future<void> showVideoTools(BuildContext context, String path) async {
                         style: const TextStyle(fontSize: 12)),
                   ]),
                 ),
+              InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => Navigator.pop(ctx, 'editor'),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  CircleAvatar(
+                    radius: 24,
+                    backgroundColor: Theme.of(ctx).colorScheme.primaryContainer,
+                    child: Icon(Icons.movie_edit,
+                        color: Theme.of(ctx).colorScheme.onPrimaryContainer),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('Edit in video editor',
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: TextStyle(fontSize: 12)),
+                ]),
+              ),
             ],
           ),
         ]),
       ),
+      ),
     ),
   );
-  if (tool == null || !context.mounted) return;
-  await openVideoTool(context, path, tool);
+  if (pick == null || !context.mounted) return;
+  if (pick == 'editor') {
+    await editVideoNow(context, path);
+    return;
+  }
+  await openVideoTool(context, path, VTool.values.byName(pick));
 }
 
 Future<void> openVideoTool(BuildContext context, String path, VTool tool) =>
