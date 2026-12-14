@@ -22,6 +22,7 @@ import 'converter_page.dart';
 import 'documents_page.dart';
 import 'editor/editor_native.dart' show Poster, videoPoster;
 import 'file_clipboard.dart';
+import 'drag_drop.dart';
 import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
@@ -1148,79 +1149,44 @@ class _FileManagerPageState extends State<FileManagerPage> {
   Widget _tile(Entry e) {
     final sel = _selected.contains(e.path);
     final highlighted = sel || e.path == _revealedFile;
-    final scheme = Theme.of(context).colorScheme;
     final cut = _clip != null && _clip!.cut && _clip!.paths.contains(e.path);
     void onTap() => _selecting ? _toggle(e.path) : _open(e);
     void onLong() => _toggle(e.path);
     final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
-    final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap, onLong);
-    // A folder is a place to drop things; a file is a thing to pick up. A
-    // long press that never moves still selects, which is what it did before.
+    final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap);
+    // A folder is a place to drop things; a file is a thing to pick up. The
+    // tile itself owns no long press, so the drag always wins the gesture and
+    // a hold that never moves comes back as the selection it used to be.
     if (e.isDir) {
-      return DragTarget<List<String>>(
-        onWillAcceptWithDetails: (d) =>
-            d.data.isNotEmpty &&
-            !d.data.contains(e.path) &&
-            !d.data.any((p) => isInside(e.path, p)),
-        onAcceptWithDetails: (d) => _dropInto(e.path, d.data),
-        builder: (context, candidate, _) => AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            color: candidate.isEmpty
-                ? null
-                : scheme.primary.withValues(alpha: 0.22),
-            border: candidate.isEmpty
-                ? null
-                : Border.all(color: scheme.primary, width: 2),
-          ),
-          child: body,
-        ),
+      return FolderDropTarget(
+        accepts: (paths) =>
+            !paths.contains(e.path) && !paths.any((p) => isInside(e.path, p)),
+        onDrop: (paths) => _dropInto(e.path, paths),
+        child: body,
       );
     }
-    if (_selecting) return body;
     final paths = sel && _selected.isNotEmpty ? _selected.toList() : [e.path];
-    return LongPressDraggable<List<String>>(
-      data: paths,
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Material(
-        color: Colors.transparent,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: scheme.primary,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(paths.length > 1 ? Icons.layers : Icons.insert_drive_file,
-                size: 16, color: scheme.onPrimary),
-            const SizedBox(width: 6),
-            Text(paths.length > 1 ? '${paths.length} items' : e.name,
-                style: TextStyle(color: scheme.onPrimary, fontSize: 12)),
-          ]),
-        ),
-      ),
-      childWhenDragging: Opacity(opacity: 0.35, child: body),
-      onDragStarted: () => setState(() => _dragging = true),
-      onDragEnd: (details) {
-        setState(() => _dragging = false);
-        _stopAutoScroll();
-        // Held but not moved: that is the selection gesture, as before.
-        if (!details.wasAccepted) onLong();
+    return DraggableTile(
+      paths: paths,
+      label: e.name,
+      onHoldWithoutMove: onLong,
+      onDraggingChanged: (on) {
+        if (!mounted) return;
+        setState(() => _dragging = on);
+        if (!on) _stopAutoScroll();
       },
       child: body,
     );
   }
 
   Widget _tileBody(Entry e, bool sel, bool highlighted, bool cut,
-      String subtitle, VoidCallback onTap, VoidCallback onLong) {
+      String subtitle, VoidCallback onTap) {
     final scheme = Theme.of(context).colorScheme;
     if (_grid) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: onTap,
-        onLongPress: onLong,
         child: Opacity(
           opacity: cut ? 0.5 : 1,
           child: Container(
@@ -1264,7 +1230,6 @@ class _FileManagerPageState extends State<FileManagerPage> {
                 color: sel ? scheme.primary : null)
             : IconButton(icon: const Icon(Icons.more_vert), onPressed: () => _itemMenu(e)),
         onTap: onTap,
-        onLongPress: onLong,
       ),
     );
   }

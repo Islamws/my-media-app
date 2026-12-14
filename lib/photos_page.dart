@@ -18,6 +18,7 @@ import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'file_ops.dart';
 import 'file_clipboard.dart';
+import 'drag_drop.dart';
 import 'library.dart' show baseName;
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
@@ -838,7 +839,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   Widget _folderGrid(List<PhotoFolder> all) {
     final v = photoView;
-    final scheme = Theme.of(context).colorScheme;
     if (all.isEmpty) {
       return Center(
         child: Text(
@@ -923,20 +923,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ),
         );
         if (f.path == allPhotosKey) return tile;
-        return DragTarget<List<String>>(
-          onWillAcceptWithDetails: (d) => d.data.isNotEmpty,
-          onAcceptWithDetails: (d) => _dropInto(f.path, d.data),
-          builder: (context, held, _) => AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            foregroundDecoration: held.isNotEmpty
-                ? BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: scheme.primary, width: 2.5),
-                    color: scheme.primary.withValues(alpha: 0.12),
-                  )
-                : null,
-            child: tile,
-          ),
+        return FolderDropTarget(
+          onDrop: (paths) => _dropInto(f.path, paths),
+          child: tile,
         );
       },
     );
@@ -1042,21 +1031,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         // Holding a photo picks it up; letting go without dropping it opens
         // the peek, which is what a long press did before.
         final carried = _selecting && sel ? _selected.toList() : [path];
-        return LongPressDraggable<List<String>>(
-          data: carried,
-          dragAnchorStrategy: pointerDragAnchorStrategy,
-          onDragEnd: (d) {
-            if (d.wasAccepted) return;
-            if (_selecting) {
-              _toggle(path);
-            } else {
-              peek(photo);
-            }
-          },
-          feedback: _dragFeedback(carried.length),
-          childWhenDragging: Opacity(opacity: 0.35, child: _Thumb(path)),
+        return DraggableTile(
+          paths: carried,
+          label: baseName(path),
+          icon: Icons.photo,
+          onHoldWithoutMove: () => _selecting ? _toggle(path) : peek(photo),
           child: GestureDetector(
-            onLongPress: () => _selecting ? _toggle(path) : peek(photo),
             onTap: () => open(i),
             child: LayoutBuilder(
             builder: (_, box) => ClipRRect(
@@ -1082,26 +1062,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ),
         );
       },
-    );
-  }
-
-  Widget _dragFeedback(int n) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: scheme.primary,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(n == 1 ? Icons.photo : Icons.photo_library,
-              size: 16, color: scheme.onPrimary),
-          const SizedBox(width: 6),
-          Text('$n', style: TextStyle(color: scheme.onPrimary, fontSize: 13)),
-        ]),
-      ),
     );
   }
 

@@ -22,6 +22,7 @@ import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
+import 'drag_drop.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -365,20 +366,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               ],
             ),
           );
-          return DragTarget<List<String>>(
-            onWillAcceptWithDetails: (d) => d.data.isNotEmpty,
-            onAcceptWithDetails: (d) => _dropVideos(dirs[i], d.data),
-            builder: (context, held, _) => AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              foregroundDecoration: held.isNotEmpty
-                  ? BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: accent, width: 2.5),
-                      color: accent.withValues(alpha: 0.12),
-                    )
-                  : null,
-              child: tile,
-            ),
+          return FolderDropTarget(
+            onDrop: (paths) => _dropVideos(dirs[i], paths),
+            child: tile,
           );
         },
       );
@@ -478,7 +468,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           final tile = InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => tap(i),
-            onLongPress: () => longPress(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -510,15 +499,11 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               ],
             ),
           );
-          return LongPressDraggable<List<String>>(
-            data: carried,
-            dragAnchorStrategy: pointerDragAnchorStrategy,
-            feedback: _dragFeedback(carried.length),
-            childWhenDragging: Opacity(opacity: 0.35, child: tile),
-            onDragEnd: (d) {
-              if (d.wasAccepted) return;
-              longPress(i);
-            },
+          return DraggableTile(
+            paths: carried,
+            label: titleOf(f.path),
+            icon: Icons.movie,
+            onHoldWithoutMove: () => longPress(i),
             child: tile,
           );
         },
@@ -663,24 +648,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     clipFiles(paths, cut: true);
     await _pasteVideos(dest);
     if (mounted) setState(_sel.clear);
-  }
-
-  Widget _dragFeedback(int n) {
-    final scheme = Theme.of(context).colorScheme;
-    return Material(
-      color: Colors.transparent,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-            color: scheme.primary, borderRadius: BorderRadius.circular(20)),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(n == 1 ? Icons.movie : Icons.video_library,
-              size: 16, color: scheme.onPrimary),
-          const SizedBox(width: 6),
-          Text('$n', style: TextStyle(color: scheme.onPrimary, fontSize: 13)),
-        ]),
-      ),
-    );
   }
 
   void _open(String? dir) {
