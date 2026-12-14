@@ -7,7 +7,6 @@ import 'app_look.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show baseName, titleOf;
 import 'media_view.dart';
-import 'video_feed_page.dart';
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
 import 'video_folder_icon_role.dart';
@@ -311,25 +310,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     )));
   }
 
-  /// A tap on a video opens it with nothing around it, and a swipe there
-  /// moves through the rest of this list, so browsing does not mean going back
-  /// to the grid for every clip. A tap on the playing video opens the player.
-  void _openFeed(List<VideoFile> sorted, int index) {
-    if (sorted.isEmpty || index < 0 || index >= sorted.length) return;
-    final v = videoView;
-    Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => VideoFeedPage(
-        paths: [for (final f in sorted) f.path],
-        index: index,
-        watchVersions: [for (final f in sorted) f.version],
-        cover: (_, i) => LayoutBuilder(
-          builder: (_, box) => VideoCover(v,
-              file: sorted[i], width: box.maxWidth, height: box.maxHeight),
-        ),
-      ),
-    ));
-  }
-
   /// Lengths for "longest first", filled from the poster cache the tiles
   /// already use, and filled in the background so a big folder never blocks.
   final Map<String, int> _lengths = {};
@@ -622,12 +602,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       bytes: files.fold(0, (n, f) => n + f.size),
       onPlay: files.length == 1 ? () => _playFile(scope, files.single.path) : null,
       onSelect: () => setState(() => _sel.addAll([for (final f in files) f.path])),
-      onFeed: files.length == 1
-          ? () {
-              final i = _shown.indexWhere((f) => f.path == files.single.path);
-              if (i >= 0) _openFeed(_shown, i);
-            }
-          : null,
       allSelected: _sel.length == scope.length,
       onSelectAll: () => setState(() => _sel.addAll(scope.map((f) => f.path))),
       onClearSelection: _sel.isEmpty ? null : _clearSelection,

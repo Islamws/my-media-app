@@ -239,7 +239,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   required int bytes,
   VoidCallback? onPlay,
   VoidCallback? onSelect,
-  VoidCallback? onFeed,
   VoidCallback? onSelectAll,
   VoidCallback? onClearSelection,
   VoidCallback? onFinished,
@@ -253,7 +252,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
     // The editor now lives inside Video tools, as one of its tiles.
     if (path == null) (Icons.movie_edit, 'Make a video', 'make'),
     if (path != null) (Icons.open_in_new, 'Open with another app', 'open'),
-    if (onFeed != null) (Icons.slideshow, 'Play as a feed', 'feed'),
     if (onSelect != null) (Icons.check_circle_outline, 'Select', 'select'),
     (Icons.share_outlined, 'Share', 'share'),
     (Icons.copy, 'Copy', 'copy'),
@@ -321,8 +319,6 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       await OpenFilex.open(path!);
     case 'select':
       onSelect?.call();
-    case 'feed':
-      onFeed?.call();
     case 'rename':
       if (await renameVideo(context, path!)) onFinished?.call();
     case 'copy':
