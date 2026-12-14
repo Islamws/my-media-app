@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -24,7 +23,6 @@ import 'podcast_page.dart';
 import 'sleep_timer.dart';
 import 'song_actions.dart';
 import 'yt_music_page.dart';
-import 'background_play.dart';
 
 /// Opens YouTube Music for something that is not on the phone: the app when it
 /// is installed, the website otherwise.
@@ -69,23 +67,8 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
     ('YouTube', Icons.play_circle_outline),
   ];
 
-  StreamSubscription<bool>? _playingSub;
-
-  @override
-  void initState() {
-    super.initState();
-    // The one moment worth asking: a song has just started, so the reason for
-    // the question is on screen. Asked at most once, and only when something
-    // is really missing.
-    _playingSub = player.playingStream.distinct().listen((on) {
-      if (!on || !mounted) return;
-      offerBackgroundHelp(context);
-    });
-  }
-
   @override
   void dispose() {
-    _playingSub?.cancel();
     _fade.dispose();
     super.dispose();
   }

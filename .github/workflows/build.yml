@@ -121,8 +121,6 @@ jobs:
         run: flutter test test/file_manager_select_test.dart
       - name: YouTube tab note
         run: flutter test test/yt_music_hint_test.dart
-      - name: Background playback offer
-        run: flutter test test/background_offer_test.dart
       - name: Build APK (with retries)
         run: |
           # Maven Central rate-limits bursts (HTTP 429), and we build often.
