@@ -364,8 +364,8 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
   Widget _cropLayer(Rect area) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onScaleStart: (d) => _crop.begin(
-          _unit(d.localFocalPoint, area), _cropPixels(area), d.pointerCount),
+      onScaleStart: (d) => _crop.begin(_unit(d.localFocalPoint, area),
+          _cropPixels(area), area, d.pointerCount),
       onScaleUpdate: (d) {
         setState(() {
           _crop.update(_unit(d.localFocalPoint, area), d.scale);
@@ -704,7 +704,8 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 ),
             ]),
           ),
-          const Text('Pull the corners for any shape, drag inside to move it.',
+          const Text('Pull the corners for any shape. Drag inside to move it, or'
+              ' across the photo to draw a new area.',
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.filter:

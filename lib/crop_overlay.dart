@@ -51,7 +51,8 @@ class CropPainter extends CustomPainter {
   bool shouldRepaint(CropPainter old) => old.keep != keep || old.accent != accent || old.grips != grips;
 }
 
-/// Handles for a free crop: corners resize, inside moves, two fingers zoom.
+/// Handles for a free crop: corners resize, inside moves, a drag across the
+/// whole picture draws a new area, two fingers zoom.
 class CropGesture {
   CropGesture(this.box);
 
@@ -72,10 +73,19 @@ class CropGesture {
     return -1;
   }
 
-  void begin(Offset focal, Rect pixels, int pointers) {
+  /// [focal] is in 0..1 of the picture, the same units as [box]. [frame] is the
+  /// kept part on screen and [picture] the whole picture on screen: the finger
+  /// is put back into screen pixels before the handles are measured, because
+  /// the grips are 36 screen pixels wide.
+  void begin(Offset focal, Rect frame, Rect picture, int pointers) {
     _start = box;
     _startFocal = focal;
-    handle = pointers >= 2 ? 4 : handleAt(focal, pixels);
+    final px = Offset(picture.left + focal.dx * picture.width,
+        picture.top + focal.dy * picture.height);
+    handle = pointers >= 2 ? 4 : handleAt(px, frame);
+    // A frame that is still the whole picture cannot be dragged anywhere, so a
+    // drag inside it draws a new area from where his finger went down.
+    if (handle == 4 && box.width >= 0.999 && box.height >= 0.999) handle = 5;
   }
 
   /// [focal] is the fingers' middle in 0..1 of the picture, [scale] the pinch
@@ -90,6 +100,15 @@ class CropGesture {
         f.dy - (f.dy - _start.top) * k + shift.dy,
         f.dx + (_start.right - f.dx) * k + shift.dx,
         f.dy + (_start.bottom - f.dy) * k + shift.dy,
+      );
+      return;
+    }
+    if (handle == 5) {
+      box = _clamp(
+        math.min(_startFocal.dx, focal.dx),
+        math.min(_startFocal.dy, focal.dy),
+        math.max(_startFocal.dx, focal.dx),
+        math.max(_startFocal.dy, focal.dy),
       );
       return;
     }
