@@ -162,4 +162,64 @@ void main() {
     await tester.pumpAndSettle();
     await shoot(tester, key, '/downloads/menu-even.png');
   });
+
+  testWidgets('album sheet, one list', (tester) async {
+    tester.view.physicalSize = const Size(786, 1704);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final key = GlobalKey();
+    final theme = ThemeData(useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Latin');
+    Widget item(IconData icon, String label, {bool error = false, String? sub}) => ListTile(
+          dense: true,
+          leading: Icon(icon, color: error ? theme.colorScheme.error : null),
+          title: Text(label, style: error ? TextStyle(color: theme.colorScheme.error) : null),
+          subtitle: sub == null ? null : Text(sub),
+        );
+    await tester.pumpWidget(RepaintBoundary(
+      key: key,
+      child: MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: theme,
+        home: Scaffold(
+          backgroundColor: const Color(0xFF14161B),
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: GlassSheet(
+              child: SafeArea(
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: const SizedBox.square(
+                            dimension: 44, child: ColoredBox(color: Color(0xFF8A5A2B))),
+                      ),
+                      title: const Text('HONOR Share'),
+                      subtitle: const Text('17 photos'),
+                    ),
+                    const Divider(height: 8),
+                    item(Icons.sort, 'Sort', sub: 'Newest first'),
+                    item(Icons.delete_sweep_outlined, 'Recycle Bin'),
+                    const Divider(height: 8),
+                    item(Icons.push_pin_outlined, 'Pin to top (number 1)'),
+                    item(Icons.drive_file_rename_outline, 'Rename album'),
+                    item(Icons.copy, 'Copy'),
+                    item(Icons.drive_file_move_outline, 'Cut'),
+                    item(Icons.fingerprint, 'Lock with fingerprint'),
+                    item(Icons.visibility_off_outlined, 'Hide album'),
+                    item(Icons.share, 'Share'),
+                    item(Icons.delete_outline, 'Delete album', error: true),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    await shoot(tester, key, '/downloads/album-sheet.png');
+    // ignore: avoid_print
+    print('sheet: ${tester.getSize(find.byType(GlassSheet))}');
+  });
 }

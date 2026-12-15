@@ -85,6 +85,8 @@ jobs:
         run: flutter test test/glass_menu_test.dart
       - name: The album grid is fixed
         run: flutter test test/album_grid_test.dart
+      - name: The album menu is one list
+        run: flutter test test/album_menu_flat_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures

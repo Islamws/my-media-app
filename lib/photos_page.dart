@@ -458,8 +458,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   // ------------------------------------------------------ album actions
 
+  /// Everything that can be done to an album, in one list: the three-dot menu
+  /// inside an album opens it directly, with nothing hidden a level deeper.
   Future<void> _albumMenu(PhotoFolder f) async {
     if (!await _unlock(f.path) || !mounted) return;
+    final virtual = f.path == allPhotosKey;
     final locked = albumPrefs.isLocked(f.path);
     final hidden = albumPrefs.isHidden(f.path);
     final pinned = albumPrefs.isPinned(f.path);
@@ -480,24 +483,37 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               ListTile(
                 leading: ClipRRect(
                   borderRadius: BorderRadius.circular(8),
-                  child: SizedBox.square(dimension: 44, child: _Thumb(f.photos.first.path)),
+                  child: SizedBox.square(dimension: 44, child: _albumThumb(f)),
                 ),
                 title: Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
                 subtitle: Text('${f.photos.length} photos'),
               ),
               const Divider(height: 8),
-              item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                  pinned ? 'Unpin' : 'Pin to top (number 1)', 'pin'),
-              item(Icons.drive_file_rename_outline, 'Rename album', 'rename'),
-              item(Icons.copy, 'Copy', 'copy'),
-              item(Icons.drive_file_move_outline, 'Cut', 'move'),
-              item(locked ? Icons.lock_open : Icons.fingerprint,
-                  locked ? 'Remove fingerprint lock' : 'Lock with fingerprint', 'lock'),
-              item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
-                  hidden ? 'Unhide album' : 'Hide album', 'hide'),
-              item(Icons.share, 'Share', 'share'),
-              item(Icons.delete_outline, 'Delete album', 'delete',
-                  color: Theme.of(ctx).colorScheme.error),
+              // The two things that are not about this album itself stay at the
+              // top, where they were.
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.sort),
+                title: const Text('Sort'),
+                subtitle: Text(sortLabel(_sort)),
+                onTap: () => Navigator.pop(ctx, 'sort'),
+              ),
+              item(Icons.delete_sweep_outlined, 'Recycle Bin', 'bin'),
+              if (!virtual) const Divider(height: 8),
+              if (!virtual) ...[
+                item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                    pinned ? 'Unpin' : 'Pin to top (number 1)', 'pin'),
+                item(Icons.drive_file_rename_outline, 'Rename album', 'rename'),
+                item(Icons.copy, 'Copy', 'copy'),
+                item(Icons.drive_file_move_outline, 'Cut', 'move'),
+                item(locked ? Icons.lock_open : Icons.fingerprint,
+                    locked ? 'Remove fingerprint lock' : 'Lock with fingerprint', 'lock'),
+                item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
+                    hidden ? 'Unhide album' : 'Hide album', 'hide'),
+                item(Icons.share, 'Share', 'share'),
+                item(Icons.delete_outline, 'Delete album', 'delete',
+                    color: Theme.of(ctx).colorScheme.error),
+              ],
             ]),
           ),
         );
@@ -505,6 +521,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
     if (pick == null || !mounted) return;
     switch (pick) {
+      case 'sort':
+        _pickSort();
+      case 'bin':
+        _openTrash();
       case 'pin':
         albumPrefs.setPinned(f.path, !pinned);
         _snack(pinned ? 'Unpinned' : 'Pinned to the top');
@@ -526,7 +546,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         albumPrefs.setHidden(f.path, !hidden);
         if (!hidden) {
           if (openFolder == f.path) _openFolder(null);
-          _snack('Album hidden. Show it again from ⋮ ▸ Show hidden albums.');
+          _snack('Album hidden. Show it again from ⋮ ▸ Hidden photos.');
         } else {
           _snack('Album visible again');
         }
@@ -727,41 +747,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   /// The album's photos in the order he chose, as the model holds them.
   List<PhotoFile> _ordered(PhotoFolder folder) =>
       photoLibrary.orderedIn(folder, _sort);
-
-  Future<void> _moreMenu(PhotoFolder folder) async {
-    final pick = await showGlassSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            leading: const Icon(Icons.delete_sweep_outlined),
-            title: const Text('Recycle Bin'),
-            onTap: () => Navigator.pop(ctx, 'bin'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.sort),
-            title: const Text('Sort'),
-            subtitle: Text(sortLabel(_sort)),
-            onTap: () => Navigator.pop(ctx, 'sort'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.tune),
-            title: const Text('Album options'),
-            onTap: () => Navigator.pop(ctx, 'album'),
-          ),
-        ]),
-      ),
-    );
-    if (!mounted || pick == null) return;
-    if (pick == 'bin') {
-      _openTrash();
-    } else if (pick == 'sort') {
-      _pickSort();
-    } else {
-      _albumMenu(folder);
-    }
-  }
 
   Future<void> _renamePhoto(String path) async {
     final name = await askName(context, 'Rename photo', baseName(path), 'Rename');
@@ -1247,7 +1232,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           IconButton(
             icon: const Icon(Icons.more_vert),
             tooltip: 'More',
-            onPressed: () => _moreMenu(folder),
+            onPressed: () => _albumMenu(folder),
           )
         else
           GlassMenuButton<String>(

@@ -32,7 +32,10 @@ void main() {
       expect(src, contains("glass_sheet.dart'"),
           reason: '${f.path} must import the shared glass sheet');
     }
-    expect(sheets, greaterThanOrEqualTo(40), reason: 'the whole app was covered');
+    // 40 sheets until the album menu stopped being two steps: the three-dot
+    // menu inside an album now opens the album actions directly instead of a
+    // sheet that opens another sheet.
+    expect(sheets, greaterThanOrEqualTo(39), reason: 'the whole app was covered');
   });
 
   test('three-dot menus open with the same glass', () {
