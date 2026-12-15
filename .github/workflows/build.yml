@@ -81,6 +81,8 @@ jobs:
         run: flutter test test/select_reset_test.dart
       - name: Every sheet is glass
         run: flutter test test/glass_everywhere_test.dart
+      - name: Menus are glass
+        run: flutter test test/glass_menu_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures
