@@ -423,7 +423,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     SortPrefs.load().then((_) {
-      if (mounted) setState(() => _sort = SortPrefs.of('photos'));
+      if (!mounted) return;
+      setState(() {
+        _sort = SortPrefs.of('photos');
+        _albumSort = SortPrefs.of('photosAlbums');
+      });
     });
     _check();
     _home = tabHome.listen('photos', () => _openFolder(null));
@@ -753,6 +757,24 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   /// The album's ⋮ menu: the bin, and the album's own options.
   SortOrder _sort = defaultSort;
+  // The order of the albums on the Photos page itself, remembered separately
+  // from the order of the photos inside an album.
+  SortOrder _albumSort = defaultSort;
+
+  /// The order of the albums themselves, from the Photos page, without
+  /// opening a folder first.
+  Future<void> _pickAlbumSort() async {
+    final picked = await showSortSheet(context, current: _albumSort, options: const [
+      SortOrder.nameNatural,
+      SortOrder.newest,
+      SortOrder.oldest,
+      SortOrder.largest,
+      SortOrder.smallest,
+    ]);
+    if (picked == null || !mounted) return;
+    setState(() => _albumSort = picked);
+    await SortPrefs.set('photosAlbums', picked);
+  }
 
   Future<void> _pickSort() async {
     final picked = await showSortSheet(context, current: _sort, options: const [
@@ -892,13 +914,27 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       for (final f in folders)
         if (!pins.contains(f.path) && systemRank(f.path) == null) f
     ];
-    switch (photoView.order) {
-      case FolderOrder.name:
-        list.sort((a, b) => baseName(a.path).toLowerCase().compareTo(baseName(b.path).toLowerCase()));
-      case FolderOrder.count:
-        list.sort((a, b) => b.photos.length.compareTo(a.photos.length));
-      case FolderOrder.newest:
+    int bytes(PhotoFolder f) => f.photos.fold(0, (n, p) => n + p.size);
+    // What he picks in Sort on this page wins; the older view setting is what
+    // an untouched page still uses.
+    switch (_albumSort) {
+      case SortOrder.newest:
         list.sort((a, b) => b.latest.compareTo(a.latest));
+      case SortOrder.oldest:
+        list.sort((a, b) => a.latest.compareTo(b.latest));
+      case SortOrder.largest:
+        list.sort((a, b) => bytes(b).compareTo(bytes(a)));
+      case SortOrder.smallest:
+        list.sort((a, b) => bytes(a).compareTo(bytes(b)));
+      case SortOrder.nameNatural || SortOrder.longest || SortOrder.type:
+        switch (photoView.order) {
+          case FolderOrder.name:
+            list.sort((a, b) => naturalCompare(baseName(a.path), baseName(b.path)));
+          case FolderOrder.count:
+            list.sort((a, b) => b.photos.length.compareTo(a.photos.length));
+          case FolderOrder.newest:
+            list.sort((a, b) => b.latest.compareTo(a.latest));
+        }
     }
     return [...pinned, ...system, ...list];
   }
@@ -1258,6 +1294,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           PopupMenuButton<String>(
             onSelected: (v) {
               if (v == 'bin') _openTrash();
+              if (v == 'sort') _pickAlbumSort();
               if (v == 'view') showMediaViewSettings(context, photoView);
               if (v == 'collage') _openCollage();
               if (v == 'rescan') photoLibrary.scan();
@@ -1274,6 +1311,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                   child: ListTile(
                       leading: Icon(Icons.delete_sweep_outlined),
                       title: Text('Recycle Bin'))),
+              PopupMenuItem(
+                  value: 'sort',
+                  child: ListTile(
+                      leading: const Icon(Icons.sort),
+                      title: const Text('Sort by'),
+                      subtitle: Text(sortLabel(_albumSort)))),
               const PopupMenuItem(
                   value: 'view',
                   child: ListTile(
@@ -2416,3 +2459,23 @@ List<PhotoFile> orderedPhotos(PhotoFolder folder, SortOrder sort) {
 ({List<PhotoFile> photos, int index}) viewerTargetFor(
         List<PhotoFile> shown, int index) =>
     (photos: shown, index: shown.isEmpty ? 0 : index.clamp(0, shown.length - 1));
+
+/// The albums of the Photos page in the order he chose there. Kept apart from
+/// the page so the ordering can be checked without building the grid.
+List<PhotoFolder> sortedAlbums(List<PhotoFolder> albums, SortOrder order) {
+  final list = [...albums];
+  int bytes(PhotoFolder f) => f.photos.fold(0, (n, p) => n + p.size);
+  switch (order) {
+    case SortOrder.newest:
+      list.sort((a, b) => b.latest.compareTo(a.latest));
+    case SortOrder.oldest:
+      list.sort((a, b) => a.latest.compareTo(b.latest));
+    case SortOrder.largest:
+      list.sort((a, b) => bytes(b).compareTo(bytes(a)));
+    case SortOrder.smallest:
+      list.sort((a, b) => bytes(a).compareTo(bytes(b)));
+    case SortOrder.nameNatural || SortOrder.longest || SortOrder.type:
+      list.sort((a, b) => naturalCompare(baseName(a.path), baseName(b.path)));
+  }
+  return list;
+}

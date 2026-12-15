@@ -131,6 +131,10 @@ jobs:
         run: flutter test test/player_bar_icons_test.dart
       - name: Release version rule
         run: flutter test test/version_rule_test.dart
+      - name: Sort stays as he left it
+        run: flutter test test/sort_persist_test.dart
+      - name: Sort by on the Photos page
+        run: flutter test test/photos_album_sort_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping

@@ -69,13 +69,23 @@ List<T> sortedNaturally<T>(List<T> items, String Function(T) name) {
 class SortPrefs {
   static final Map<String, SortOrder> _memory = {};
   static File? _file;
-  static bool _loaded = false;
 
-  static Future<void> load() async {
-    if (_loaded) return;
-    _loaded = true;
+  /// Where the file lives. Tests point this at a temporary directory.
+  static Directory? overrideDir;
+
+  // One shared read. Every screen asks for the saved order as it starts, and
+  // before this was shared the second caller was told "already loaded" while
+  // the file was still being read, so it was handed the default and quietly
+  // reset that screen's order. That is how a chosen "Newest first" changed
+  // itself.
+  static Future<void>? _loading;
+
+  static Future<void> load() => _loading ??= _read();
+
+  static Future<void> _read() async {
     try {
-      _file = File('${(await getApplicationSupportDirectory()).path}/sort.json');
+      final dir = overrideDir ?? await getApplicationSupportDirectory();
+      _file = File('${dir.path}/sort.json');
       if (await _file!.exists()) {
         final j = jsonDecode(await _file!.readAsString()) as Map;
         for (final e in j.entries) {
@@ -83,18 +93,35 @@ class SortPrefs {
           if (v != null) _memory[e.key.toString()] = v;
         }
       }
-    } catch (_) {}
+    } catch (_) {
+      // A missing or damaged file is simply no saved order.
+    }
   }
 
   static SortOrder of(String screen) => _memory[screen] ?? defaultSort;
 
   static Future<void> set(String screen, SortOrder order) async {
     _memory[screen] = order;
+    await _write();
+  }
+
+  /// Written through on the spot: the file is a few bytes and the app can be
+  /// killed the moment he leaves it, and an awaited write can be lost then.
+  static Future<void> _write() async {
+    final body = jsonEncode({
+      for (final e in _memory.entries) e.key: e.value.name,
+    });
+    final file = _file;
+    if (file != null) {
+      try {
+        file.writeAsStringSync(body);
+        return;
+      } catch (_) {}
+    }
     try {
-      _file ??= File('${(await getApplicationSupportDirectory()).path}/sort.json');
-      await _file!.writeAsString(jsonEncode({
-        for (final e in _memory.entries) e.key: e.value.name,
-      }));
+      final dir = overrideDir ?? await getApplicationSupportDirectory();
+      _file = File('${dir.path}/sort.json');
+      await _file!.writeAsString(body);
     } catch (_) {}
   }
 
@@ -102,6 +129,7 @@ class SortPrefs {
   static void resetForTest() {
     _memory.clear();
     _file = null;
-    _loaded = false;
+    _loading = null;
+    overrideDir = null;
   }
 }
