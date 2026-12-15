@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:async';
 import 'tab_home.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show player, revealMiniPlayerForMusic;
 import 'package:flutter/rendering.dart' show ScrollDirection;
@@ -88,13 +89,19 @@ class AllInOneApp extends StatelessWidget {
             // With a chosen background the pages are see-through so the
             // picture or colour shows behind everything.
             scaffoldBackgroundColor: custom ? Colors.transparent : null,
-            appBarTheme: custom
-                ? AppBarTheme(
-                    backgroundColor: Colors.black.withValues(alpha: 0.28),
-                    surfaceTintColor: Colors.transparent,
-                    scrolledUnderElevation: 0,
-                  )
-                : null,
+            // One header everywhere: no colour of its own, no tint, no lift
+            // when content scrolls under it. The screen is one colour from the
+            // status bar down, the way Now Playing already was. The few
+            // full-screen editors that paint their own dark bar keep it on
+            // purpose: they are not sitting on his background.
+            appBarTheme: const AppBarTheme(
+              backgroundColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              elevation: 0,
+              scrolledUnderElevation: 0,
+              // Light icons and clock, so the status bar stays readable.
+              systemOverlayStyle: SystemUiOverlayStyle.light,
+            ),
           ),
           builder: (context, child) => PerfWatcher(
             child: AppBackground(
