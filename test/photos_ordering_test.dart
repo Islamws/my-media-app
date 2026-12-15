@@ -52,8 +52,9 @@ void main() {
 
   test('the page reads the order instead of sorting in build', () {
     final page = File('lib/photos_page.dart').readAsStringSync();
+    final model = File('lib/photos_model.dart').readAsStringSync();
     expect(page, contains('photoLibrary.orderedIn(folder, _sort)'));
-    expect(page, contains('List<PhotoFolder> albumsIn(SortOrder order)'));
+    expect(model, contains('List<PhotoFolder> albumsIn(SortOrder order)'));
     expect(page, contains('_allPhotosFor == key'),
         reason: 'the all-photos list is worked out once per library change');
     expect(page, contains('_sortedFor == key'));

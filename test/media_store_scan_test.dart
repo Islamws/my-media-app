@@ -44,7 +44,8 @@ void main() {
   });
 
   test('the scan asks the store first and falls back to the walk', () {
-    final page = File('lib/photos_page.dart').readAsStringSync();
+    final page = File('lib/photos_page.dart').readAsStringSync() +
+        File('lib/photos_model.dart').readAsStringSync();
     expect(page, contains('await mediaStorePhotos()'));
     expect(page, contains('fromStore != null && fromStore.isNotEmpty'),
         reason: 'an empty or failed store keeps the walk');

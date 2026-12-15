@@ -42,7 +42,8 @@ void main() {
   });
 
   test('the app watches the store and never loses a change', () {
-    final page = File('lib/photos_page.dart').readAsStringSync();
+    final page = File('lib/photos_page.dart').readAsStringSync() +
+        File('lib/photos_model.dart').readAsStringSync();
     expect(page, contains('watchForChanges()'));
     expect(page, contains('unawaited(watchMediaStore('));
     expect(page, contains('_changedWhileScanning'),
