@@ -1,0 +1,23 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// The APK carries one architecture: the phone's own. The other two copies of
+/// every native library were 31 MB he could never run.
+
+void main() {
+  test('the Android project is built for arm64 only', () {
+    final patch = File('tools/patch_android.py').readAsStringSync();
+    expect(patch, contains('abiFilters += listOf("arm64-v8a")'));
+    expect(patch, contains("if 'abiFilters' not in g"),
+        reason: 'the patch stays idempotent');
+  });
+
+  test('a build carrying another architecture fails before it is published', () {
+    final wf = File('.github/workflows/build.yml').readAsStringSync();
+    expect(wf, contains("grep -q 'lib/arm64-v8a/'"));
+    expect(wf, contains("grep -qE 'lib/(x86|x86_64|armeabi-v7a)/'"));
+    expect(wf.indexOf('lib/arm64-v8a/'), lessThan(wf.indexOf('gh release upload')),
+        reason: 'the check runs before anything is published');
+  });
+}

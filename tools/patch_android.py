@@ -296,6 +296,16 @@ if 'allinoneRelease' not in g:
     if DEBUG_SIGN not in g:
         raise SystemExit('release signing line not found in build.gradle.kts')
     g = g.replace(DEBUG_SIGN, RELEASE_SIGN, 1)
+# One architecture only: the phone is arm64, and the other copies of every
+# native library were 31 MB he would never run.
+if 'abiFilters' not in g:
+    import re as _re
+    m = _re.search(r'defaultConfig\s*\{', g)
+    if m:
+        g = g[:m.end()] + '\n        ndk { abiFilters += listOf("arm64-v8a") }' + g[m.end():]
+    else:
+        raise SystemExit('defaultConfig not found in build.gradle.kts')
+
 if 'isShrinkResources' not in g:
     g = g.replace(RELEASE_SIGN,
                   RELEASE_SIGN + '\n'

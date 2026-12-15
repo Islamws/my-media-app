@@ -65,6 +65,8 @@ jobs:
         run: flutter test test/photos_ordering_test.dart
       - name: Photos grid pages
         run: flutter test test/photos_paging_test.dart
+      - name: One architecture in the APK
+        run: flutter test test/apk_size_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures
@@ -249,6 +251,13 @@ jobs:
           unzip -p all-in-one-apk.zip All-in-One.apk | cmp - All-in-One.apk
           cp All-in-One.apk Mediora.apk
           zip -9 -q mediora-apk.zip Mediora.apk
+          # One architecture inside: the phone's own, and nothing he cannot run.
+          unzip -l Mediora.apk | grep -q 'lib/arm64-v8a/' || {
+            echo 'No arm64 libraries in the packaged APK.' >&2; exit 1; }
+          if unzip -l Mediora.apk | grep -qE 'lib/(x86|x86_64|armeabi-v7a)/'; then
+            echo 'The packaged APK still carries another architecture.' >&2; exit 1
+          fi
+          ls -l Mediora.apk mediora-apk.zip
       # The version and the signer are read back from the packaged APK itself,
       # not trusted from the build log, before anything is published.
       - name: Verify the version in the packaged APK
