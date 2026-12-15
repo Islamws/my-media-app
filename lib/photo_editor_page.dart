@@ -57,6 +57,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
   double _penWidth = 0.008;
   bool _eraser = false;
   Stroke? _stroke;
+  // Doodle shapes: an object until the picture is saved.
+  ShapeKind? _shape;
+  int _selShape = -1;
+  bool _movingShape = false;
+  bool _resizingShape = false;
+  Rect _shapeStart = Rect.zero;
   // Pinch to zoom and two-finger pan on the marking canvas.
   double _zoom = 1.0;
   Offset _pan = Offset.zero;
@@ -72,6 +78,125 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  /// Where a corner handle sits, in 0..1 of the picture.
+  static const _handleReach = 0.055;
+
+  bool _nearHandle(ShapeMark s, Offset p) {
+    for (final c in [
+      s.bounds.topLeft,
+      s.bounds.topRight,
+      s.bounds.bottomLeft,
+      s.bounds.bottomRight,
+    ]) {
+      if ((c - p).distance <= _handleReach) return true;
+    }
+    return false;
+  }
+
+  /// A finger down while a shape tool is picked: grab a handle, drag the shape
+  /// he already has, select the one under his finger, or start a new one.
+  void _startShape(Offset p) {
+    if (_selShape >= 0 && _selShape < _edit.shapes.length) {
+      final sel = _edit.shapes[_selShape];
+      if (_nearHandle(sel, p)) {
+        _pushUndo();
+        _resizingShape = true;
+        _shapeStart = sel.bounds;
+        return;
+      }
+      if (sel.hitTest(p, _handleReach / 2)) {
+        _pushUndo();
+        _movingShape = true;
+        return;
+      }
+    }
+    for (var i = _edit.shapes.length - 1; i >= 0; i--) {
+      if (_edit.shapes[i].hitTest(p, _handleReach / 2)) {
+        setState(() => _selShape = i);
+        _pushUndo();
+        _movingShape = true;
+        return;
+      }
+    }
+    _pushUndo();
+    setState(() {
+      _selShape = -1;
+      final kind = _shape!;
+      final mark = ShapeMark(kind, p, p, _penColor, _penWidth,
+          points: kind == ShapeKind.squiggle ? [p] : null);
+      _edit.shapes.add(mark);
+      _selShape = _edit.shapes.length - 1;
+      _resizingShape = true; // the finger is dragging the far corner
+      _shapeStart = Rect.fromPoints(p, p);
+    });
+  }
+
+  void _updateShape(Offset p) {
+    if (_selShape < 0 || _selShape >= _edit.shapes.length) return;
+    final shape = _edit.shapes[_selShape];
+    if (_resizingShape) {
+      final from = _shapeStart;
+      // The corner opposite the one being dragged stays put.
+      final anchor = Offset(
+        (p.dx < from.center.dx) ? from.right : from.left,
+        (p.dy < from.center.dy) ? from.bottom : from.top,
+      );
+      final box = Rect.fromPoints(anchor, p);
+      setState(() {
+        if (shape.kind == ShapeKind.squiggle) {
+          shape.fitInto(box);
+        } else {
+          shape.start = box.topLeft;
+          shape.end = box.bottomRight;
+        }
+      });
+      return;
+    }
+    if (_movingShape) {
+      setState(() {
+        // Move by the step the finger took, not to the finger.
+        if (_lastShapePoint != null) shape.moveBy(p - _lastShapePoint!);
+        _lastShapePoint = p;
+      });
+      return;
+    }
+    setState(() {
+      shape.end = p;
+      if (shape.kind == ShapeKind.squiggle) shape.points.add(p);
+      _lastShapePoint = p;
+    });
+  }
+
+  Offset? _lastShapePoint;
+
+  void _endShape() {
+    if (_selShape >= 0 && _selShape < _edit.shapes.length) {
+      final shape = _edit.shapes[_selShape];
+      final tiny = shape.bounds.width < 0.02 && shape.bounds.height < 0.02;
+      if (tiny) {
+        setState(() {
+          _edit.shapes.removeAt(_selShape);
+          _selShape = -1;
+        });
+      }
+    }
+    _movingShape = false;
+    _resizingShape = false;
+    _lastShapePoint = null;
+  }
+
+  /// Copies the selected shape a little down and across, and selects the copy,
+  /// so it can be dragged straight to where he wants it.
+  void _duplicateShape() {
+    if (_selShape < 0 || _selShape >= _edit.shapes.length) return;
+    _pushUndo();
+    final copy = _edit.shapes[_selShape].copy()..moveBy(const Offset(0.04, 0.04));
+    setState(() {
+      _edit.shapes.add(copy);
+      _selShape = _edit.shapes.length - 1;
+    });
   }
 
   Future<void> _load() async {
@@ -186,7 +311,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         height: rotH * scale,
       );
       final canvas = Stack(fit: StackFit.expand, children: [
-        CustomPaint(painter: _PreviewPainter(img, _edit, area)),
+        CustomPaint(painter: _PreviewPainter(img, _edit, area, selectedShape: _selShape)),
         if (_tool == _Tool.crop) _cropLayer(area) else _markLayer(area),
       ]);
       if (_tool == _Tool.crop) return canvas;
@@ -276,11 +401,16 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           return;
         }
         if (_tool == _Tool.pen) {
+          final p = _unit(d.localFocalPoint, area);
+          if (_shape != null) {
+            _startShape(p);
+            return;
+          }
           _pushUndo();
           if (_eraser) {
-            _eraseAt(_unit(d.localFocalPoint, area), area);
+            _eraseAt(p, area);
           } else {
-            _stroke = Stroke([_unit(d.localFocalPoint, area)], _penColor, _penWidth);
+            _stroke = Stroke([p], _penColor, _penWidth);
             setState(() => _edit.strokes.add(_stroke!));
           }
           return;
@@ -314,6 +444,10 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         if (_pinching) return; // still lifting fingers
         final p = _unit(d.localFocalPoint, area);
         if (_tool == _Tool.pen) {
+          if (_shape != null) {
+            _updateShape(p);
+            return;
+          }
           if (_eraser) {
             _eraseAt(p, area);
           } else if (_stroke != null) {
@@ -354,6 +488,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           return;
         }
         if (_tool == _Tool.pen && _eraser) _pushUndoIfErased();
+        if (_tool == _Tool.pen && _shape != null) _endShape();
         _stroke = null;
       },
     );
@@ -615,6 +750,43 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         ];
       case _Tool.pen:
         return [
+          // Shapes first, the way he asked: freehand squiggle, arrow, line,
+          // square, circle. Picking one turns the canvas into shape drawing.
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            for (final (kind, icon, tip) in const [
+              (ShapeKind.squiggle, Icons.gesture, 'Squiggle'),
+              (ShapeKind.arrow, Icons.arrow_right_alt, 'Arrow'),
+              (ShapeKind.line, Icons.horizontal_rule, 'Line'),
+              (ShapeKind.square, Icons.crop_square, 'Square'),
+              (ShapeKind.circle, Icons.circle_outlined, 'Circle'),
+            ])
+              IconButton(
+                tooltip: tip,
+                icon: Icon(icon),
+                color: _shape == kind ? _accent : null,
+                onPressed: () => setState(() {
+                  _shape = _shape == kind ? null : kind;
+                  _eraser = false;
+                  _selShape = -1;
+                }),
+              ),
+            if (_selShape >= 0) ...[
+              IconButton(
+                tooltip: 'Copy this shape',
+                icon: const Icon(Icons.copy_all_outlined),
+                onPressed: _duplicateShape,
+              ),
+              IconButton(
+                tooltip: 'Delete this shape',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => setState(() {
+                  _pushUndo();
+                  _edit.shapes.removeAt(_selShape);
+                  _selShape = -1;
+                }),
+              ),
+            ],
+          ]),
           Row(children: [
             Expanded(child: _colors((c) => setState(() => _penColor = c), _penColor)),
             IconButton(
@@ -996,11 +1168,39 @@ class _PreviewPainter extends CustomPainter {
   final ui.Image image;
   final PhotoEdit edit;
   final Rect area;
-  _PreviewPainter(this.image, this.edit, this.area);
+  final int selectedShape;
+  _PreviewPainter(this.image, this.edit, this.area, {this.selectedShape = -1});
 
   @override
   void paint(Canvas canvas, Size size) {
     paintEdited(canvas, image, edit, area: area, clip: area);
+    if (selectedShape < 0 || selectedShape >= edit.shapes.length) return;
+    // The selected shape's box and its four corner handles, so he can see what
+    // he has hold of and where to grab it.
+    final shape = edit.shapes[selectedShape];
+    final b = shape.bounds;
+    final box = Rect.fromLTRB(
+      area.left + b.left * area.width,
+      area.top + b.top * area.height,
+      area.left + b.right * area.width,
+      area.top + b.bottom * area.height,
+    );
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..color = const Color(0xCCFFFFFF);
+    canvas.drawRect(box, line);
+    final handle = Paint()..color = const Color(0xFFFFFFFF);
+    for (final c in [box.topLeft, box.topRight, box.bottomLeft, box.bottomRight]) {
+      canvas.drawCircle(c, 7, handle);
+      canvas.drawCircle(
+          c,
+          7,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = const Color(0x99000000));
+    }
   }
 
   @override

@@ -23,6 +23,96 @@ class Stroke {
   Stroke copy() => Stroke(List<Offset>.from(points), color, width);
 }
 
+/// The shapes the Doodle tool can draw. They stay objects until the picture is
+/// saved: he can select one, move it, resize it, copy it or delete it.
+enum ShapeKind { squiggle, arrow, line, square, circle }
+
+/// One shape on the canvas, in 0..1 of the picture.
+class ShapeMark {
+  ShapeKind kind;
+  Offset start;
+  Offset end;
+  /// Only the squiggle uses these; the others are start to end.
+  List<Offset> points;
+  Color color;
+  double width; // 0..1 of the picture height
+
+  ShapeMark(this.kind, this.start, this.end, this.color, this.width,
+      {List<Offset>? points})
+      : points = points == null ? <Offset>[] : List<Offset>.of(points);
+
+  ShapeMark copy() => ShapeMark(kind, start, end, color, width,
+      points: List<Offset>.from(points));
+
+  Rect get bounds {
+    if (kind == ShapeKind.squiggle && points.length > 1) {
+      var l = points.first.dx, r = l, t = points.first.dy, b = t;
+      for (final p in points) {
+        if (p.dx < l) l = p.dx;
+        if (p.dx > r) r = p.dx;
+        if (p.dy < t) t = p.dy;
+        if (p.dy > b) b = p.dy;
+      }
+      return Rect.fromLTRB(l, t, r, b);
+    }
+    return Rect.fromPoints(start, end);
+  }
+
+  /// The whole shape moved by [d].
+  void moveBy(Offset d) {
+    start += d;
+    end += d;
+    for (var i = 0; i < points.length; i++) {
+      points[i] += d;
+    }
+  }
+
+  /// The shape scaled into [box], keeping its proportions to the old box.
+  void fitInto(Rect box) {
+    final from = bounds;
+    if (from.width <= 0 && from.height <= 0) {
+      start = box.topLeft;
+      end = box.bottomRight;
+      return;
+    }
+    Offset map(Offset p) => Offset(
+          box.left + (from.width == 0 ? 0 : (p.dx - from.left) / from.width) * box.width,
+          box.top + (from.height == 0 ? 0 : (p.dy - from.top) / from.height) * box.height,
+        );
+    final a = map(start);
+    final b = map(end);
+    for (var i = 0; i < points.length; i++) {
+      points[i] = map(points[i]);
+    }
+    start = a;
+    end = b;
+  }
+
+  bool hitTest(Offset p, double slop) {
+    final b = bounds.inflate(slop);
+    if (b.contains(p)) return true;
+    // A thin line or arrow has almost no area; test the segment too.
+    if (kind == ShapeKind.line || kind == ShapeKind.arrow) {
+      return _distanceToSegment(p, start, end) <= slop;
+    }
+    if (kind == ShapeKind.squiggle) {
+      for (var i = 1; i < points.length; i++) {
+        if (_distanceToSegment(p, points[i - 1], points[i]) <= slop) return true;
+      }
+    }
+    return false;
+  }
+}
+
+double _distanceToSegment(Offset p, Offset a, Offset b) {
+  final ab = b - a;
+  final len2 = ab.dx * ab.dx + ab.dy * ab.dy;
+  if (len2 == 0) return (p - a).distance;
+  var t = ((p - a).dx * ab.dx + (p - a).dy * ab.dy) / len2;
+  t = t.clamp(0.0, 1.0);
+  return (p - (a + ab * t)).distance;
+}
+
 /// Text or a sticker (an emoji), placed 0..1 of the picture.
 class TextItem {
   String text;
@@ -68,6 +158,7 @@ class PhotoEdit {
   double saturation = 0;
   double warmth = 0;
   final List<Stroke> strokes = [];
+  final List<ShapeMark> shapes = [];
   final List<TextItem> texts = [];
   final List<BlurBox> blurs = [];
   final List<MosaicBox> mosaics = [];
@@ -78,7 +169,11 @@ class PhotoEdit {
       filter != 'none' || brightness != 0 || contrast != 0 || saturation != 0 || warmth != 0;
 
   bool get hasMarks =>
-      strokes.isNotEmpty || texts.isNotEmpty || blurs.isNotEmpty || mosaics.isNotEmpty;
+      strokes.isNotEmpty ||
+      shapes.isNotEmpty ||
+      texts.isNotEmpty ||
+      blurs.isNotEmpty ||
+      mosaics.isNotEmpty;
 
   bool get isEdited =>
       quarterTurns != 0 ||
@@ -100,6 +195,7 @@ class PhotoEdit {
     ..saturation = saturation
     ..warmth = warmth
     ..strokes.addAll(strokes.map((s) => s.copy()))
+    ..shapes.addAll(shapes.map((s) => s.copy()))
     ..texts.addAll(texts.map((t) => t.copy()))
     ..blurs.addAll(blurs.map((b) => b.copy()))
     ..mosaics.addAll(mosaics.map((m) => m.copy()))
@@ -259,6 +355,47 @@ void paintEdited(
         ..strokeWidth = math.max(1, stroke.width * area.height)
         ..color = stroke.color,
     );
+  }
+
+  for (final shape in edit.shapes) {
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round
+      ..strokeWidth = math.max(1, shape.width * area.height)
+      ..color = shape.color;
+    Offset at(Offset p) =>
+        Offset(area.left + p.dx * area.width, area.top + p.dy * area.height);
+    final a = at(shape.start);
+    final b = at(shape.end);
+    switch (shape.kind) {
+      case ShapeKind.line:
+        canvas.drawLine(a, b, paint);
+      case ShapeKind.arrow:
+        canvas.drawLine(a, b, paint);
+        final v = b - a;
+        if (v.distance > 1) {
+          final u = v / v.distance;
+          final head = math.max(8.0, paint.strokeWidth * 4);
+          final left = b - u * head + Offset(-u.dy, u.dx) * head * 0.55;
+          final right = b - u * head + Offset(u.dy, -u.dx) * head * 0.55;
+          canvas.drawLine(b, left, paint);
+          canvas.drawLine(b, right, paint);
+        }
+      case ShapeKind.square:
+        canvas.drawRect(Rect.fromPoints(a, b), paint);
+      case ShapeKind.circle:
+        canvas.drawOval(Rect.fromPoints(a, b), paint);
+      case ShapeKind.squiggle:
+        if (shape.points.length >= 2) {
+          final path = Path()..moveTo(at(shape.points.first).dx, at(shape.points.first).dy);
+          for (final p in shape.points.skip(1)) {
+            final q = at(p);
+            path.lineTo(q.dx, q.dy);
+          }
+          canvas.drawPath(path, paint);
+        }
+    }
   }
 
   for (final item in edit.texts) {
