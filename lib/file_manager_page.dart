@@ -182,14 +182,29 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   bool _selectMode = false;
   bool get _selecting => _selectMode || _selected.isNotEmpty;
 
+  @override
+  void didUpdateWidget(covariant FileManagerPage old) {
+    super.didUpdateWidget(old);
+    // Leaving the tab ends selection mode: it must not be waiting for him.
+    if (!widget.isActive && old.isActive && _selecting) {
+      setState(_leaveSelection);
+    }
+  }
+
   void _toggleSelectMode() => setState(() {
         if (_selecting) {
-          _selectMode = false;
-          _selected.clear();
+          _leaveSelection();
         } else {
           _selectMode = true;
         }
       });
+
+  /// Ends selection mode and drops every tick. Called wherever he leaves the
+  /// folder, so it never follows him into the next one.
+  void _leaveSelection() {
+    _selectMode = false;
+    _selected.clear();
+  }
   String get _root => _roots.firstWhere((r) => isInside(_dir, r), orElse: () => _internal);
   bool get _atRoot => _roots.contains(_dir);
 
@@ -341,7 +356,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     setState(() {
       _dir = dir;
       _revealedFile = reveal;
-      _selected.clear();
+      _leaveSelection();
       _searching = false;
       _query = '';
     });
@@ -533,7 +548,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         photoLibrary.remove(path);
         photoLibrary.add(to);
       }
-      setState(() => _selected.clear());
+      setState(() => _leaveSelection());
       await _load(keepScroll: true);
     } on FileSystemException catch (e) {
       _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
@@ -549,13 +564,13 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       },
     );
     if (!mounted) return;
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     await _load(keepScroll: true);
   }
 
   void _copyOrCut(bool cut) {
     clipFiles(_selected.toList(), cut: cut);
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     _snack(cut
         ? 'Cut. Open the folder to move to, then tap Paste'
         : 'Copied. Open the folder to copy to, then tap Paste');
@@ -613,7 +628,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     final report = await _busy('Moving...', () => pasteClipboardInto(context, dir));
     if (!mounted) return;
     setState(() {
-      if ((report?.pasted.isNotEmpty ?? false)) _selected.clear();
+      if ((report?.pasted.isNotEmpty ?? false)) _leaveSelection();
     });
     await _load(keepScroll: true);
     final done = report?.pasted.length ?? 0;
@@ -795,7 +810,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       }
     });
     if (!mounted) return;
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     await _load(keepScroll: true);
     _snack(failure == null ? 'Saved "${baseName(out)}"' : "Couldn't compress: $failure");
   }
@@ -895,7 +910,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     final all = _selected.length == _visible.length;
     return [
       SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
-            all ? _selected.clear() : _selected.addAll(_visible.map((e) => e.path));
+            all ? _leaveSelection() : _selected.addAll(_visible.map((e) => e.path));
           })),
       SelAction(Icons.copy, 'Copy', () => _copyOrCut(false)),
       SelAction(Icons.content_cut, 'Cut', () => _copyOrCut(true)),
@@ -943,7 +958,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       return AppBar(
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => setState(() => _selected.clear()),
+          onPressed: () => setState(() => _leaveSelection()),
         ),
         title: Text('${_selected.length} selected'),
         actions: const [ReportAction()],
@@ -1421,7 +1436,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
         if (_selecting) {
-          setState(() => _selected.clear());
+          setState(() => _leaveSelection());
         } else if (_searching) {
           setState(() {
             _searching = false;

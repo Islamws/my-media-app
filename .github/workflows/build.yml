@@ -77,6 +77,8 @@ jobs:
         run: flutter test test/bar_follows_scroll_test.dart
       - name: Select beside search
         run: flutter test test/select_button_test.dart
+      - name: Selection ends when he leaves
+        run: flutter test test/select_reset_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures

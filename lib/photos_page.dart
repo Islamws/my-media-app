@@ -326,12 +326,18 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   void _toggleSelectMode() => setState(() {
         if (_selecting) {
-          _selectMode = false;
-          _selected.clear();
+          _leaveSelection();
         } else {
           _selectMode = true;
         }
       });
+
+  /// Ends selection mode and drops every tick. Called wherever he leaves the
+  /// album, so it never follows him into the next one.
+  void _leaveSelection() {
+    _selectMode = false;
+    _selected.clear();
+  }
 
   @override
   void initState() {
@@ -361,6 +367,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   void didUpdateWidget(covariant PhotosPage old) {
     super.didUpdateWidget(old);
     if (widget.isActive && !old.isActive) _maybeScan();
+    // Leaving the tab ends selection mode: it must not be waiting for him.
+    if (!widget.isActive && old.isActive && _selecting) {
+      setState(_leaveSelection);
+    }
   }
 
   @override
@@ -396,7 +406,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   void _openFolder(String? path) => setState(() {
         openFolder = path;
-        _selected.clear();
+        _leaveSelection();
         _query = '';
         _searching = false;
         if (path == null) _unlocked.clear();
@@ -612,7 +622,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   void _clipPhotos({required bool move}) {
     final paths = _selected.toList();
     clipFiles(paths, cut: move);
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     final n = fileClipboard.value?.paths.length ?? 0;
     _snack('$n ${n == 1 ? 'item' : 'items'} ready to ${move ? 'move' : 'copy'}');
   }
@@ -757,7 +767,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       final to = await renameTo(path, name);
       photoLibrary.remove(path);
       await photoLibrary.add(to);
-      if (mounted) setState(() => _selected.clear());
+      if (mounted) setState(() => _leaveSelection());
     } on FileSystemException catch (e) {
       _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
     }
@@ -795,7 +805,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   Future<void> _deleteSelected() async {
     await _confirmAndTrash(context, _selected.toList());
-    if (mounted) setState(() => _selected.clear());
+    if (mounted) setState(() => _leaveSelection());
   }
 
   void _openTrash() {
@@ -1140,7 +1150,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     return [
       SelAction(all ? Icons.deselect : Icons.select_all, all ? 'None' : 'Select all', () => setState(() {
             if (all) {
-              _selected.clear();
+              _leaveSelection();
             } else {
               _selected.addAll(folder.photos.map((p) => p.path));
             }
@@ -1186,7 +1196,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       } catch (_) {}
     }
     if (!mounted) return;
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(n == list.length ? '$n hidden' : "${list.length - n} couldn't be hidden")));
   }
@@ -1199,7 +1209,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         automaticallyImplyLeading: false,
         leading: IconButton(
           icon: const Icon(Icons.close),
-          onPressed: () => setState(() => _selected.clear()),
+          onPressed: () => setState(() => _leaveSelection()),
         ),
         title: Text('${_selected.length} selected'),
         actions: const [ReportAction()],
@@ -1371,7 +1381,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
             if (_selecting) {
-              setState(() => _selected.clear());
+              setState(() => _leaveSelection());
             } else {
               _openFolder(null);
             }
@@ -2096,6 +2106,9 @@ class _TrashPageState extends State<TrashPage> {
   bool _loading = true;
   final Set<TrashEntry> _selected = {};
 
+  /// The bin has no selection mode of its own; it just drops the ticks.
+  void _leaveSelection() => _selected.clear();
+
   @override
   void initState() {
     super.initState();
@@ -2117,7 +2130,7 @@ class _TrashPageState extends State<TrashPage> {
       } catch (_) {}
     }
     if (!mounted) return;
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     _snack(ok == list.length
         ? (ok == 1 ? 'Restored' : '$ok items restored')
         : "${list.length - ok} item(s) couldn't be restored");
@@ -2157,7 +2170,7 @@ class _TrashPageState extends State<TrashPage> {
       await Trash.deleteForever(e);
     }
     if (!mounted) return;
-    setState(() => _selected.clear());
+    setState(() => _leaveSelection());
     _snack(many ? '${list.length} items deleted' : 'Deleted');
   }
 
@@ -2168,7 +2181,7 @@ class _TrashPageState extends State<TrashPage> {
       return;
     }
     await Trash.empty();
-    if (mounted) setState(() => _selected.clear());
+    if (mounted) setState(() => _leaveSelection());
   }
 
   void _openItem(TrashEntry e) {
@@ -2250,7 +2263,7 @@ class _TrashPageState extends State<TrashPage> {
         leading: selecting
             ? IconButton(
                 icon: const Icon(Icons.close),
-                onPressed: () => setState(() => _selected.clear()),
+                onPressed: () => setState(() => _leaveSelection()),
               )
             : null,
         title: Text(selecting ? '${_selected.length} selected' : 'Recycle Bin'),
@@ -2268,7 +2281,7 @@ class _TrashPageState extends State<TrashPage> {
                   _selected.length == items.length ? 'None' : 'Select all',
                   () => setState(() {
                         if (_selected.length == items.length) {
-                          _selected.clear();
+                          _leaveSelection();
                         } else {
                           _selected.addAll(items);
                         }

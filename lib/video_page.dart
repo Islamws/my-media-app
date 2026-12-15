@@ -260,6 +260,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   void didUpdateWidget(covariant VideoPage old) {
     super.didUpdateWidget(old);
     if (widget.isActive && !old.isActive) _maybeScan();
+    // Leaving the tab ends selection mode: it must not be waiting for him.
+    if (!widget.isActive && old.isActive && (_selecting || _sel.isNotEmpty)) {
+      setState(_leaveSelection);
+    }
   }
 
   @override
@@ -628,8 +632,15 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   List<VideoFile> get _picked => [for (final f in _shown) if (_sel.contains(f.path)) f];
 
+  /// Ends selection mode and drops every tick. Called wherever he leaves the
+  /// folder, so it never follows him into the next one.
+  void _leaveSelection() {
+    _selecting = false;
+    _sel.clear();
+  }
+
   void _clearSelection() {
-    if (mounted) setState(() { _sel.clear(); _selecting = false; });
+    if (mounted) setState(_leaveSelection);
   }
 
   /// A quick look at one video with the actions under it, without leaving
@@ -731,7 +742,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   void _open(String? dir) {
     if (dir != null && dir != openFolder) activityProfile.record('Video folder', baseName(dir), opened: true);
-    setState(() { openFolder = dir; _sel.clear(); });
+    setState(() { openFolder = dir; _leaveSelection(); });
   }
 
   String _folderSummary() {
@@ -768,7 +779,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               onPressed: () => setState(() {
                 if (_selecting) {
                   _selecting = false;
-                  _sel.clear();
+                  _leaveSelection();
                 } else {
                   _selecting = true;
                 }
