@@ -17,7 +17,7 @@ import 'share_sheet.dart';
 import 'library.dart';
 import 'app_look.dart';
 import 'diagnostics.dart';
-import 'nav_bar.dart' show FloatingNavBar;
+import 'nav_bar.dart' show FloatingNavBar, GlassPill;
 import 'selection_bar.dart';
 import 'music_folder_actions.dart';
 import 'song_actions.dart';
@@ -1482,16 +1482,10 @@ class MiniPlayerPill extends StatelessWidget {
               icon: Icon(icon, size: size),
               onPressed: onTap,
             );
-        // Same size and shape as the tabs bar below it, but a solid surface:
-        // over a bright picture the frosted version left the title and the
-        // buttons looking like an empty bar.
-        return Container(
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHigh.withValues(alpha: 0.97),
-            borderRadius: BorderRadius.circular(FloatingNavBar.height / 2),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
-          ),
-          clipBehavior: Clip.antiAlias,
+        // The same glass as the tabs bar below it, so the two read as one
+        // material over his background: same blur, same fill, same border.
+        return GlassPill(
+          radius: FloatingNavBar.height / 2,
           child: SizedBox(
             height: FloatingNavBar.height,
             child: Stack(
