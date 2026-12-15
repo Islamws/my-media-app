@@ -544,18 +544,33 @@ class _Thumb extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final px = (MediaQuery.of(context).devicePixelRatio * 130).round();
+    final placeholder = Container(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+    );
+    final broken = Container(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Icon(Icons.broken_image_outlined),
+    );
     return ValueListenableBuilder<int>(
       valueListenable: photoVersion,
-      builder: (context, v, _) => RepaintBoundary(child: SmartPhoto(
-      path,
-      key: ValueKey(v),
-      fit: BoxFit.cover,
-      cacheWidth: px,
-      onError: Container(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        child: const Icon(Icons.broken_image_outlined),
+      builder: (context, v, _) => RepaintBoundary(
+        child: FutureBuilder<String?>(
+          key: ValueKey('$path#$v'),
+          // A small copy at the tile's own pixel size, made once and kept, so
+          // the grid never decodes the full-resolution photo.
+          future: thumbOf(path, px),
+          builder: (context, snap) {
+            final file = snap.data;
+            if (file == null) {
+              if (snap.connectionState != ConnectionState.done) return placeholder;
+              // No copy could be made: draw the original at tile size instead.
+              return SmartPhoto(path,
+                  fit: BoxFit.cover, cacheWidth: px, onError: broken);
+            }
+            return SmartPhoto(file, fit: BoxFit.cover, onError: broken);
+          },
+        ),
       ),
-    )),
     );
   }
 }

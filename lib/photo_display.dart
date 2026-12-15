@@ -41,13 +41,27 @@ void _remember(String key, String? value) {
   }
 }
 
+/// The file name a small copy of [path] is kept under. The photo's modified
+/// time is in it, so an edited photo gets a fresh copy and a stale one is never
+/// drawn.
+String thumbName(String path, int modified, int max) {
+  final name = baseName(path).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  return '${name}_${modified}_$max';
+}
+
+/// A small persisted copy of [path] for the grids, decoded at [max] pixels on
+/// its long side once and reused after that, so a tile never decodes a
+/// full-resolution photo.
+Future<String?> thumbOf(String path, int max) =>
+    displayCopyOf(path, max: max, always: true);
+
 /// A file the app can draw for [path]. Ordinary photos come back unchanged;
 /// HEIC/HEIF photos are turned into a JPEG once (by the phone's own decoder)
 /// and that copy is reused, so scrolling does not convert them again.
 ///
 /// Returns null when this phone has no HEIC support at all.
-Future<String?> displayCopyOf(String path, {int max = 0}) async {
-  if (!needsDisplayCopy(path)) return path;
+Future<String?> displayCopyOf(String path, {int max = 0, bool always = false}) async {
+  if (!always && !needsDisplayCopy(path)) return path;
   final key = '$path#$max';
   if (_done.containsKey(key)) {
     photoCacheHits++;
@@ -71,7 +85,7 @@ Future<String?> _convert(String path, int max) async {
   final file = File(path);
   if (!await file.exists()) return null;
   final size = (await file.stat()).modified.millisecondsSinceEpoch;
-  final name = baseName(path).replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+  final name = thumbName(path, size, max);
   Directory dir;
   try {
     final base = await getApplicationSupportDirectory();
@@ -80,7 +94,7 @@ Future<String?> _convert(String path, int max) async {
   } catch (_) {
     return null;
   }
-  final out = '${dir.path}/${name}_${size}_$max.jpg';
+  final out = '${dir.path}/$name.jpg';
   if (await File(out).exists()) return out;
   try {
     final result = await _photo.invokeMethod<String>(
