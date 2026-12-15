@@ -19,6 +19,7 @@ import 'editor_widgets.dart';
 import 'editor_native.dart';
 import 'editor_play_guard.dart';
 import 'editor_preview_start.dart';
+import '../glass_sheet.dart';
 
 const _accent = editorAccent;
 
@@ -576,7 +577,7 @@ class _EditorPageState extends State<EditorPage>
   Future<bool?> _editText(EText t, {bool isNew = false}) {
     if (!isNew) _checkpoint();
     final ctrl = TextEditingController(text: t.text);
-    return showModalBottomSheet<bool>(
+    return showGlassSheet<bool>(
       context: context,
       isScrollControlled: true,
       barrierColor: Colors.transparent,
@@ -696,7 +697,7 @@ class _EditorPageState extends State<EditorPage>
   Future<void> _export() async {
     await _pause();
     if (!mounted) return;
-    final res = await showModalBottomSheet<int>(
+    final res = await showGlassSheet<int>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(
@@ -1561,7 +1562,7 @@ const ReportAction(),
     await _pause();
     _checkpoint();
     if (!mounted) return;
-    await showModalBottomSheet(
+    await showGlassSheet(
       context: context,
       barrierColor: Colors.transparent,
       backgroundColor: const Color(0xFF1E1E22),

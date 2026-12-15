@@ -20,6 +20,7 @@ import 'library.dart' show baseName, musicLibrary;
 import 'storage_roots.dart';
 import 'video_compress.dart';
 import 'video_page.dart' show videoLibrary;
+import 'glass_sheet.dart';
 
 /// One-tap video tools: compress, crop, MP3, watermark, rotate. Cutting a
 /// clip is the editor's job now, so there is no Cut tool here.
@@ -56,7 +57,7 @@ extension VToolText on VTool {
 Future<void> showVideoTools(BuildContext context, String path) async {
   // The editor is one of the tools now: it opens the same clip and belongs
   // beside the rest of them rather than in the card's own menu.
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

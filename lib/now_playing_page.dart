@@ -12,6 +12,7 @@ import 'music_sheets.dart';
 import 'nav_bar.dart' show GlassPill;
 import 'now_playing_art.dart';
 import 'sleep_timer.dart';
+import 'glass_sheet.dart';
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
 Future<void> openNowPlaying(BuildContext context) =>
@@ -131,7 +132,7 @@ Future<void> _showFolderSongs(BuildContext context) async {
   songs.putIfAbsent(current.id, () => musicLibrary.trackFor(current.id));
   final ordered = songs.values.toList()
     ..sort(compareFolderSongs);
-  await showModalBottomSheet<void>(
+  await showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

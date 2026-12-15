@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'glass_sheet.dart';
 
 /// One section of the Music screen. The user picks which ones appear from the
 /// ⋮ menu in the top bar; one alone means no tab bar at all.
@@ -227,7 +228,7 @@ class _TabChip extends StatelessWidget {
 
 /// The ⋮ sheet: which tabs show inside Music.
 void showMusicTabsSheet(BuildContext context) {
-  showModalBottomSheet(
+  showGlassSheet(
     context: context,
     showDragHandle: true,
     builder: (ctx) => ListenableBuilder(

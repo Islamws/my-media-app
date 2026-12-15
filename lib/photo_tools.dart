@@ -13,6 +13,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 import 'auth.dart';
 import 'library.dart' show baseName;
+import 'glass_sheet.dart';
 
 /// Photo viewer tools: wallpaper, rotate, notes, hiding photos and making
 /// PDFs. Editing itself lives in one place, the in-app photo editor.
@@ -41,7 +42,7 @@ Future<String> _call(String method, Map<String, Object?> args) async {
 // Wallpaper
 
 Future<void> setAsWallpaper(BuildContext context, String path) async {
-  final which = await showModalBottomSheet<String>(
+  final which = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
@@ -89,7 +90,7 @@ Future<void> setAsWallpaper(BuildContext context, String path) async {
 /// Goes up when a photo file changes (rotated), so pictures are read again.
 final ValueNotifier<int> photoVersion = ValueNotifier(0);
 
-Future<int?> askRotation(BuildContext context) => showModalBottomSheet<int>(
+Future<int?> askRotation(BuildContext context) => showGlassSheet<int>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

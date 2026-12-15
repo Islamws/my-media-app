@@ -18,6 +18,7 @@ import 'library.dart' as lib show baseName, player;
 import 'media_texture.dart';
 import 'photo_display.dart';
 import 'song_actions.dart' show askName;
+import 'glass_sheet.dart';
 
 /// One row in the peek's action menu.
 class PeekAction {
@@ -44,7 +45,7 @@ Future<void> showMediaPeek(
   List<PeekAction> more = const [],
   Future<void> Function()? onMore,
 }) {
-  return showModalBottomSheet<void>(
+  return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
@@ -309,7 +310,7 @@ class _PeekSheetState extends State<PeekSheet> {
   Future<PeekAction?> _pickMore(
       BuildContext context, List<PeekAction> actions) {
     final scheme = Theme.of(context).colorScheme;
-    return showModalBottomSheet<PeekAction>(
+    return showGlassSheet<PeekAction>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

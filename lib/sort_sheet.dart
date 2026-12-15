@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'sort_order.dart';
+import 'glass_sheet.dart';
 
 /// The one sort question, asked the same way in every grid.
 Future<SortOrder?> showSortSheet(
@@ -16,7 +17,7 @@ Future<SortOrder?> showSortSheet(
   ],
 }) {
   final scheme = Theme.of(context).colorScheme;
-  return showModalBottomSheet<SortOrder>(
+  return showGlassSheet<SortOrder>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

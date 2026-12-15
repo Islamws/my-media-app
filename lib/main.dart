@@ -30,6 +30,7 @@ import 'home_widget.dart';
 import 'diagnostics.dart';
 import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
+import 'glass_sheet.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -270,7 +271,7 @@ class _HomeShellState extends State<HomeShell> {
 
   /// Sheet where the user drags the tabs into the order they like.
   void _customizeBar() {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       showDragHandle: true,
       builder: (ctx) => StatefulBuilder(

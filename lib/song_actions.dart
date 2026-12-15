@@ -12,6 +12,7 @@ import 'delete_flow.dart';
 import 'favourites.dart';
 import 'favourites_page.dart';
 import 'trim_page.dart';
+import 'glass_sheet.dart';
 
 const storageRoot = '/storage/emulated/0';
 
@@ -27,7 +28,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
   final ext = extOf(t.path);
   final canTrim = trimOutputExt(t.path) != null;
   final canTag = const {'mp3', 'm4a', 'flac'}.contains(ext);
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -108,7 +109,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
 
 /// Asks ringtone / notification / alarm, then sets it.
 Future<void> pickRingtoneType(BuildContext context, String path) async {
-  final type = await showModalBottomSheet<String>(
+  final type = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'glass_sheet.dart';
 
 enum MediaLayout { list, grid }
 
@@ -103,7 +104,7 @@ class MediaView extends ChangeNotifier {
 
 /// Sheet with layout, size, shape and folder order for [v].
 void showMediaViewSettings(BuildContext context, MediaView v) {
-  showModalBottomSheet(
+  showGlassSheet(
     context: context,
     isScrollControlled: true,
     builder: (ctx) => ListenableBuilder(

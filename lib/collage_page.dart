@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'library.dart' show baseName;
+import 'glass_sheet.dart';
 
 const _convert = MethodChannel('allinone/convert');
 
@@ -832,7 +833,7 @@ const ReportAction(),
   }
 
   Future<void> _pickBackgroundPhoto() async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'library.dart';
 import 'photos_page.dart' show photoLibrary, PhotoFolder, albumPrefs;
+import 'glass_sheet.dart';
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -20,7 +21,7 @@ void _snack(BuildContext context, String text) {
 /// picture (or remove = true), or (null, false) when cancelled.
 Future<(Uint8List?, bool remove)> pickCover(BuildContext context,
     {required String title, required String subtitle, String? cover, required String query, bool canRemove = false}) async {
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

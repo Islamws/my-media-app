@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'glass_sheet.dart';
 
 /// A sheet made of the same glass as the floating bar: what is behind it is
 /// blurred, the fill is the bar's dark tint and the edge is the same hairline.
@@ -147,4 +148,41 @@ class IconGrid extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Opens any sheet with the glass material, so every one of them matches and
+/// they cannot drift apart. The content and its behaviour stay exactly what the
+/// caller passes; only the material changes. Arguments a caller still passes
+/// for the old flat panel are accepted and ignored.
+Future<T?> showGlassSheet<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  bool isScrollControlled = false,
+  bool useSafeArea = false,
+  bool showDragHandle = false,
+  bool enableDrag = true,
+  bool isDismissible = true,
+  Color? backgroundColor,
+  double? elevation,
+  Color? barrierColor,
+  ShapeBorder? shape,
+  BoxConstraints? constraints,
+  double? radius,
+}) {
+  return showModalBottomSheet<T>(
+    context: context,
+    isScrollControlled: isScrollControlled,
+    useSafeArea: useSafeArea,
+    showDragHandle: showDragHandle,
+    enableDrag: enableDrag,
+    isDismissible: isDismissible,
+    barrierColor: barrierColor,
+    constraints: constraints,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
+    builder: (ctx) => GlassSheet(
+      radius: radius ?? 22,
+      child: builder(ctx),
+    ),
+  );
 }

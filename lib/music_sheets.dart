@@ -11,12 +11,13 @@ import 'music_lyrics.dart';
 import 'music_playback.dart';
 import 'net_json.dart';
 import 'sleep_timer.dart';
+import 'glass_sheet.dart';
 
 // ---------------------------------------------------------------- queue
 
 /// What is playing and what comes next, with a way to jump or drop a song.
 void showQueueSheet(BuildContext context) {
-  showModalBottomSheet<void>(
+  showGlassSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -106,7 +107,7 @@ void showQueueSheet(BuildContext context) {
 
 /// The sleep timer: a number of minutes, or the end of the song playing.
 Future<void> showSleepSheet(BuildContext context) async {
-  await showModalBottomSheet<void>(
+  await showGlassSheet<void>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
@@ -177,7 +178,7 @@ Future<void> showSleepSheet(BuildContext context) async {
 /// The song's words, timed when the source has them. The line being sung is
 /// highlighted.
 Future<void> showLyricsSheet(BuildContext context, {Track? track}) async {
-  await showModalBottomSheet<void>(
+  await showGlassSheet<void>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

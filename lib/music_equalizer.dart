@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'library.dart' show player;
+import 'glass_sheet.dart';
 
 const _channel = MethodChannel('allinone/music-equalizer');
 final _eq = _MusicEq();
@@ -136,7 +137,7 @@ class _MusicEq extends ChangeNotifier {
   }
 }
 
-void openMusicEqualizer(BuildContext context) => showModalBottomSheet<void>(
+void openMusicEqualizer(BuildContext context) => showGlassSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,

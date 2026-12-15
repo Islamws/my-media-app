@@ -72,7 +72,7 @@ const _ownEditor = 'this-app';
 /// editor, then the editors installed on the phone. The viewer's floating bar,
 /// its ⋮ sheet and the album's peek menu all open this same list.
 Future<void> editWith(BuildContext context, String path) async {
-  final choice = await showModalBottomSheet<String>(
+  final choice = await showGlassSheet<String>(
     context: context,
     backgroundColor: Colors.transparent,
     elevation: 0,
@@ -462,7 +462,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     final locked = albumPrefs.isLocked(f.path);
     final hidden = albumPrefs.isHidden(f.path);
     final pinned = albumPrefs.isPinned(f.path);
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
@@ -726,7 +726,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       photoLibrary.orderedIn(folder, _sort);
 
   Future<void> _moreMenu(PhotoFolder folder) async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -1598,7 +1598,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     await favourites.load();
     if (!mounted) return;
     final hasNote = photoNotes.of(path) != null;
-    final v = await showModalBottomSheet<String>(
+    final v = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -1711,7 +1711,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
   }
 
   void _showInfo() {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => _PhotoDetails(photo: _photos[_index]),
@@ -2185,7 +2185,7 @@ class _TrashPageState extends State<TrashPage> {
   }
 
   void _openItem(TrashEntry e) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(

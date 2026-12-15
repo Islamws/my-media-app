@@ -24,6 +24,7 @@ import 'song_actions.dart';
 import 'now_playing_page.dart';
 
 import 'music_model.dart';
+import 'glass_sheet.dart';
 
 export 'music_model.dart';
 
@@ -133,7 +134,7 @@ List<Widget> musicBarActions(BuildContext context) {
 
 /// View settings for the folder being shown.
 void showMusicViewSettings(BuildContext context) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => ListenableBuilder(

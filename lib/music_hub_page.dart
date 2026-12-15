@@ -23,6 +23,7 @@ import 'podcast_page.dart';
 import 'sleep_timer.dart';
 import 'song_actions.dart';
 import 'yt_music_page.dart';
+import 'glass_sheet.dart';
 
 /// Opens YouTube Music for something that is not on the phone: the app when it
 /// is installed, the website otherwise.
@@ -454,7 +455,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
   }
 
   Future<void> _songMenu(Track t, List<Track> queue) async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

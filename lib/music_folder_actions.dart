@@ -9,6 +9,7 @@ import 'library.dart';
 import 'music_page.dart' show MusicNode, compareSongs;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'delete_flow.dart';
+import 'glass_sheet.dart';
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -21,7 +22,7 @@ String _parent(String p) => p.substring(0, p.lastIndexOf('/'));
 /// Options for a music folder (long-press or ⋮).
 Future<void> showMusicFolderActions(BuildContext context, MusicNode node) async {
   final songs = node.allSongs();
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

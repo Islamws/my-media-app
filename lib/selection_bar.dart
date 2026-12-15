@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'nav_bar.dart' show GlassPill, FloatingNavBar;
+import 'glass_sheet.dart';
 
 /// One button of the selection bar.
 class SelAction {
@@ -86,7 +87,7 @@ class SelectionPill extends StatelessWidget {
             for (final a in shown) button(a.icon, a.label, a.onTap, danger: a.danger),
             if (overflow)
               button(Icons.more_horiz, 'More', () async {
-                final pick = await showModalBottomSheet<SelAction>(
+                final pick = await showGlassSheet<SelAction>(
                   context: context,
                   showDragHandle: true,
                   builder: (ctx) => SafeArea(

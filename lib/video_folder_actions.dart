@@ -18,6 +18,7 @@ import 'favourites_page.dart';
 import 'video_page.dart' show videoLibrary;
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
+import 'glass_sheet.dart';
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -51,7 +52,7 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
   final videos = _videosIn(dir);
   final versions = {for (final f in videoLibrary.files) if (_parent(f.path) == dir) f.path: f.version};
   final sizeF = folderSize(dir);
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
@@ -252,7 +253,7 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
   // for the rest. A long press on a video never reaches this: it opens the
   // peek card, and the feed is the first row under More.
   const barKeys = ['move', 'copy', 'share', 'delete', 'edit', 'more'];
-  final barPick = await showModalBottomSheet<String>(
+  final barPick = await showGlassSheet<String>(
     context: context,
     backgroundColor: Colors.transparent,
     builder: (ctx) => SafeArea(
@@ -318,7 +319,7 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
       'star'
     ),
   ];
-  final pick = await showModalBottomSheet<String>(
+  final pick = await showGlassSheet<String>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,

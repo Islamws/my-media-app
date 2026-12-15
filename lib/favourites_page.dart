@@ -10,6 +10,7 @@ import 'music_artwork.dart';
 import 'music_ui.dart';
 import 'nav_bar.dart' show FloatingNavBar;
 import 'playlists.dart' show playlistNameDialog;
+import 'glass_sheet.dart';
 
 /// Everything he starred, and the collections he put them in.
 class FavouritesPage extends StatefulWidget {
@@ -96,7 +97,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
   }
 
   Future<void> _itemMenu(FavItem item) async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -143,7 +144,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
   }
 
   Future<void> _pickCollection(FavItem item) async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
@@ -196,7 +197,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
   }
 
   Future<void> _collectionMenu(String name) async {
-    final pick = await showModalBottomSheet<String>(
+    final pick = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

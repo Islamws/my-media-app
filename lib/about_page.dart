@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'glass_sheet.dart';
 
 const _devName = 'إسلام وجيه عبدالحفيظ';
 const _devNameEn = 'Islam Wageeh Abdelhafiz';
@@ -49,7 +50,7 @@ class _AboutPageState extends State<AboutPage> {
       'App: Mediora $_version\nAndroid: ${Platform.operatingSystemVersion}';
 
   Future<void> _report() async {
-    final how = await showModalBottomSheet<String>(
+    final how = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(

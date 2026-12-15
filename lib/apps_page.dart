@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'share_sheet.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
+import 'glass_sheet.dart';
 
 /// Talks to MainActivity.kt (see tools/patch_android.py).
 const _channel = MethodChannel('allinone/apps');
@@ -207,7 +208,7 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   void _menu(AppInfo a) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       builder: (ctx) {
         Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(

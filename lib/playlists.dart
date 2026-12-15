@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'library.dart';
+import 'glass_sheet.dart';
 
 /// One saved playlist: a name and the paths of its songs, in order.
 class Playlist {
@@ -160,7 +161,7 @@ Future<Playlist?> newPlaylistDialog(BuildContext context) async {
 
 /// Adds [t] to a playlist: pick one, or make a new one first.
 Future<void> showAddToPlaylist(BuildContext context, Track t) async {
-  final pick = await showModalBottomSheet<Object>(
+  final pick = await showGlassSheet<Object>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(
@@ -212,7 +213,7 @@ Future<void> showAddToPlaylist(BuildContext context, Track t) async {
 /// "Add to playlist" for several songs at once.
 Future<void> showAddToPlaylistMany(BuildContext context, List<Track> tracks) async {
   if (tracks.isEmpty) return;
-  final pick = await showModalBottomSheet<Object>(
+  final pick = await showGlassSheet<Object>(
     context: context,
     showDragHandle: true,
     builder: (ctx) => SafeArea(

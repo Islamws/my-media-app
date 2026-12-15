@@ -12,6 +12,7 @@ import 'video_watch_store.dart';
 import 'video_bookmarks.dart';
 import 'activity_profile.dart';
 import 'diagnostics.dart';
+import 'glass_sheet.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -459,7 +460,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   void _openSheet(String title, List<_Opt> opts, String? currentId) {
     _hideTimer?.cancel();
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       builder: (ctx) => SafeArea(
         child: ListView(
@@ -499,7 +500,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Future<void> _pickSubtitle() async {
     _hideTimer?.cancel();
     final generation = _openGen;
-    await showModalBottomSheet<void>(context: context, showDragHandle: true,
+    await showGlassSheet<void>(context: context, showDragHandle: true,
       isScrollControlled: true, builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
         final available = _vp.state.tracks.subtitle;
         final primary = _vp.state.track.subtitle.id;
@@ -628,7 +629,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     final chapters = _chapters ?? await _nativeChapters();
     if (!mounted || generation != _openGen) return;
     _chapters = chapters;
-    await showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true,
+    await showGlassSheet<void>(context: context, showDragHandle: true, isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
         ListTile point(VideoPoint p, {bool user = false}) => ListTile(
           leading: Icon(user ? Icons.bookmark : Icons.list_alt), title: Text(p.name),

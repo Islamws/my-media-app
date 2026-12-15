@@ -11,6 +11,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'resume_store.dart' show DebugLog;
+import 'glass_sheet.dart';
 
 /// The one Report switch for the whole app: File Manager flips it, and the bug
 /// button then sits in every top bar that offers it. Kept across restarts in
@@ -234,7 +235,7 @@ Future<String> diagnosticsText() async {
 Future<void> showDiagnostics(BuildContext context) async {
   final text = await diagnosticsText();
   if (!context.mounted) return;
-  await showModalBottomSheet<void>(
+  await showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,

@@ -7,6 +7,7 @@ import '../video_page.dart' show videoLibrary;
 import 'editor_model.dart';
 import 'editor_native.dart';
 import 'editor_page.dart';
+import '../glass_sheet.dart';
 
 void openVideoEditor(BuildContext context) => Navigator.of(context)
     .push(MaterialPageRoute(builder: (_) => const EditorHomePage()));
@@ -98,7 +99,7 @@ class _EditorHomePageState extends State<EditorHomePage> {
   }
 
   Future<void> _menu(EProject p) async {
-    final a = await showModalBottomSheet<String>(
+    final a = await showGlassSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

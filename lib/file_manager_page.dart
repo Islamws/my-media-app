@@ -38,6 +38,7 @@ import 'office_page.dart';
 import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
+import 'glass_sheet.dart';
 
 const String _internal = '/storage/emulated/0';
 
@@ -825,7 +826,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   }
 
   void _details(Entry e) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       isScrollControlled: true,
       builder: (_) => _Details(entry: e),
@@ -834,7 +835,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
 
   /// Menu for one item (long-press in selection mode, or its ⋮ button).
   void _itemMenu(Entry e) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       isScrollControlled: true,
       builder: (ctx) {
@@ -1152,7 +1153,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       _say('No backup files found. Backups are saved in the Download folder.');
       return;
     }
-    final picked = await showModalBottomSheet<BackupFile>(
+    final picked = await showGlassSheet<BackupFile>(
       context: context,
       showDragHandle: true,
       builder: (context) => SafeArea(

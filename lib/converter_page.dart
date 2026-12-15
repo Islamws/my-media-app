@@ -10,6 +10,7 @@ import 'library.dart' show baseName;
 import 'office_pdf.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage, photoLibrary;
 import 'package:share_plus/share_plus.dart';
+import 'glass_sheet.dart';
 
 
 /// Turns a workbook or a document into a PDF next to the original.
@@ -99,7 +100,7 @@ Future<void> startConvert(BuildContext context, String path,
             : 'Only PDF, Word (.docx) and Excel (.xlsx, .csv) files can be converted.');
     return;
   }
-  final opts = await showModalBottomSheet<ConvertOptions>(
+  final opts = await showGlassSheet<ConvertOptions>(
     context: context,
     builder: (_) => _OptionsSheet(path: path),
   );

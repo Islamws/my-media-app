@@ -14,6 +14,7 @@ import 'library.dart' show baseName;
 import 'selection_bar.dart' show SelAction, BottomSelectionPill;
 import 'delete_flow.dart';
 import 'trash.dart';
+import 'glass_sheet.dart';
 
 /// One tab on the Documents screen.
 class DocCategory {
@@ -280,7 +281,7 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   void _menu(DocFile d) {
-    showModalBottomSheet(
+    showGlassSheet(
       context: context,
       builder: (ctx) {
         Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
