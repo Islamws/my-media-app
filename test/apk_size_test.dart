@@ -15,8 +15,10 @@ void main() {
 
   test('a build carrying another architecture fails before it is published', () {
     final wf = File('.github/workflows/build.yml').readAsStringSync();
-    expect(wf, contains("grep -q 'lib/arm64-v8a/'"));
-    expect(wf, contains("grep -qE 'lib/(x86|x86_64|armeabi-v7a)/'"));
+    expect(wf, contains("grep -q 'lib/arm64-v8a/' /tmp/apk-list.txt"));
+    expect(wf, contains("grep -qE 'lib/(x86|x86_64|armeabi-v7a)/' /tmp/apk-list.txt"));
+    expect(wf, isNot(contains("unzip -l Mediora.apk | grep")),
+        reason: 'a piped grep -q trips pipefail and fails a good build');
     expect(wf.indexOf('lib/arm64-v8a/'), lessThan(wf.indexOf('gh release upload')),
         reason: 'the check runs before anything is published');
   });

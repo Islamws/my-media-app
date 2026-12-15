@@ -252,9 +252,10 @@ jobs:
           cp All-in-One.apk Mediora.apk
           zip -9 -q mediora-apk.zip Mediora.apk
           # One architecture inside: the phone's own, and nothing he cannot run.
-          unzip -l Mediora.apk | grep -q 'lib/arm64-v8a/' || {
+          unzip -l Mediora.apk > /tmp/apk-list.txt
+          grep -q 'lib/arm64-v8a/' /tmp/apk-list.txt || {
             echo 'No arm64 libraries in the packaged APK.' >&2; exit 1; }
-          if unzip -l Mediora.apk | grep -qE 'lib/(x86|x86_64|armeabi-v7a)/'; then
+          if grep -qE 'lib/(x86|x86_64|armeabi-v7a)/' /tmp/apk-list.txt; then
             echo 'The packaged APK still carries another architecture.' >&2; exit 1
           fi
           ls -l Mediora.apk mediora-apk.zip
