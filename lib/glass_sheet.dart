@@ -9,14 +9,21 @@ import 'glass_sheet.dart';
 class GlassSheet extends StatelessWidget {
   final Widget child;
   final double radius;
-  const GlassSheet({super.key, required this.child, this.radius = 22});
+
+  /// A sheet rounds its top only; a menu that floats in the middle of the page
+  /// is rounded on all four corners.
+  final bool allCorners;
+  const GlassSheet(
+      {super.key, required this.child, this.radius = 22, this.allCorners = false});
 
   static final _blur = ui.ImageFilter.blur(sigmaX: 8, sigmaY: 8);
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final shape = BorderRadius.vertical(top: Radius.circular(radius));
+    final shape = allCorners
+        ? BorderRadius.all(Radius.circular(radius))
+        : BorderRadius.vertical(top: Radius.circular(radius));
     return ClipRRect(
       borderRadius: shape,
       child: BackdropFilter(
@@ -25,9 +32,9 @@ class GlassSheet extends StatelessWidget {
           position: DecorationPosition.foreground,
           decoration: BoxDecoration(
             borderRadius: shape,
-            border: Border(
-              top: BorderSide(
-                  color: dark ? const Color(0x3DFFFFFF) : const Color(0x29000000)),
+            border: Border.all(
+              color: dark ? const Color(0x3DFFFFFF) : const Color(0x29000000),
+              width: 1,
             ),
           ),
           child: ColoredBox(
@@ -198,8 +205,8 @@ Future<T?> showGlassSheet<T>({
 /// line gets the room for it.
 double _rowHeight(PopupMenuItem<Object?> e) {
   final child = e.child;
-  if (child is ListTile && child.subtitle != null) return 64;
-  return 48;
+  if (child is ListTile && child.subtitle != null) return 52;
+  return 44;
 }
 
 /// A three-dot menu with the same glass material as the sheets: it opens where
@@ -233,7 +240,9 @@ class GlassMenuButton<T> extends StatelessWidget {
         final size = overlay.size;
         // A menu is as wide as its longest row and as tall as its rows, within
         // what fits on the screen. Nothing is stretched to fill.
-        final maxWidth = math.min(320.0, size.width - 24);
+        // A menu stays narrow: it never grows past half the screen, and long
+        // names are cut with an ellipsis instead of widening the panel.
+        final maxWidth = math.min(260.0, size.width * 0.55);
 
         final picked = await showGeneralDialog<T>(
           context: context,
@@ -262,10 +271,24 @@ class GlassMenuButton<T> extends StatelessWidget {
                       BoxConstraints(minWidth: 112, maxWidth: maxWidth, maxHeight: maxHeight),
                   child: GlassSheet(
                     radius: 16,
+                    allCorners: true,
                     child: IntrinsicWidth(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Column(
+                        child: ListTileTheme(
+                          data: const ListTileThemeData(
+                            dense: true,
+                            contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                            horizontalTitleGap: 8,
+                            minLeadingWidth: 24,
+                            titleTextStyle: TextStyle(fontSize: 14),
+                            subtitleTextStyle: TextStyle(fontSize: 11),
+                          ),
+                          child: DefaultTextStyle.merge(
+                            style: const TextStyle(
+                                fontSize: 14, overflow: TextOverflow.ellipsis),
+                            maxLines: 1,
+                            child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -285,6 +308,8 @@ class GlassMenuButton<T> extends StatelessWidget {
                               else if (e is PopupMenuDivider)
                                 const Divider(height: 1),
                           ],
+                            ),
+                          ),
                         ),
                       ),
                     ),

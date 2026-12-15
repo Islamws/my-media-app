@@ -947,50 +947,44 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         },
       );
     }
+    // A fixed grid: the same number of columns and the same gap everywhere, and
+    // a square picture with a one-line name and count under it, so every tile is
+    // the same size and the columns line up down the screen.
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = (width / 190).round().clamp(2, 6);
     return GridView.builder(
       padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
-      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: v.gridTile,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.82,
+        childAspectRatio: 0.75,
       ),
       itemCount: folders.length,
       itemBuilder: (context, i) {
         final f = folders[i];
-        final tile = InkWell(
+        return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => _tryOpen(f.path),
           onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: LayoutBuilder(
-                  builder: (_, box) {
-                    final side = box.maxWidth < box.maxHeight ? box.maxWidth : box.maxHeight;
-                    final circle = v.shape == MediaShape.circle;
-                    return Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(v.radiusFor(side)),
-                        child: SizedBox(
-                          // A circle needs a square; other shapes fill the tile.
-                          width: circle ? side : box.maxWidth,
-                          height: circle ? side : box.maxHeight,
-                          child: _albumThumb(f),
-                        ),
-                      ),
-                    );
-                  },
+              AspectRatio(
+                aspectRatio: 1,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(v.radiusFor(width / columns)),
+                  child: _albumThumb(f),
                 ),
               ),
               const SizedBox(height: 6),
               _albumName(f, t.titleSmall),
-              Text('${f.photos.length} photos', style: t.bodySmall),
+              Text('${f.photos.length} photos',
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
             ],
           ),
         );
-        return tile;
       },
     );
   }

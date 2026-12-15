@@ -69,14 +69,14 @@ void main() {
     }
 
     final short = await openWith(3);
-    expect(short.height, closeTo(3 * 48, 1),
+    expect(short.height, closeTo(3 * 44, 1),
         reason: 'three rows make a short menu, with no empty space');
-    expect(short.width, lessThan(320), reason: 'it fits the longest row, not the screen');
+    expect(short.width, lessThan(260), reason: 'it fits the longest row, not the screen');
 
     final long = await openWith(20);
     final screen = tester.view.physicalSize.height / tester.view.devicePixelRatio;
     expect(long.height, lessThanOrEqualTo(screen * 0.6 + 1),
         reason: 'a long menu stops at a comfortable height and scrolls');
-    expect(long.height % 48, closeTo(0, 1), reason: 'it ends on a whole row');
+    expect(long.height % 44, closeTo(0, 1), reason: 'it ends on a whole row');
   });
 }
