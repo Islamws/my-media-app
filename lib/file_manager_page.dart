@@ -177,7 +177,19 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   final Map<String, double> _scroll = {}; // remember position per folder
   final ScrollController _sc = ScrollController();
 
-  bool get _selecting => _selected.isNotEmpty;
+  /// Selection mode on with nothing ticked yet, so the Select button can start
+  /// it without a long press.
+  bool _selectMode = false;
+  bool get _selecting => _selectMode || _selected.isNotEmpty;
+
+  void _toggleSelectMode() => setState(() {
+        if (_selecting) {
+          _selectMode = false;
+          _selected.clear();
+        } else {
+          _selectMode = true;
+        }
+      });
   String get _root => _roots.firstWhere((r) => isInside(_dir, r), orElse: () => _internal);
   bool get _atRoot => _roots.contains(_dir);
 
@@ -981,6 +993,11 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           icon: const Icon(Icons.search),
           tooltip: 'Search everything',
           onPressed: () => openGlobalSearch(context, folder: _dir),
+        ),
+        IconButton(
+          icon: Icon(_selecting ? Icons.check_box : Icons.check_box_outlined),
+          tooltip: _selecting ? 'Stop selecting' : 'Select',
+          onPressed: _toggleSelectMode,
         ),
         PopupMenuButton<String>(
           onSelected: (v) {

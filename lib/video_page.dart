@@ -494,9 +494,16 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   /// Videos picked with a long-press (empty = not selecting).
   final Set<String> _sel = {};
+
+  /// Selection mode on with nothing ticked yet, so the Select button can start
+  /// it without a long press.
+  bool _selecting = false;
   List<VideoFile> _shown = [];
 
-  void _toggle(String p) => setState(() => _sel.contains(p) ? _sel.remove(p) : _sel.add(p));
+  void _toggle(String p) => setState(() {
+        _selecting = true;
+        _sel.contains(p) ? _sel.remove(p) : _sel.add(p);
+      });
 
   Widget _tick(bool on) => Container(
         width: 26,
@@ -516,7 +523,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     _shown = sorted;
     final known = paths.toSet();
     _sel.removeWhere((p) => !known.contains(p));
-    final selecting = _sel.isNotEmpty;
+    final selecting = _selecting || _sel.isNotEmpty;
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
     // A tap plays the video in the full player, and a long press shows the same
@@ -621,7 +628,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   List<VideoFile> get _picked => [for (final f in _shown) if (_sel.contains(f.path)) f];
 
-  void _clearSelection() { if (mounted) setState(_sel.clear); }
+  void _clearSelection() {
+    if (mounted) setState(() { _sel.clear(); _selecting = false; });
+  }
 
   /// A quick look at one video with the actions under it, without leaving
   /// the list. The same card a photo gets, with the same five.
@@ -752,6 +761,19 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             onPressed: () => openGlobalSearch(context,
                 folder: inFolder ? openFolder : null),
           ),
+          if (inFolder)
+            IconButton(
+              icon: Icon(_selecting ? Icons.check_box : Icons.check_box_outlined),
+              tooltip: _selecting ? 'Stop selecting' : 'Select',
+              onPressed: () => setState(() {
+                if (_selecting) {
+                  _selecting = false;
+                  _sel.clear();
+                } else {
+                  _selecting = true;
+                }
+              }),
+            ),
           PopupMenuButton<String>(
             tooltip: 'More',
             icon: const Icon(Icons.more_vert),
@@ -848,7 +870,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           },
           child: Column(
             children: [
-              inFolder && _sel.isNotEmpty ? _selectBar() : _bar(inFolder),
+              inFolder && (_selecting || _sel.isNotEmpty) ? _selectBar() : _bar(inFolder),
               if (videoLibrary.scanning) const LinearProgressIndicator(),
               Expanded(
                 child: inFolder

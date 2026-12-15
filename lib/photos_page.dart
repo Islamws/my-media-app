@@ -319,7 +319,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   bool _showHidden = false;
   final Set<String> _unlocked = {}; // locked albums opened this time
 
-  bool get _selecting => _selected.isNotEmpty;
+  /// Selection mode on with nothing ticked yet, so the Select button can start
+  /// it without a long press.
+  bool _selectMode = false;
+  bool get _selecting => _selectMode || _selected.isNotEmpty;
+
+  void _toggleSelectMode() => setState(() {
+        if (_selecting) {
+          _selectMode = false;
+          _selected.clear();
+        } else {
+          _selectMode = true;
+        }
+      });
 
   @override
   void initState() {
@@ -1227,6 +1239,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           : PathTitle(top: 'Photos  ·  $total photos', main: 'Albums'),
       actions: [
         const ReportAction(),
+        if (inFolder)
+          IconButton(
+            icon: Icon(_selecting ? Icons.check_box : Icons.check_box_outlined),
+            tooltip: _selecting ? 'Stop selecting' : 'Select',
+            onPressed: _toggleSelectMode,
+          ),
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
             icon: const Icon(Icons.search),
