@@ -153,7 +153,7 @@ class FileManagerPage extends StatefulWidget {
   State<FileManagerPage> createState() => _FileManagerPageState();
 }
 
-class _FileManagerPageState extends State<FileManagerPage> {
+class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingObserver {
   late String _dir = widget.root ?? _internal;
   String? _revealedFile;
   List<Entry> _entries = [];
@@ -184,6 +184,7 @@ class _FileManagerPageState extends State<FileManagerPage> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     if (widget.root == null) _findRoots();
     _load();
     _loadViews();
@@ -237,17 +238,39 @@ class _FileManagerPageState extends State<FileManagerPage> {
   @override
   void dispose() {
     tabHome.removeListener(_home);
+    WidgetsBinding.instance.removeObserver(this);
     _sc.dispose();
     super.dispose();
   }
 
-  /// Internal storage plus any SD card or USB drive.
+  /// Internal storage plus any SD card or USB drive. Looked for again every
+  /// time the tab is opened, so a drive plugged in while the app is running
+  /// appears without a restart.
   Future<void> _findRoots() async {
+    await refreshStorageRoots();
+    // A mounted drive that cannot be read needs the storage permission.
+    await ensureVolumeAccess();
     final roots = await findStorageRoots();
-    if (mounted) setState(() => _roots = roots);
+    if (!mounted) return;
+    setState(() {
+      _roots = roots;
+      if (!roots.any((r) => _dir == r || _dir.startsWith('$r/'))) _dir = _internal;
+    });
   }
 
-  String _rootName(String r) => r == _internal ? 'Internal storage' : 'SD card (${baseName(r)})';
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _findRoots();
+  }
+
+  String _rootName(String r) {
+    if (r == _internal) return 'Internal storage';
+    // A flash drive and a memory card are both "removable" to Android; the
+    // name it gives the volume says which it is.
+    final name = baseName(r);
+    final usb = RegExp(r'^[0-9A-F]{4}-[0-9A-F]{4}$').hasMatch(name);
+    return '${usb ? 'USB drive' : 'SD card'} ($name)';
+  }
 
   Future<void> _load({bool keepScroll = false}) async {
     final dir = _dir;
@@ -265,7 +288,26 @@ class _FileManagerPageState extends State<FileManagerPage> {
         } catch (_) {}
       }
     } catch (e) {
-      if (mounted && dir == _dir) setState(() => _error = "Can't open this folder");
+      if (mounted && dir == _dir) {
+        setState(() => _error = "Can't open this folder");
+      }
+      // The drive was pulled out, or the folder went with it. Look for volumes
+      // again instead of leaving a dead root in the list.
+      final roots = await refreshStorageRoots();
+      if (!mounted) return;
+      final stillThere = roots.any((r) => dir == r || dir.startsWith('$r/'));
+      setState(() {
+        _roots = roots;
+        if (!stillThere) {
+          _dir = _internal;
+          _error = null;
+        }
+      });
+      if (!stillThere) {
+        _snack('That drive was removed');
+        _load();
+        return;
+      }
     }
     if (!mounted || dir != _dir) return;
     setState(() {

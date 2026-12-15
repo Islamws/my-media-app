@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// The phone's own storage.
 const internalRoot = '/storage/emulated/0';
@@ -10,26 +11,83 @@ List<String> sdRoots = [];
 
 Future<List<String>>? _finding;
 
-/// Internal storage first, then every memory card. Looked up once per run.
+/// Internal storage first, then every memory card and USB drive.
+///
+/// The list used to be looked up once and kept for the whole run, so a flash
+/// drive plugged in while the app was open never appeared, and one pulled out
+/// stayed in the list. It is refreshed when the app comes back to the front and
+/// whenever a folder cannot be read.
 Future<List<String>> findStorageRoots() => _finding ??= _find();
 
+/// Looks for volumes again. Returns the new list.
+Future<List<String>> refreshStorageRoots() {
+  _finding = _find();
+  return _finding!;
+}
+
 Future<List<String>> _find() async {
-  final found = <String>{};
+  final reported = <String>{};
   try {
     final list = await const MethodChannel('allinone/photo').invokeListMethod<String>('volumes');
-    found.addAll(list ?? const []);
+    reported.addAll(list ?? const []);
   } catch (_) {}
   try {
     for (final e in Directory('/storage').listSync(followLinks: false)) {
       final n = e.path.substring(e.path.lastIndexOf('/') + 1);
-      if (n != 'emulated' && n != 'self') found.add(e.path);
+      if (n != 'emulated' && n != 'self') reported.add(e.path);
     }
   } catch (_) {}
-  sdRoots = [
-    for (final p in found)
-      if (p != internalRoot && !p.startsWith('$internalRoot/') && Directory(p).existsSync()) p
-  ]..sort();
-  return [internalRoot, ...sdRoots];
+  final roots = rootsFromVolumes(internal: internalRoot, reported: reported);
+  unreadableVolumes = [
+    for (final p in reported)
+      if (p != internalRoot && !p.startsWith('$internalRoot/') && !Directory(p).existsSync()) p
+  ];
+  sdRoots = roots.skip(1).toList();
+  return roots;
+}
+
+/// Which volumes become roots: the phone's own storage first, then every
+/// other volume the system reports that is really there and can be listed.
+/// Kept apart from the platform call so it can be checked on its own.
+List<String> rootsFromVolumes({
+  required String internal,
+  required Iterable<String> reported,
+  bool Function(String path)? isThere,
+}) {
+  final exists = isThere ?? (String p) => Directory(p).existsSync();
+  final others = <String>{
+    for (final p in reported)
+      if (p.isNotEmpty && p != internal && !p.startsWith('$internal/')) p,
+  }.where(exists).toList()
+    ..sort();
+  return [internal, ...others];
+}
+
+/// Volumes the system says are mounted but this app cannot see: usually a
+/// drive that needs the storage permission.
+List<String> unreadableVolumes = [];
+
+/// Asks for the storage permission when a mounted volume cannot be read, then
+/// looks again. Android needs "all files access" before an app may browse a
+/// flash drive.
+Future<void> ensureVolumeAccess() async {
+  if (unreadableVolumes.isEmpty) return;
+  try {
+    final granted = await Permission.manageExternalStorage.isGranted;
+    if (!granted) await Permission.manageExternalStorage.request();
+  } catch (_) {}
+  await refreshStorageRoots();
+}
+
+/// A volume is present but this app cannot read it: the drive needs the
+/// storage permission, or it was just pulled out.
+bool volumeNeedsPermission(String path) {
+  if (Directory(path).existsSync()) return false;
+  try {
+    return Directory(path).parent.existsSync();
+  } catch (_) {
+    return false;
+  }
 }
 
 /// True for /storage/emulated/0 and for a memory card's top folder.
