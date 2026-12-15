@@ -15,11 +15,12 @@ import '../resume_store.dart' show DebugLog;
 import '../video_player_page.dart';
 import 'editor_home.dart';
 import 'editor_model.dart';
+import 'editor_widgets.dart';
 import 'editor_native.dart';
 import 'editor_play_guard.dart';
 import 'editor_preview_start.dart';
 
-const _accent = Color(0xFF00E5CC);
+const _accent = editorAccent;
 
 enum _Sel { none, clip, text, music }
 
@@ -634,7 +635,7 @@ class _EditorPageState extends State<EditorPage>
                 const SizedBox(height: 10),
                 const Text('Text colour'),
                 const SizedBox(height: 6),
-                _Swatches(
+                EditorSwatches(
                     colors: colors,
                     value: t.color,
                     onPick: (c) => up(() => t.color = c)),
@@ -642,7 +643,7 @@ class _EditorPageState extends State<EditorPage>
                   const SizedBox(height: 10),
                   Text(t.style == 1 ? 'Box colour' : 'Outline colour'),
                   const SizedBox(height: 6),
-                  _Swatches(
+                  EditorSwatches(
                     colors: [
                       for (final c in colors) (c & 0x00FFFFFF) | 0xCC000000
                     ],
@@ -680,7 +681,7 @@ class _EditorPageState extends State<EditorPage>
     await _pause();
     if (!mounted) return;
     final t = await Navigator.of(context)
-        .push<Track>(MaterialPageRoute(builder: (_) => const _SongPicker()));
+        .push<Track>(MaterialPageRoute(builder: (_) => const EditorSongPicker()));
     if (t == null || !mounted) return;
     var dur = t.durationMs;
     if (dur <= 0) dur = (await mediaInfo(t.path)).durationMs;
@@ -788,7 +789,7 @@ class _EditorPageState extends State<EditorPage>
     final err = await showDialog<String?>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => _ExportDialog(spec: jsonEncode(spec)),
+      builder: (_) => EditorExportDialog(spec: jsonEncode(spec)),
     );
     if (!mounted) return;
     if (err == 'cancelled') return;
@@ -969,7 +970,7 @@ const ReportAction(),
                         }),
                   RepaintBoundary(
                       child: CustomPaint(
-                    painter: _TextsPainter(
+                    painter: EditorTextsPainter(
                         _p.texts,
                         _sel == _Sel.text && _selIndex < _p.texts.length
                             ? _p.texts[_selIndex]
@@ -1002,7 +1003,7 @@ const ReportAction(),
         ? Image.file(File(c.path),
             fit: BoxFit.fill, cacheWidth: 1280, gaplessPlayback: true)
         : scrub
-            ? _ScrubFrames(
+            ? EditorScrubFrames(
                 clip: c,
                 clipStart: _p.clipStart(i),
                 time: _time,
@@ -1171,7 +1172,7 @@ const ReportAction(),
         height: _videoH,
         child: GestureDetector(
           onTap: () => sel ? _deselect() : _selectClip(i),
-          child: _ClipStrip(
+          child: EditorClipStrip(
               clip: c,
               width: w,
               visibleFrom: math.max(0, -left),
@@ -1432,78 +1433,78 @@ const ReportAction(),
   // ------------------------------------------------------------ toolbar
 
   Widget _toolbar() {
-    final items = <_Tool>[];
+    final items = <EditorTool>[];
     switch (_sel) {
       case _Sel.none:
         items.addAll([
-          _Tool(Icons.content_cut, 'Edit', () => _selectClip(_p.clipAt(_t))),
-          _Tool(Icons.add_photo_alternate_outlined, 'Add clip', _addClips),
-          _Tool(
+          EditorTool(Icons.content_cut, 'Edit', () => _selectClip(_p.clipAt(_t))),
+          EditorTool(Icons.add_photo_alternate_outlined, 'Add clip', _addClips),
+          EditorTool(
               Icons.music_note_outlined,
               'Music',
               _p.music == null
                   ? _pickMusic
                   : () => setState(() => _sel = _Sel.music)),
-          _Tool(Icons.title, 'Text', _addText),
-          _Tool(Icons.auto_awesome_outlined, 'Filters', () {
+          EditorTool(Icons.title, 'Text', _addText),
+          EditorTool(Icons.auto_awesome_outlined, 'Filters', () {
             _selectClip(_p.clipAt(_t));
             _filtersSheet();
           }),
-          _Tool(Icons.tune, 'Adjust', () {
+          EditorTool(Icons.tune, 'Adjust', () {
             _selectClip(_p.clipAt(_t));
             _adjustSheet();
           }),
-          _Tool(Icons.aspect_ratio, 'Ratio', _ratioSheet),
+          EditorTool(Icons.aspect_ratio, 'Ratio', _ratioSheet),
         ]);
       case _Sel.clip:
         final i = _selIndex;
         final c = _p.clips[i];
         items.addAll([
-          _Tool(Icons.vertical_split_outlined, 'Split', _split),
-          if (!c.image) _Tool(Icons.speed, 'Speed', () => _speedSheet(c)),
+          EditorTool(Icons.vertical_split_outlined, 'Split', _split),
+          if (!c.image) EditorTool(Icons.speed, 'Speed', () => _speedSheet(c)),
           if (!c.image)
-            _Tool(c.mute ? Icons.volume_off : Icons.volume_up_outlined,
+            EditorTool(c.mute ? Icons.volume_off : Icons.volume_up_outlined,
                 'Volume', () => _volumeSheet(c)),
           if (c.image)
-            _Tool(Icons.timer_outlined, 'Duration', () => _durationSheet(c)),
-          _Tool(Icons.auto_awesome_outlined, 'Filters', _filtersSheet),
-          _Tool(Icons.tune, 'Adjust', _adjustSheet),
-          _Tool(Icons.gradient, 'Fade', () => _fadeSheet(c)),
-          _Tool(Icons.rotate_right, 'Rotate',
+            EditorTool(Icons.timer_outlined, 'Duration', () => _durationSheet(c)),
+          EditorTool(Icons.auto_awesome_outlined, 'Filters', _filtersSheet),
+          EditorTool(Icons.tune, 'Adjust', _adjustSheet),
+          EditorTool(Icons.gradient, 'Fade', () => _fadeSheet(c)),
+          EditorTool(Icons.rotate_right, 'Rotate',
               () => _edit(() => c.rotate = (c.rotate + 90) % 360)),
-          _Tool(Icons.flip, 'Mirror', () => _edit(() => c.flipH = !c.flipH)),
-          _Tool(Icons.copy, 'Duplicate',
+          EditorTool(Icons.flip, 'Mirror', () => _edit(() => c.flipH = !c.flipH)),
+          EditorTool(Icons.copy, 'Duplicate',
               () => _edit(() => _p.clips.insert(i + 1, c.copy()))),
-          _Tool(Icons.arrow_back, 'Move left', () => _moveClip(i, -1)),
-          _Tool(Icons.arrow_forward, 'Move right', () => _moveClip(i, 1)),
-          _Tool(Icons.delete_outline, 'Delete', () => _deleteClip(i)),
+          EditorTool(Icons.arrow_back, 'Move left', () => _moveClip(i, -1)),
+          EditorTool(Icons.arrow_forward, 'Move right', () => _moveClip(i, 1)),
+          EditorTool(Icons.delete_outline, 'Delete', () => _deleteClip(i)),
         ]);
       case _Sel.text:
         final i = _selIndex;
         final tx = _p.texts[i];
         items.addAll([
-          _Tool(Icons.edit_outlined, 'Edit', () => _editText(tx)),
-          _Tool(Icons.first_page, 'Start here', () {
+          EditorTool(Icons.edit_outlined, 'Edit', () => _editText(tx)),
+          EditorTool(Icons.first_page, 'Start here', () {
             if (_t < tx.endMs - 200) _edit(() => tx.startMs = _t);
           }),
-          _Tool(Icons.last_page, 'End here', () {
+          EditorTool(Icons.last_page, 'End here', () {
             if (_t > tx.startMs + 200) _edit(() => tx.endMs = _t);
           }),
-          _Tool(
+          EditorTool(
               Icons.copy,
               'Duplicate',
               () => _edit(() => _p.texts.add(EText.fromJson(tx.toJson())
                 ..y = (tx.y - 0.1).clamp(0.05, 0.95)))),
-          _Tool(Icons.delete_outline, 'Delete',
+          EditorTool(Icons.delete_outline, 'Delete',
               () => _edit(() => _p.texts.removeAt(i))),
         ]);
       case _Sel.music:
         final m = _p.music!;
         items.addAll([
-          _Tool(Icons.volume_up_outlined, 'Volume', () => _musicVolumeSheet(m)),
-          _Tool(Icons.start, 'Start from', () => _musicStartSheet(m)),
-          _Tool(Icons.swap_horiz, 'Replace', _pickMusic),
-          _Tool(Icons.delete_outline, 'Delete', () {
+          EditorTool(Icons.volume_up_outlined, 'Volume', () => _musicVolumeSheet(m)),
+          EditorTool(Icons.start, 'Start from', () => _musicStartSheet(m)),
+          EditorTool(Icons.swap_horiz, 'Replace', _pickMusic),
+          EditorTool(Icons.delete_outline, 'Delete', () {
             _edit(() => _p.music = null);
             _mp.stop();
             _loadedMusic = null;
@@ -1848,290 +1849,3 @@ const ReportAction(),
           fmt: (v) => fmtMs((v * 1000).round())));
 }
 
-class _Tool {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  const _Tool(this.icon, this.label, this.onTap);
-}
-
-class _Swatches extends StatelessWidget {
-  final List<int> colors;
-  final int value;
-  final ValueChanged<int> onPick;
-  const _Swatches(
-      {required this.colors, required this.value, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        height: 34,
-        child: ListView(scrollDirection: Axis.horizontal, children: [
-          for (final c in colors)
-            GestureDetector(
-              onTap: () => onPick(c),
-              child: Container(
-                width: 30,
-                height: 30,
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: Color(c),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                      color: value == c ? _accent : Colors.white24,
-                      width: value == c ? 3 : 1),
-                ),
-              ),
-            ),
-        ]),
-      );
-}
-
-class _TextsPainter extends CustomPainter {
-  final List<EText> texts;
-  final EText? selected;
-  final ValueNotifier<int> time;
-  _TextsPainter(this.texts, this.selected, this.time) : super(repaint: time);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    for (final t in texts) {
-      if (time.value < t.startMs || time.value >= t.endMs) continue;
-      paintText(canvas, size, t);
-      if (identical(t, selected)) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-              textRect(t, size).inflate(4), const Radius.circular(6)),
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1.5
-            ..color = Colors.white,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_TextsPainter old) => true;
-}
-
-/// Low-resolution cached frames during a drag. Release returns to the exact seek.
-class _ScrubFrames extends StatelessWidget {
-  final EClip clip;
-  final int clipStart;
-  final ValueNotifier<int> time;
-  final Widget fallback;
-  const _ScrubFrames(
-      {required this.clip,
-      required this.clipStart,
-      required this.time,
-      required this.fallback});
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<FrameStrip>(
-        future: frameStrip(clip.path, clip.srcDurMs),
-        builder: (_, snapshot) => ValueListenableBuilder<int>(
-          valueListenable: time,
-          builder: (_, t, __) {
-            final frame = snapshot.data?.at(clip.sourceAt(t - clipStart)) ?? '';
-            return frame.isEmpty
-                ? fallback
-                : Image.file(File(frame),
-                    fit: BoxFit.fill,
-                    gaplessPlayback: true,
-                    filterQuality: FilterQuality.low,
-                    errorBuilder: (_, __, ___) => fallback);
-          },
-        ),
-      );
-}
-
-/// A clip on the timeline: a row of frames from the part that is used.
-class _ClipStrip extends StatelessWidget {
-  final EClip clip;
-  final double width;
-  final double visibleFrom;
-  final double visibleTo;
-  const _ClipStrip(
-      {required this.clip,
-      required this.width,
-      required this.visibleFrom,
-      required this.visibleTo});
-
-  static const _tileW = 40.0;
-
-  @override
-  Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(6),
-      child: ColoredBox(
-        color: const Color(0xFF2A2A30),
-        child: clip.image
-            ? _tiles((_) => Image.file(File(clip.path),
-                fit: BoxFit.cover, cacheWidth: 100, gaplessPlayback: true))
-            : FutureBuilder<FrameStrip>(
-                future: frameStrip(clip.path, clip.srcDurMs),
-                builder: (context, s) {
-                  final strip = s.data;
-                  if (strip == null || strip.paths.isEmpty) {
-                    return const Center(
-                        child: Icon(Icons.movie_outlined,
-                            size: 18, color: Colors.white38));
-                  }
-                  return _tiles((x) {
-                    final src = clip.startMs +
-                        ((x + _tileW / 2) / width * (clip.endMs - clip.startMs))
-                            .round();
-                    final f = strip.at(src);
-                    return f.isEmpty
-                        ? const SizedBox()
-                        : Image.file(File(f),
-                            fit: BoxFit.cover, gaplessPlayback: true);
-                  });
-                },
-              ),
-      ),
-    );
-  }
-
-  Widget _tiles(Widget Function(double x) tile) {
-    final first = math.max(0, (visibleFrom / _tileW).floor());
-    final last = (visibleTo / _tileW).ceil();
-    return Stack(children: [
-      for (var i = first; i <= last && i * _tileW < width; i++)
-        Positioned(
-            left: i * _tileW,
-            top: 0,
-            bottom: 0,
-            width: _tileW,
-            child: tile(i * _tileW)),
-      Positioned(
-        right: 0,
-        bottom: 2,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          color: Colors.black45,
-          child: Text('${(clip.outMs / 1000).toStringAsFixed(1)}s',
-              style: const TextStyle(fontSize: 10, color: Colors.white)),
-        ),
-      ),
-    ]);
-  }
-}
-
-class _ExportDialog extends StatefulWidget {
-  final String spec;
-  const _ExportDialog({required this.spec});
-
-  @override
-  State<_ExportDialog> createState() => _ExportDialogState();
-}
-
-class _ExportDialogState extends State<_ExportDialog> {
-  int _pct = 0;
-  Timer? _poll;
-  bool _cancelled = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _poll = Timer.periodic(const Duration(milliseconds: 400), (_) async {
-      final p = await exportProgress();
-      if (mounted && p >= 0) setState(() => _pct = p);
-    });
-    exportVideo(widget.spec).then((err) {
-      _poll?.cancel();
-      if (mounted) Navigator.of(context).pop(_cancelled ? 'cancelled' : err);
-    });
-  }
-
-  @override
-  void dispose() {
-    _poll?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
-        title: const Text('Exporting…'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('$_pct%',
-              style:
-                  const TextStyle(fontSize: 32, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(value: _pct / 100),
-          const SizedBox(height: 12),
-          const Text('Keep the app open until it finishes.',
-              textAlign: TextAlign.center),
-        ]),
-        actions: [
-          TextButton(
-            onPressed: () {
-              _cancelled = true;
-              cancelExport();
-            },
-            child: const Text('Cancel'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Pick a song from the music library for the background.
-class _SongPicker extends StatefulWidget {
-  const _SongPicker();
-
-  @override
-  State<_SongPicker> createState() => _SongPickerState();
-}
-
-class _SongPickerState extends State<_SongPicker> {
-  String _q = '';
-
-  @override
-  Widget build(BuildContext context) {
-    final q = _q.toLowerCase();
-    final list = [
-      for (final t in musicLibrary.tracks)
-        if (q.isEmpty ||
-            t.title.toLowerCase().contains(q) ||
-            t.artist.toLowerCase().contains(q))
-          t,
-    ]..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
-    return Scaffold(
-      appBar: AppBar(
-        actions: [
-          const ReportAction(),
-        ],
-        title: TextField(
-          autofocus: false,
-          decoration: const InputDecoration(
-              hintText: 'Search songs', border: InputBorder.none),
-          onChanged: (v) => setState(() => _q = v),
-        ),
-      ),
-      body: list.isEmpty
-          ? const Center(
-              child:
-                  Text('No songs. Open the Music tab once to find your songs.'))
-          : ListView.builder(
-              itemCount: list.length,
-              itemBuilder: (context, i) {
-                final t = list[i];
-                return ListTile(
-                  leading: const Icon(Icons.music_note),
-                  title: Text(t.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(t.artist,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: Text(fmtMs(t.durationMs)),
-                  onTap: () => Navigator.pop(context, t),
-                );
-              },
-            ),
-    );
-  }
-}
