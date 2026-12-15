@@ -69,6 +69,8 @@ jobs:
         run: flutter test test/apk_size_test.dart
       - name: Photos is a model and a view
         run: flutter test test/photos_split_test.dart
+      - name: Music is a model and a view
+        run: flutter test test/music_split_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures
