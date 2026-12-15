@@ -61,6 +61,10 @@ jobs:
         run: flutter test test/media_store_scan_test.dart
       - name: Photos follow the media store
         run: flutter test test/media_store_watch_test.dart
+      - name: Photos order once
+        run: flutter test test/photos_ordering_test.dart
+      - name: Grid tiles draw small copies
+        run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures
         run: dart run test/zoom_gesture_test.dart
       - name: Verify photo filters and sizes

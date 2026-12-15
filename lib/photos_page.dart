@@ -223,7 +223,31 @@ class PhotoLibrary extends ChangeNotifier {
     }
   }
 
+  /// Bumped whenever the library changes, so callers can tell whether an order
+  /// they worked out earlier is still good.
+  int revision = 0;
+
+  final Map<String, List<PhotoFolder>> _albumOrders = {};
+  final Map<String, List<PhotoFile>> _photoOrders = {};
+
+  /// The albums in the order he chose. Worked out once, not on every build.
+  List<PhotoFolder> albumsIn(SortOrder order) =>
+      _albumOrders[order.name] ??= sortedAlbums(folders, order);
+
+  /// One album's photos in the order he chose. Worked out once, not on every
+  /// build.
+  List<PhotoFile> orderedIn(PhotoFolder folder, SortOrder order) =>
+      _photoOrders['${folder.path}#${order.name}'] ??=
+          orderedPhotos(folder, order);
+
+  void _forgetOrders() {
+    _albumOrders.clear();
+    _photoOrders.clear();
+    revision++;
+  }
+
   void _sortAll() {
+    _forgetOrders();
     for (final f in folders) {
       f.photos.sort((a, b) => b.modified.compareTo(a.modified));
     }
@@ -274,6 +298,7 @@ class PhotoLibrary extends ChangeNotifier {
 
   /// Forgets the album [dir] and every album inside it.
   void forgetTree(String dir) {
+    _forgetOrders();
     folders.removeWhere((f) => f.path == dir || f.path.startsWith('$dir/'));
     notifyListeners();
     _indexSoon();
@@ -966,9 +991,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     SortPrefs.set('photos', picked);
   }
 
-  /// The album's photos in the order he chose.
+  /// The album's photos in the order he chose, as the model holds them.
   List<PhotoFile> _ordered(PhotoFolder folder) =>
-      orderedPhotos(folder, _sort);
+      photoLibrary.orderedIn(folder, _sort);
 
   Future<void> _moreMenu(PhotoFolder folder) async {
     final pick = await showModalBottomSheet<String>(
@@ -1077,7 +1102,16 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     );
   }
 
+  String? _sortedFor;
+  List<PhotoFolder>? _sortedCache;
+
+  /// The albums as the grid shows them: pinned first, then the phone's own
+  /// folders, then the rest in the order he chose. Worked out once per library
+  /// change, not on every build.
   List<PhotoFolder> _sorted(List<PhotoFolder> folders) {
+    final key = '${photoLibrary.revision}|${_albumSort.name}|'
+        '${albumPrefs.pinned.join(',')}';
+    if (_sortedFor == key) return _sortedCache!;
     final pins = albumPrefs.pinned;
     final pinned = [
       for (final p in pins)
@@ -1113,17 +1147,32 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             list.sort((a, b) => b.latest.compareTo(a.latest));
         }
     }
-    return [...pinned, ...system, ...list];
+    final result = [...pinned, ...system, ...list];
+    _sortedFor = key;
+    _sortedCache = result;
+    return result;
   }
 
-  /// Every photo from the visible, unlocked albums, newest first.
+  String _allPhotosKey() => '${photoLibrary.revision}|$_showHidden|'
+      '${albumPrefs.locked.join(',')}|${albumPrefs.hidden.join(',')}';
+
+  String? _allPhotosFor;
+  PhotoFolder? _allPhotosCache;
+
+  /// Every photo from the visible, unlocked albums, newest first. Worked out
+  /// once for a given library and set of hidden or locked albums, not on every
+  /// build: on a phone with thousands of photos this is the expensive one.
   PhotoFolder? _allPhotos() {
+    final key = _allPhotosKey();
+    if (_allPhotosFor == key) return _allPhotosCache;
     final photos = [
       for (final f in photoLibrary.folders)
         if (!albumPrefs.isLocked(f.path) && (_showHidden || !albumPrefs.isHidden(f.path)))
           ...f.photos
     ]..sort((a, b) => b.modified.compareTo(a.modified));
-    return photos.isEmpty ? null : PhotoFolder(allPhotosKey, photos);
+    _allPhotosFor = key;
+    _allPhotosCache = photos.isEmpty ? null : PhotoFolder(allPhotosKey, photos);
+    return _allPhotosCache;
   }
 
   Widget _folderGrid(List<PhotoFolder> all) {
