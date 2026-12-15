@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -182,28 +183,39 @@ Future<T?> showGlassSheet<T>({
     elevation: 0,
     builder: (ctx) => GlassSheet(
       radius: radius ?? 22,
-      child: builder(ctx),
+      // A sheet is as tall as its content needs and never taller than this;
+      // past it the content scrolls.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * 0.78),
+        child: builder(ctx),
+      ),
     ),
   );
 }
 
+/// The height one menu row takes: a plain row is compact, a row with a second
+/// line gets the room for it.
+double _rowHeight(PopupMenuItem<Object?> e) {
+  final child = e.child;
+  if (child is ListTile && child.subtitle != null) return 64;
+  return 48;
+}
+
 /// A three-dot menu with the same glass material as the sheets: it opens where
-/// the button is, the page behind it blurs, and its rows are the same
-/// [PopupMenuItem]s the caller already builds.
+/// the button is, the page behind it blurs, and its rows are the caller's own
+/// [PopupMenuItem]s at their normal compact height.
 class GlassMenuButton<T> extends StatelessWidget {
-  /// Either an icon, the way PopupMenuButton takes one, or a plain icon name.
   final Widget? icon;
   final String tooltip;
   final List<PopupMenuEntry<T>> Function(BuildContext) itemBuilder;
   final ValueChanged<T>? onSelected;
-  final EdgeInsetsGeometry padding;
   const GlassMenuButton({
     super.key,
     this.icon = const Icon(Icons.more_vert),
     this.tooltip = 'More',
     required this.itemBuilder,
     this.onSelected,
-    this.padding = const EdgeInsets.all(8),
   });
 
   @override
@@ -219,6 +231,10 @@ class GlassMenuButton<T> extends StatelessWidget {
         if (box == null || overlay == null) return;
         final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
         final size = overlay.size;
+        // A menu is as wide as its longest row and as tall as its rows, within
+        // what fits on the screen. Nothing is stretched to fill.
+        final maxWidth = math.min(320.0, size.width - 24);
+
         final picked = await showGeneralDialog<T>(
           context: context,
           barrierDismissible: true,
@@ -227,26 +243,50 @@ class GlassMenuButton<T> extends StatelessWidget {
           transitionDuration: const Duration(milliseconds: 140),
           pageBuilder: (ctx, _, __) {
             final items = itemBuilder(ctx);
+            // As tall as the rows need, up to a comfortable maximum that ends
+            // on a whole row, so a long menu is never cut through the middle.
+            var fit = 0.0;
+            for (final e in items) {
+              final h = e is PopupMenuItem<T> ? _rowHeight(e) : 1.0;
+              if (fit + h > size.height * 0.6) break;
+              fit += h;
+            }
+            final maxHeight = fit.clamp(48.0, size.height * 0.7);
             return Stack(children: [
               Positioned(
-                right: size.width - topLeft.dx - box.size.width + 8,
-                top: topLeft.dy + box.size.height + 4,
+                right: math.max(8, size.width - topLeft.dx - box.size.width + 8),
+                top: math.min(topLeft.dy + box.size.height + 4,
+                    size.height - maxHeight - 24),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: 320, maxHeight: size.height - topLeft.dy - 120),
+                  constraints:
+                      BoxConstraints(minWidth: 112, maxWidth: maxWidth, maxHeight: maxHeight),
                   child: GlassSheet(
                     radius: 16,
-                    child: SingleChildScrollView(
-                      child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        for (final e in items)
-                          if (e is PopupMenuItem<T>)
-                            InkWell(
-                              onTap: () => Navigator.pop(ctx, e.value),
-                              child: e.child,
-                            )
-                          else if (e is PopupMenuDivider)
-                            const Divider(height: 1),
-                      ]),
+                    child: IntrinsicWidth(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // The rows keep the compact height a menu row has
+                            // and hand the value back when tapped.
+                            for (final e in items)
+                              if (e is PopupMenuItem<T>)
+                                SizedBox(
+                                  // A row with a second line is taller, the way
+                                  // a menu row has always been.
+                                  height: _rowHeight(e),
+                                  child: InkWell(
+                                    onTap: () => Navigator.pop(ctx, e.value),
+                                    child: e.child,
+                                  ),
+                                )
+                              else if (e is PopupMenuDivider)
+                                const Divider(height: 1),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),

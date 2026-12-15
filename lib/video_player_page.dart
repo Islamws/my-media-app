@@ -510,7 +510,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           setState(change);
           update(() {});
         }
-        return FractionallySizedBox(heightFactor: 0.87, child: SafeArea(child: ListView(
+        return SafeArea(child: ListView(shrinkWrap: true, 
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
             Text('Subtitles', style: Theme.of(ctx).textTheme.titleLarge),
             DropdownButtonFormField<String>(
@@ -564,7 +564,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             const SizedBox(height: 8),
             const Text('These style controls apply to text subtitles. Image-based tracks may not display.'),
           ],
-        )));
+        ));
       }),
     );
     if (mounted) _scheduleHide();
@@ -638,7 +638,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             onPressed: () { videoBookmarks.remove(key,p); update(() {}); }) : null,
           onTap: () { if (generation == _openGen) _userSeek(Duration(milliseconds: p.ms)); Navigator.pop(ctx); },
         );
-        return FractionallySizedBox(heightFactor: 0.78, child: SafeArea(child: ListView(children: [
+        return SafeArea(child: ListView(shrinkWrap: true, children: [
           const ListTile(title: Text('Chapters & bookmarks')),
           ListTile(leading: const Icon(Icons.bookmark_add_outlined), title: const Text('Bookmark current position'),
             onTap: () async {
@@ -653,7 +653,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           const ListTile(title: Text('Saved bookmarks')),
           if (videoBookmarks.of(key).isEmpty) const ListTile(title: Text('No bookmarks yet.')),
           for (final p in videoBookmarks.of(key)) point(p, user: true),
-        ])));
+        ]));
       }));
     if (mounted) _scheduleHide();
   }
