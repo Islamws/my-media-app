@@ -276,13 +276,21 @@ class GlassMenuButton<T> extends StatelessWidget {
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.symmetric(vertical: 4),
                         child: ListTileTheme(
-                          data: const ListTileThemeData(
+                          // Small type, the app's own font, compact rows.
+                          data: ListTileThemeData(
                             dense: true,
-                            contentPadding: EdgeInsets.symmetric(horizontal: 12),
+                            contentPadding:
+                                const EdgeInsets.symmetric(horizontal: 12),
                             horizontalTitleGap: 8,
                             minLeadingWidth: 24,
-                            titleTextStyle: TextStyle(fontSize: 14),
-                            subtitleTextStyle: TextStyle(fontSize: 11),
+                            titleTextStyle: Theme.of(ctx)
+                                .textTheme
+                                .bodyMedium
+                                ?.copyWith(fontSize: 14),
+                            subtitleTextStyle: Theme.of(ctx)
+                                .textTheme
+                                .bodySmall
+                                ?.copyWith(fontSize: 11),
                           ),
                           child: DefaultTextStyle.merge(
                             style: const TextStyle(
