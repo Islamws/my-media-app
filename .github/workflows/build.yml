@@ -137,6 +137,8 @@ jobs:
         run: flutter test test/photos_album_sort_test.dart
       - name: USB drives and cards
         run: flutter test test/removable_storage_test.dart
+      - name: Now playing bar and transport
+        run: flutter test test/now_playing_bar_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping

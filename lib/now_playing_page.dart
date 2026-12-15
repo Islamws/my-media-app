@@ -219,6 +219,12 @@ class NowPlayingPage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        // One colour from top to bottom: the bar sits on the same background as
+        // the rest of the screen instead of reading as a separate band.
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.keyboard_arrow_down),
           onPressed: () => Navigator.of(context).pop(),
@@ -348,7 +354,9 @@ const ReportAction(),
               },
             ),
             const VolumeBar(),
-            const SizedBox(height: 8),
+            // About half a centimetre more air above the transport, so the row
+            // sits lower without moving anything else.
+            const SizedBox(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
