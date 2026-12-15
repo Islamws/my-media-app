@@ -263,6 +263,111 @@ class PhotoLibrary extends ChangeNotifier {
 
 final PhotoLibrary photoLibrary = PhotoLibrary();
 
+/// Picking this in the "Edit with" list means the app's own editor.
+const _ownEditor = 'this-app';
+
+/// The one way in to editing a photo: a list that starts with the app's own
+/// editor, then the editors installed on the phone. The viewer's floating bar,
+/// its ⋮ sheet and the album's peek menu all open this same list.
+Future<void> editWith(BuildContext context, String path) async {
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    builder: (ctx) => SafeArea(
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+        child: FutureBuilder<List<EditorApp>>(
+          future: photoEditors(),
+          builder: (ctx, snap) {
+            final list = snap.data;
+            return Column(mainAxisSize: MainAxisSize.min, children: [
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text('Edit with',
+                    style:
+                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+              ),
+              // The app's own editor is the first thing in the list.
+              ListTile(
+                leading: const Icon(Icons.auto_fix_high),
+                title: const Text('Mediora'),
+                subtitle: const Text("This app's editor"),
+                onTap: () => Navigator.pop(ctx, _ownEditor),
+              ),
+              const Divider(height: 1),
+              if (list == null)
+                const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: CircularProgressIndicator())
+              else if (list.isNotEmpty)
+                Flexible(
+                  child: GridView.count(
+                    shrinkWrap: true,
+                    crossAxisCount: 4,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    childAspectRatio: 0.82,
+                    children: [
+                      for (final a in list)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => Navigator.pop(ctx, a.package),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              a.icon != null
+                                  ? Image.memory(a.icon!, width: 48, height: 48)
+                                  : const Icon(Icons.android, size: 48),
+                              const SizedBox(height: 6),
+                              Text(a.name,
+                                  maxLines: 2,
+                                  textAlign: TextAlign.center,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12)),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.apps),
+                title: const Text('Other apps...'),
+                onTap: () => Navigator.pop(ctx, ''),
+              ),
+            ]);
+          },
+        ),
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice == _ownEditor) {
+    await openPhotoEditor(context, path);
+    return;
+  }
+  await editInOtherApps(context, path, pkg: choice.isEmpty ? null : choice);
+}
+
+/// The one way into the photo editor. The viewer's floating bar, its ⋮ sheet
+/// and the album's peek menu all come through here with the same route and the
+/// same arguments, so the app has a single editor screen and one result to
+/// handle. A saved copy is a new file, so the library is rescanned.
+Future<String?> openPhotoEditor(BuildContext context, String path) async {
+  final saved = await Navigator.of(context).push<String>(
+    MaterialPageRoute(builder: (_) => PhotoEditorPage(path: path)),
+  );
+  if (saved != null && context.mounted) {
+    photoLibrary.scan();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Saved as ${baseName(saved)}')));
+  }
+  return saved;
+}
+
 /// Albums the user locked (fingerprint) or hid. Saved on the phone.
 class AlbumPrefs extends ChangeNotifier {
   Set<String> locked = {};
@@ -1063,12 +1168,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 danger: true),
           ],
           more: [
-            PeekAction(Icons.edit_outlined, 'Edit photo', () async {
-              final saved = await Navigator.of(context).push<String>(
-                MaterialPageRoute(builder: (_) => PhotoEditorPage(path: p.path)),
-              );
-              if (saved != null && mounted) photoLibrary.scan();
-            }),
+            PeekAction(Icons.edit_outlined, 'Edit',
+                () => editWith(context, p.path)),
             PeekAction(Icons.open_in_new, 'Open with another app',
                 () => _openPhotoWithApp(p.path)),
             PeekAction(Icons.wallpaper, 'Set as wallpaper',
@@ -1628,7 +1729,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             for (final (id, icon, label) in [
-              ('edit', Icons.edit_outlined, 'Edit photo'),
+              ('edit', Icons.edit_outlined, 'Edit'),
               ('wall', Icons.wallpaper, 'Set as wallpaper'),
               ('note', Icons.sticky_note_2_outlined, hasNote ? 'Edit note' : 'Add note'),
               ('pdf', Icons.picture_as_pdf_outlined, 'Make PDF'),
@@ -1658,15 +1759,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       case 'star':
         await toggleFavourite(context, path, kind: FavKind.photo);
       case 'edit':
-        final saved = await Navigator.push<String>(
-          context,
-          MaterialPageRoute(builder: (_) => PhotoEditorPage(path: path)),
-        );
-        if (saved != null && mounted) {
-          photoLibrary.scan();
-          ScaffoldMessenger.of(context)
-              .showSnackBar(SnackBar(content: Text('Saved as ${baseName(saved)}')));
-        }
+        await editWith(context, path);
       case 'wall':
         setAsWallpaper(context, path);
       case 'note':
@@ -1948,7 +2041,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                       onTap: (i) {
                         switch (i) {
                           case 0: _share([photo.path]);
-                          case 1: editInApp(context, photo.path);
+                          case 1: editWith(context, photo.path);
                           case 2: _rotate();
                           case 3: _delete();
                           case 4: _more();

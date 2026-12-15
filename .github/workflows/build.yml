@@ -143,6 +143,12 @@ jobs:
         run: flutter test test/mini_player_glass_test.dart
       - name: Mini player swipe up
         run: flutter test test/mini_player_drag_test.dart
+      - name: One header everywhere
+        run: flutter test test/header_theme_test.dart
+      - name: Doodle shapes
+        run: flutter test test/doodle_shape_test.dart
+      - name: One way into the photo editor
+        run: flutter test test/photo_edit_route_test.dart
       - name: Video long press
         run: flutter test test/video_long_press_test.dart
       - name: Photo swiping

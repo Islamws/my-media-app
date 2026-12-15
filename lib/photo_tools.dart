@@ -14,8 +14,8 @@ import 'package:share_plus/share_plus.dart';
 import 'auth.dart';
 import 'library.dart' show baseName;
 
-/// Photo viewer tools: wallpaper, rotate, edit in other apps, notes,
-/// hiding photos and making PDFs.
+/// Photo viewer tools: wallpaper, rotate, notes, hiding photos and making
+/// PDFs. Editing itself lives in one place, the in-app photo editor.
 
 const _ch = MethodChannel('allinone/photo');
 const _convert = MethodChannel('allinone/convert');
@@ -128,6 +128,10 @@ Future<bool> rotatePhoto(BuildContext context, String path, int degrees) async {
 // --------------------------------------------------------------------------
 // Edit in another app
 
+// --------------------------------------------------------------------------
+// Edit in another app
+
+/// One editor installed on the phone that can open a photo.
 class EditorApp {
   final String package, name;
   final Uint8List? icon;
@@ -151,82 +155,11 @@ Future<List<EditorApp>> photoEditors() async {
   return _editorsCache!;
 }
 
-Future<void> editInApp(BuildContext context, String path) async {
-  final apps = photoEditors();
-  final pkg = await showModalBottomSheet<String>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
-        child: FutureBuilder<List<EditorApp>>(
-          future: apps,
-          builder: (ctx, snap) {
-            final list = snap.data;
-            return Column(mainAxisSize: MainAxisSize.min, children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('Edit with',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              ),
-              if (list == null)
-                const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator())
-              else
-                Flexible(
-                  child: list.isEmpty
-                      ? const Padding(
-                          padding: EdgeInsets.all(16),
-                          child: Text(
-                              'No photo editing apps found on this phone.'),
-                        )
-                      : GridView.count(
-                          shrinkWrap: true,
-                          crossAxisCount: 4,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          childAspectRatio: 0.82,
-                          children: [
-                            for (final a in list)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: () => Navigator.pop(ctx, a.package),
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    a.icon != null
-                                        ? Image.memory(a.icon!,
-                                            width: 48, height: 48)
-                                        : const Icon(Icons.android, size: 48),
-                                    const SizedBox(height: 6),
-                                    Text(a.name,
-                                        maxLines: 2,
-                                        textAlign: TextAlign.center,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(fontSize: 12)),
-                                  ],
-                                ),
-                              ),
-                          ],
-                        ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.apps),
-                title: const Text('Other apps...'),
-                onTap: () => Navigator.pop(ctx, ''),
-              ),
-            ]);
-          },
-        ),
-      ),
-    ),
-  );
-  if (pkg == null) return;
-  final r =
-      await _call('edit', {'path': path, 'package': pkg.isEmpty ? null : pkg});
+/// Hands the photo to one of the phone's own editors. A null [pkg] lets
+/// Android ask which app to use.
+Future<void> editInOtherApps(BuildContext context, String path,
+    {String? pkg}) async {
+  final r = await _call('edit', {'path': path, 'package': pkg});
   if (r != 'ok' && context.mounted) _toast(context, r);
 }
 
