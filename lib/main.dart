@@ -178,6 +178,7 @@ class _HomeShellState extends State<HomeShell> {
   String _current = _allTabs.first.id;
   bool _restored = false;
   bool _collapsed = false;
+  final _follower = ScrollBarFollower();
   final _mediaRefresh = MediaRefresh();
   Timer? _listenTimer;
   String? _lastMusic;
@@ -391,16 +392,20 @@ class _HomeShellState extends State<HomeShell> {
               title: const MusicBarTitle(),
               actions: musicBarActions(context),
             ),
-      // Scrolling down any list folds the bar into one button; scrolling up
-      // or tapping that button opens it again.
-      body: NotificationListener<UserScrollNotification>(
+      // The bar follows the scroll, not the touch: it slides away as he scrolls
+      // down and comes back as he scrolls up. Nothing here takes a touch, so
+      // the list scrolls from the first one.
+      body: NotificationListener<ScrollNotification>(
         onNotification: (n) {
-          // Scrolling down folds the bar; scrolling back up opens it.
           if (n.metrics.axis != Axis.vertical) return false;
-          if (!_collapsed && n.direction == ScrollDirection.reverse) {
-            setState(() => _collapsed = true);
-          } else if (_collapsed && n.direction == ScrollDirection.forward) {
-            setState(() => _collapsed = false);
+          bool? want;
+          if (n is ScrollStartNotification) {
+            want = _follower.start(n.metrics.pixels);
+          } else if (n is ScrollUpdateNotification) {
+            want = _follower.update(n.metrics.pixels);
+          }
+          if (want != null && want != _collapsed) {
+            setState(() => _collapsed = want!);
           }
           return false;
         },
@@ -411,7 +416,18 @@ class _HomeShellState extends State<HomeShell> {
       extendBody: true,
       bottomNavigationBar: SafeArea(
         top: false,
-        child: ListenableBuilder(
+        child: AnimatedSlide(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          // Hidden means fully out of the way, never half way, and it cannot
+          // be tapped while it is out.
+          offset: _collapsed ? const Offset(0, 1.4) : Offset.zero,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 160),
+            opacity: _collapsed ? 0 : 1,
+            child: IgnorePointer(
+              ignoring: _collapsed,
+              child: ListenableBuilder(
           listenable: selectionBars,
           builder: (context, _) {
             // While something is selected, its buttons take the song bar's place.
@@ -434,7 +450,9 @@ class _HomeShellState extends State<HomeShell> {
                 tabHome.go(next);
               },
               items: [for (final id in visibleOrder) _spec(id).item],
-              collapsed: _collapsed && sel == null,
+              // The bar slides out of the way; it is never replaced by a
+              // button, so nothing about the page moves under his finger.
+              collapsed: false,
               onExpand: () => setState(() => _collapsed = false),
               // The song bar shows on the Music tab only.
               player: sel != null
@@ -445,6 +463,9 @@ class _HomeShellState extends State<HomeShell> {
               onLongPress: _customizeBar,
             );
           },
+              ),
+            ),
+          ),
         ),
       ),
     );

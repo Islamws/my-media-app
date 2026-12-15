@@ -73,6 +73,8 @@ jobs:
         run: flutter test test/music_split_test.dart
       - name: Sheets are glass and icons sit on a grid
         run: flutter test test/glass_sheet_test.dart
+      - name: The bar follows the scroll
+        run: flutter test test/bar_follows_scroll_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures

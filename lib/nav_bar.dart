@@ -14,6 +14,65 @@ class NavItem {
 /// When [collapsed] (the user scrolled), the pill shrinks into one round
 /// button on the left showing the current tab, and the mini player moves
 /// down beside it. Tapping the button calls [onExpand].
+/// The bar follows the scroll, not the touch: it hides once he has scrolled
+/// down a little, comes back the moment he scrolls up or reaches the top, and
+/// never takes a touch for itself. A fling ends in one of the two settled
+/// states, never half way, because only this flag drives the animation.
+class ScrollBarFollower {
+  /// How far he must scroll down before the bar goes away.
+  static const double downThreshold = 24;
+
+  /// How far back up brings it out again.
+  static const double upThreshold = 12;
+
+  /// Near the top the bar is always out.
+  static const double topEdge = 8;
+
+  bool hidden = false;
+  double _last = 0;
+  double _down = 0;
+  double _up = 0;
+
+  /// The bar's state when the scroll started at [pixels].
+  bool start(double pixels) {
+    _last = pixels;
+    _down = 0;
+    _up = 0;
+    if (pixels <= topEdge) hidden = false;
+    return hidden;
+  }
+
+  /// The bar's state after the list moved to [pixels]. The distance is added up
+  /// since he last changed direction, so a slow drag and a fling both count.
+  bool update(double pixels) {
+    if (pixels <= topEdge) {
+      hidden = false;
+      _last = pixels;
+      _down = 0;
+      _up = 0;
+      return hidden;
+    }
+    final moved = pixels - _last;
+    _last = pixels;
+    if (moved > 0) {
+      _down += moved;
+      _up = 0;
+      if (!hidden && _down >= downThreshold) {
+        hidden = true;
+        _down = 0;
+      }
+    } else if (moved < 0) {
+      _up -= moved;
+      _down = 0;
+      if (hidden && _up >= upThreshold) {
+        hidden = false;
+        _up = 0;
+      }
+    }
+    return hidden;
+  }
+}
+
 class FloatingNavBar extends StatelessWidget {
   final List<NavItem> items;
   final int selected;
