@@ -8,9 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('the Android project is built for arm64 only', () {
     final patch = File('tools/patch_android.py').readAsStringSync();
-    expect(patch, contains('abiFilters += listOf("arm64-v8a")'));
-    expect(patch, contains("if 'abiFilters' not in g"),
+    expect(patch, contains('excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")'));
+    expect(patch, contains("if 'lib/armeabi-v7a/**' not in g"),
         reason: 'the patch stays idempotent');
+    expect(patch, contains('packaging {'),
+        reason: 'the filter is applied when the APK is packaged');
   });
 
   test('a build carrying another architecture fails before it is published', () {

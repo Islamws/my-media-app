@@ -297,14 +297,23 @@ if 'allinoneRelease' not in g:
         raise SystemExit('release signing line not found in build.gradle.kts')
     g = g.replace(DEBUG_SIGN, RELEASE_SIGN, 1)
 # One architecture only: the phone is arm64, and the other copies of every
-# native library were 31 MB he would never run.
-if 'abiFilters' not in g:
+# native library were 31 MB he would never run. The filter is applied at
+# packaging time because the Flutter plugin adds its own ABI list after
+# defaultConfig is read.
+if 'lib/armeabi-v7a/**' not in g:
     import re as _re
-    m = _re.search(r'defaultConfig\s*\{', g)
-    if m:
-        g = g[:m.end()] + '\n        ndk { abiFilters += listOf("arm64-v8a") }' + g[m.end():]
-    else:
-        raise SystemExit('defaultConfig not found in build.gradle.kts')
+    m = _re.search(r'android\s*\{', g)
+    if not m:
+        raise SystemExit('android block not found in build.gradle.kts')
+    block = '''
+    packaging {
+        jniLibs {
+            // Only the phone's own architecture.
+            excludes += listOf("lib/x86/**", "lib/x86_64/**", "lib/armeabi-v7a/**")
+        }
+    }
+'''
+    g = g[:m.end()] + block + g[m.end():]
 
 if 'isShrinkResources' not in g:
     g = g.replace(RELEASE_SIGN,
