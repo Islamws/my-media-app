@@ -959,6 +959,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   /// The album's ⋮ menu: the bin, and the album's own options.
   SortOrder _sort = defaultSort;
+
+  // Paging: the grid holds the tiles he can reach and grows as he scrolls, so a
+  // folder of thousands of photos opens on the first screen instead of putting
+  // every tile in the list at once.
+  static const int _pageStep = 200;
+  int _pageLimit = _pageStep;
+  String _pageKey = '';
   // The order of the albums on the Photos page itself, remembered separately
   // from the order of the photos inside an album.
   SortOrder _albumSort = defaultSort;
@@ -1312,6 +1319,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     // indexing into the album's own list here opened a different photo
     // entirely, and the viewer swiped through the wrong order too.
     final shown = _ordered(folder);
+    final pageKey = '${folder.path}#${_sort.name}';
+    if (pageKey != _pageKey) {
+      _pageKey = pageKey;
+      _pageLimit = _pageStep;
+    }
+    final paged = pagedPhotos(shown, _pageLimit);
+    bool grow(ScrollNotification n) {
+      if (shown.length <= _pageLimit) return false;
+      if (n.metrics.axis != Axis.vertical) return false;
+      if (n.metrics.pixels < n.metrics.maxScrollExtent - 800) return false;
+      setState(() => _pageLimit += _pageStep);
+      return false;
+    }
     void open(int i) {
       final target = viewerTargetFor(shown, i);
       if (_selecting) {
@@ -1326,11 +1346,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
     if (v.layout == MediaLayout.list) {
       final s = v.listIcon;
-      return ListView.builder(
+      return NotificationListener<ScrollNotification>(
+        onNotification: grow,
+        child: ListView.builder(
         padding: EdgeInsets.only(bottom: 12 + bottom),
-        itemCount: shown.length,
+        itemCount: paged.length,
         itemBuilder: (context, i) {
-          final p = shown[i];
+          final p = paged[i];
           final sel = _selected.contains(p.path);
           return ListTile(
             selected: sel,
@@ -1350,18 +1372,21 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onLongPress: () => _selecting ? _toggle(p.path) : peek(p),
           );
         },
+        ),
       );
     }
-    return GridView.builder(
+    return NotificationListener<ScrollNotification>(
+      onNotification: grow,
+      child: GridView.builder(
       padding: EdgeInsets.fromLTRB(gap, gap, gap, gap + bottom),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: tile,
         mainAxisSpacing: gap,
         crossAxisSpacing: gap,
       ),
-      itemCount: shown.length,
+      itemCount: paged.length,
       itemBuilder: (context, i) {
-        final photo = shown[i];
+        final photo = paged[i];
         final path = photo.path;
         final sel = _selected.contains(path);
         // Holding a photo picks it up; letting go without dropping it opens
@@ -1392,6 +1417,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           ),
         );
       },
+      ),
     );
   }
 
@@ -2673,6 +2699,11 @@ List<PhotoFile> orderedPhotos(PhotoFolder folder, SortOrder sort) {
 ({List<PhotoFile> photos, int index}) viewerTargetFor(
         List<PhotoFile> shown, int index) =>
     (photos: shown, index: shown.isEmpty ? 0 : index.clamp(0, shown.length - 1));
+
+/// The part of [all] the grid puts in its list: a prefix of the order, grown as
+/// he scrolls, so a folder of thousands of photos opens on the first screen.
+List<PhotoFile> pagedPhotos(List<PhotoFile> all, int limit) =>
+    all.length <= limit ? all : all.sublist(0, limit);
 
 /// The albums of the Photos page in the order he chose there. Kept apart from
 /// the page so the ordering can be checked without building the grid.
