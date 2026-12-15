@@ -1468,9 +1468,28 @@ class MiniPlayer extends StatelessWidget {
 
 
 /// The song bar above the tabs: a frosted pill like the tabs bar.
-class MiniPlayerPill extends StatelessWidget {
+/// How far up he has to drag the mini player before letting go opens the Now
+/// Playing screen, and how fast a flick counts even if it is short.
+const miniPlayerOpenDrag = 36.0;
+const miniPlayerOpenVelocity = 400.0;
+
+bool miniPlayerOpens({required double drag, required double velocity}) =>
+    drag <= -miniPlayerOpenDrag || velocity <= -miniPlayerOpenVelocity;
+
+class MiniPlayerPill extends StatefulWidget {
   final MediaItem tag;
   const MiniPlayerPill({super.key, required this.tag});
+
+  @override
+  State<MiniPlayerPill> createState() => _MiniPlayerPillState();
+}
+
+class _MiniPlayerPillState extends State<MiniPlayerPill> {
+  MediaItem get tag => widget.tag;
+
+  /// How far the bar has been pulled up. Negative is up; it never goes below
+  /// the resting place, so a downward drag simply does nothing.
+  double _drag = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -1484,7 +1503,22 @@ class MiniPlayerPill extends StatelessWidget {
             );
         // The same glass as the tabs bar below it, so the two read as one
         // material over his background: same blur, same fill, same border.
-        return GlassPill(
+        // Dragging it up opens Now Playing, the way every music app does it;
+        // the buttons inside still take their own taps, because a drag only
+        // wins once the finger has actually moved.
+        return GestureDetector(
+          onVerticalDragUpdate: (d) => setState(() =>
+              _drag = (_drag + d.delta.dy).clamp(-80.0, 0.0)),
+          onVerticalDragEnd: (d) {
+            final open = miniPlayerOpens(
+                drag: _drag, velocity: d.primaryVelocity ?? 0);
+            setState(() => _drag = 0);
+            if (open) openNowPlaying(context);
+          },
+          onVerticalDragCancel: () => setState(() => _drag = 0),
+          child: Transform.translate(
+            offset: Offset(0, _drag * 0.45),
+            child: GlassPill(
           radius: FloatingNavBar.height / 2,
           child: SizedBox(
             height: FloatingNavBar.height,
@@ -1570,6 +1604,8 @@ class MiniPlayerPill extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+          ),
             ),
           ),
         );

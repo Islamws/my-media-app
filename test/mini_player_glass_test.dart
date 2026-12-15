@@ -10,7 +10,7 @@ void main() {
   final nav = File('lib/nav_bar.dart').readAsStringSync();
 
   test('the mini player is the tabs bar glass', () {
-    expect(music, contains('return GlassPill('));
+    expect(music, contains('child: GlassPill('));
     expect(music, contains('radius: FloatingNavBar.height / 2'));
     expect(music, isNot(contains('surfaceContainerHigh.withValues(alpha: 0.97)')),
         reason: 'no solid fill of its own');
