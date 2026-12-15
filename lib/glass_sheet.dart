@@ -201,13 +201,70 @@ Future<T?> showGlassSheet<T>({
   );
 }
 
-/// The height one menu row takes: a plain row is compact, a row with a second
-/// line gets the room for it.
-double _rowHeight(PopupMenuItem<Object?> e) {
-  final child = e.child;
-  if (child is ListTile && child.subtitle != null) return 52;
-  return 44;
+/// One row of a menu. An icon row and a plain row put their name in the same
+/// column and on the same line, so a menu of mixed rows still reads as a list
+/// of evenly spaced lines.
+class _MenuRow extends StatelessWidget {
+  final Widget child;
+  const _MenuRow({required this.child});
+
+  static const double _leading = 32; // icon 24 plus the gap after it
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = theme.textTheme;
+    final tile = child;
+    if (tile is ListTile) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: Row(children: [
+          if (tile.leading != null) ...[
+            SizedBox(width: 24, child: Center(child: tile.leading)),
+            const SizedBox(width: 8),
+          ] else
+            const SizedBox(width: _leading),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (tile.title != null)
+                  DefaultTextStyle.merge(
+                    style: t.bodyMedium?.copyWith(
+                          fontSize: 14,
+                          height: tile.subtitle == null ? 1.4 : 1.2) ??
+                        const TextStyle(fontSize: 14),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    child: tile.title!,
+                  ),
+                if (tile.subtitle != null)
+                  DefaultTextStyle.merge(
+                    style: t.bodySmall?.copyWith(fontSize: 11, height: 1.2) ??
+                        const TextStyle(fontSize: 11),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    child: tile.subtitle!,
+                  ),
+              ],
+            ),
+          ),
+          if (tile.trailing != null) tile.trailing!,
+        ]),
+      );
+    }
+    return Padding(
+      // A plain row starts where an icon row's name starts.
+      padding: const EdgeInsets.only(left: 12 + _leading, right: 12),
+      child: Align(alignment: Alignment.centerLeft, child: child),
+    );
+  }
 }
+
+/// The height of every menu row. One height for all of them, so the gaps down
+/// the menu are the same whatever the rows contain.
+const double _menuRowHeight = 44;
 
 /// A three-dot menu with the same glass material as the sheets: it opens where
 /// the button is, the page behind it blurs, and its rows are the caller's own
@@ -242,7 +299,7 @@ class GlassMenuButton<T> extends StatelessWidget {
         // what fits on the screen. Nothing is stretched to fill.
         // A menu stays narrow: it never grows past half the screen, and long
         // names are cut with an ellipsis instead of widening the panel.
-        final maxWidth = math.min(260.0, size.width * 0.55);
+        final maxWidth = math.min(268.0, size.width * 0.6);
 
         final picked = await showGeneralDialog<T>(
           context: context,
@@ -256,7 +313,7 @@ class GlassMenuButton<T> extends StatelessWidget {
             // on a whole row, so a long menu is never cut through the middle.
             var fit = 0.0;
             for (final e in items) {
-              final h = e is PopupMenuItem<T> ? _rowHeight(e) : 1.0;
+              final h = e is PopupMenuItem<T> ? _menuRowHeight : 1.0;
               if (fit + h > size.height * 0.6) break;
               fit += h;
             }
@@ -279,6 +336,13 @@ class GlassMenuButton<T> extends StatelessWidget {
                           // Small type, the app's own font, compact rows.
                           data: ListTileThemeData(
                             dense: true,
+                            // The row height is set by the row itself, so the
+                            // tile must not add padding of its own: with it,
+                            // icon rows were taller than plain ones and the
+                            // gaps down the menu did not match.
+                            minVerticalPadding: 0,
+                            visualDensity:
+                                const VisualDensity(horizontal: -4, vertical: -4),
                             contentPadding:
                                 const EdgeInsets.symmetric(horizontal: 12),
                             horizontalTitleGap: 8,
@@ -306,11 +370,13 @@ class GlassMenuButton<T> extends StatelessWidget {
                               if (e is PopupMenuItem<T>)
                                 SizedBox(
                                   // A row with a second line is taller, the way
-                                  // a menu row has always been.
-                                  height: _rowHeight(e),
+                                  // a menu row has always been. Every other row
+                                  // is the same height, so the gaps down the
+                                  // menu are all the same.
+                                  height: _menuRowHeight,
                                   child: InkWell(
                                     onTap: () => Navigator.pop(ctx, e.value),
-                                    child: e.child,
+                                    child: _MenuRow(child: e.child ?? const SizedBox.shrink()),
                                   ),
                                 )
                               else if (e is PopupMenuDivider)

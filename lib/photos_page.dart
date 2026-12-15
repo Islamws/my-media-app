@@ -33,6 +33,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
+import 'album_grid.dart';
 import 'glass_sheet.dart';
 import 'photo_editor_page.dart';
 import 'global_search_page.dart';
@@ -683,6 +684,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   /// The album's ⋮ menu: the bin, and the album's own options.
   SortOrder _sort = defaultSort;
 
+  // Pinch on the albums grid changes the tile size; the column count follows.
+
   // Paging: the grid holds the tiles he can reach and grows as he scrolls, so a
   // folder of thousands of photos opens on the first screen instead of putting
   // every tile in the list at once.
@@ -947,42 +950,27 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         },
       );
     }
-    // A fixed grid: the same number of columns and the same gap everywhere, and
-    // a square picture with a one-line name and count under it, so every tile is
-    // the same size and the columns line up down the screen.
-    final width = MediaQuery.sizeOf(context).width;
-    final columns = (width / 190).round().clamp(2, 6);
-    return GridView.builder(
-      padding: EdgeInsets.fromLTRB(12, 12, 12, 12 + bottom),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.75,
-      ),
-      itemCount: folders.length,
-      itemBuilder: (context, i) {
+    // A fixed grid of equal tiles: the same width in every column, the same
+    // gap everywhere, nothing past the page padding, and a pinch changes how
+    // many columns fit.
+    return AlbumGrid(
+      count: folders.length,
+      bottomInset: bottom,
+      tileBuilder: (context, i, tileWidth) {
         final f = folders[i];
         return InkWell(
           borderRadius: BorderRadius.circular(12),
           onTap: () => _tryOpen(f.path),
           onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AspectRatio(
-                aspectRatio: 1,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(v.radiusFor(width / columns)),
-                  child: _albumThumb(f),
-                ),
-              ),
-              const SizedBox(height: 6),
-              _albumName(f, t.titleSmall),
-              Text('${f.photos.length} photos',
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-            ],
+          child: AlbumTile(
+            width: tileWidth,
+            radius: v.radiusFor(tileWidth),
+            picture: _albumThumb(f),
+            name: _albumName(f, t.titleSmall),
+            count: Text('${f.photos.length} photos',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.bodySmall),
           ),
         );
       },
@@ -1306,7 +1294,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 value: 'hidden',
                 child: Row(children: [
                   const Expanded(child: Text('Show hidden albums')),
-                  if (_showHidden) const Icon(Icons.check),
+                  if (_showHidden) ...const [
+                    SizedBox(width: 8),
+                    Icon(Icons.check),
+                  ],
                 ]),
               ),
               const PopupMenuItem(value: 'about', child: Text('About')),
