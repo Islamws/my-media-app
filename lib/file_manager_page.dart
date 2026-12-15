@@ -1015,7 +1015,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           tooltip: _selecting ? 'Stop selecting' : 'Select',
           onPressed: _toggleSelectMode,
         ),
-        PopupMenuButton<String>(
+        GlassMenuButton<String>(
           onSelected: (v) {
             switch (v) {
               case 'sort':

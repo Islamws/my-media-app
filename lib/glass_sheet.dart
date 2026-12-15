@@ -186,3 +186,76 @@ Future<T?> showGlassSheet<T>({
     ),
   );
 }
+
+/// A three-dot menu with the same glass material as the sheets: it opens where
+/// the button is, the page behind it blurs, and its rows are the same
+/// [PopupMenuItem]s the caller already builds.
+class GlassMenuButton<T> extends StatelessWidget {
+  /// Either an icon, the way PopupMenuButton takes one, or a plain icon name.
+  final Widget? icon;
+  final String tooltip;
+  final List<PopupMenuEntry<T>> Function(BuildContext) itemBuilder;
+  final ValueChanged<T>? onSelected;
+  final EdgeInsetsGeometry padding;
+  const GlassMenuButton({
+    super.key,
+    this.icon = const Icon(Icons.more_vert),
+    this.tooltip = 'More',
+    required this.itemBuilder,
+    this.onSelected,
+    this.padding = const EdgeInsets.all(8),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final key = GlobalKey();
+    return IconButton(
+      key: key,
+      icon: icon ?? const Icon(Icons.more_vert),
+      tooltip: tooltip,
+      onPressed: () async {
+        final box = key.currentContext?.findRenderObject() as RenderBox?;
+        final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+        if (box == null || overlay == null) return;
+        final topLeft = box.localToGlobal(Offset.zero, ancestor: overlay);
+        final size = overlay.size;
+        final picked = await showGeneralDialog<T>(
+          context: context,
+          barrierDismissible: true,
+          barrierLabel: tooltip,
+          barrierColor: Colors.black.withValues(alpha: 0.25),
+          transitionDuration: const Duration(milliseconds: 140),
+          pageBuilder: (ctx, _, __) {
+            final items = itemBuilder(ctx);
+            return Stack(children: [
+              Positioned(
+                right: size.width - topLeft.dx - box.size.width + 8,
+                top: topLeft.dy + box.size.height + 4,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                      maxWidth: 320, maxHeight: size.height - topLeft.dy - 120),
+                  child: GlassSheet(
+                    radius: 16,
+                    child: SingleChildScrollView(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        for (final e in items)
+                          if (e is PopupMenuItem<T>)
+                            InkWell(
+                              onTap: () => Navigator.pop(ctx, e.value),
+                              child: e.child,
+                            )
+                          else if (e is PopupMenuDivider)
+                            const Divider(height: 1),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
+          },
+        );
+        if (picked != null) onSelected?.call(picked);
+      },
+    );
+  }
+}

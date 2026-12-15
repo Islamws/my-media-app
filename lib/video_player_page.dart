@@ -1011,7 +1011,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 _barIcon(Icons.screen_rotation, 'Rotate', _rotate),
                 _barIcon(Icons.aspect_ratio, 'Fit to screen', _cycleFit),
                 _barIcon(Icons.subtitles, 'Subtitles', _pickSubtitle),
-                PopupMenuButton<String>(
+                GlassMenuButton<String>(
                   tooltip: 'More',
                   icon: const Icon(Icons.more_vert, color: white),
                   onSelected: (v) {

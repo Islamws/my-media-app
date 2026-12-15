@@ -396,7 +396,7 @@ const ReportAction(),
           tooltip: 'Search everything',
           onPressed: () => openGlobalSearch(context),
         ),
-        PopupMenuButton<String>(
+        GlassMenuButton<String>(
           tooltip: 'More',
           icon: const Icon(Icons.more_vert),
           onSelected: (v) {

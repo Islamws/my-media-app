@@ -1268,7 +1268,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onPressed: () => _moreMenu(folder),
           )
         else
-          PopupMenuButton<String>(
+          GlassMenuButton<String>(
             onSelected: (v) {
               if (v == 'bin') _openTrash();
               if (v == 'sort') _pickAlbumSort();

@@ -7,6 +7,7 @@ import 'library.dart' show baseName;
 import 'office_reader.dart';
 import 'open_in_sheets.dart';
 import 'xlsx_editor.dart';
+import 'glass_sheet.dart';
 
 /// True for the document types the app can show on its own.
 bool canPreviewOffice(String path) {
@@ -100,7 +101,7 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
         actions: [
 const ReportAction(),
           if (_editor != null)
-            PopupMenuButton<String>(
+            GlassMenuButton<String>(
               tooltip: 'Rows and columns',
               icon: const Icon(Icons.table_rows_outlined),
               onSelected: (what) => _structure(what),

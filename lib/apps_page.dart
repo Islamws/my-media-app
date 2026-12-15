@@ -302,7 +302,7 @@ const ReportAction(),
             _query = '';
           }),
         ),
-        PopupMenuButton<String>(
+        GlassMenuButton<String>(
           onSelected: (v) => setState(() {
             switch (v) {
               case 'system':

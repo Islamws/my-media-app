@@ -35,6 +35,17 @@ void main() {
     expect(sheets, greaterThanOrEqualTo(40), reason: 'the whole app was covered');
   });
 
+  test('three-dot menus open with the same glass', () {
+    final offenders = <String>[];
+    for (final f in lib) {
+      if (f.path.endsWith('glass_sheet.dart')) continue;
+      if (f.readAsStringSync().contains('PopupMenuButton')) offenders.add(f.path);
+    }
+    expect(offenders, isEmpty, reason: 'menus go through GlassMenuButton too');
+    expect(File('lib/glass_sheet.dart').readAsStringSync(),
+        contains('class GlassMenuButton<T>'));
+  });
+
   test('the helper wraps the content, it does not replace it', () {
     final helper = File('lib/glass_sheet.dart').readAsStringSync();
     expect(helper, contains('builder: (ctx) => GlassSheet('));

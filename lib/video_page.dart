@@ -26,6 +26,7 @@ import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
 import 'sort_order.dart';
 import 'sort_sheet.dart';
+import 'glass_sheet.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -785,7 +786,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 }
               }),
             ),
-          PopupMenuButton<String>(
+          GlassMenuButton<String>(
             tooltip: 'More',
             icon: const Icon(Icons.more_vert),
             onSelected: (v) {

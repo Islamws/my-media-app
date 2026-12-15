@@ -88,7 +88,7 @@ List<Widget> musicBarActions(BuildContext context) {
       onPressed: () => openGlobalSearch(context,
           folder: musicNav.path == musicRoot ? null : musicNav.path),
     ),
-    PopupMenuButton<String>(
+    GlassMenuButton<String>(
       tooltip: 'More',
       icon: const Icon(Icons.more_vert),
       onSelected: (v) {
@@ -898,7 +898,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
+                GlassMenuButton<String>(
                   tooltip: 'Playlist options',
                   onSelected: (v) => _playlistMenu(p, v),
                   itemBuilder: (_) => const [
