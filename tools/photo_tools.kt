@@ -83,6 +83,7 @@ class PhotoTools(private val activity: Activity) {
             "rotate" -> background(result) {
                 rotate(call.argument<String>("path")!!, call.argument<Int>("degrees") ?: 90)
             }
+            "mediaPhotos" -> background(result) { mediaPhotos() }
             "editors" -> background(result) { editors() }
             "ownApk" -> result.success(activity.applicationInfo.sourceDir)
             "volumes" -> result.success(volumes())
@@ -314,6 +315,31 @@ class PhotoTools(private val activity: Activity) {
     }
 
     /// Apps on the phone that can edit photos: name, package and icon.
+    /// Every photo Android's media store already knows about. Reading it costs
+    /// a query instead of a walk over the whole card. An empty list means the
+    /// store has nothing to say, so the caller keeps its own walk.
+    private fun mediaPhotos(): List<Map<String, Any>> {
+        val out = ArrayList<Map<String, Any>>()
+        val cols = arrayOf(
+            MediaStore.Images.Media.DATA,
+            MediaStore.Images.Media.SIZE,
+            MediaStore.Images.Media.DATE_MODIFIED)
+        try {
+            activity.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cols, null, null, null)?.use { c ->
+                while (c.moveToNext()) {
+                    val path = c.getString(0) ?: continue
+                    if (path.isEmpty()) continue
+                    out.add(mapOf(
+                        "path" to path,
+                        "size" to c.getLong(1),
+                        "modified" to c.getLong(2) * 1000L))
+                }
+            }
+        } catch (e: Exception) { }
+        return out
+    }
+
     private fun editors(): List<Map<String, Any>> {
         val pm = activity.packageManager
         val own = activity.packageName

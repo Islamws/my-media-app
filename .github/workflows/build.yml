@@ -57,6 +57,8 @@ jobs:
         run: dart run test/crop_box_test.dart
       - name: Free crop follows the finger
         run: flutter test test/crop_free_drag_test.dart
+      - name: Photos come from the media store
+        run: flutter test test/media_store_scan_test.dart
       - name: Verify pinch zoom gestures
         run: dart run test/zoom_gesture_test.dart
       - name: Verify photo filters and sizes

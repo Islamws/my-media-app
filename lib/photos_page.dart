@@ -22,6 +22,7 @@ import 'sort_order.dart';
 import 'sort_sheet.dart';
 import 'library.dart' show baseName;
 import 'media_index.dart';
+import 'media_store.dart';
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
@@ -47,6 +48,11 @@ bool _isPhoto(String path) {
 }
 
 String _dirOf(String path) => path.substring(0, path.lastIndexOf('/'));
+
+bool _underRoot(String path, List<String> roots) => underRoot(path, roots);
+
+bool _hiddenPath(String path) =>
+    hiddenPath(path, appData: isAppDataDir);
 
 String _fmtDate(DateTime d) =>
     '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')} '
@@ -143,16 +149,45 @@ class PhotoLibrary extends ChangeNotifier {
   void _indexSoon() =>
       MediaIndex.saveSoon(_indexName, indexEntries);
 
+  /// Asks Android's media store first: a query instead of a walk over the whole
+  /// card. Albums the store does not report (a folder carrying a .nomedia file,
+  /// for example, which the app shows today) keep a listing of their own, and a
+  /// store that cannot answer falls back to the walk exactly as before. Nothing
+  /// is listed twice: a path the store and the walk both know is kept once.
   Future<void> scan() async {
     if (scanning) return;
     scanning = true;
     notifyListeners();
+    final roots = await findStorageRoots();
     final out = <PhotoFile>[];
-    for (final root in await findStorageRoots()) {
-      await _walk(Directory(root), out);
+    final fromStore = await mediaStorePhotos();
+    if (fromStore != null && fromStore.isNotEmpty) {
+      for (final p in fromStore) {
+        if (!_underRoot(p.path, roots)) continue;
+        if (!_isPhoto(p.path)) continue;
+        if (_hiddenPath(p.path)) continue;
+        out.add(PhotoFile(p.path, p.size,
+            DateTime.fromMillisecondsSinceEpoch(p.modified)));
+      }
+      // Folders the index already knows that the store did not report.
+      final seen = {for (final f in out) _dirOf(f.path)};
+      for (final f in folders) {
+        if (seen.contains(f.path)) continue;
+        if (!_underRoot(f.path, roots)) continue;
+        await _walk(Directory(f.path), out);
+      }
+    } else {
+      for (final root in roots) {
+        await _walk(Directory(root), out);
+      }
+    }
+    final byPath = <String, PhotoFile>{};
+    for (final f in out) {
+      final old = byPath[f.path];
+      if (old == null || f.modified.isAfter(old.modified)) byPath[f.path] = f;
     }
     final groups = <String, List<PhotoFile>>{};
-    for (final f in out) {
+    for (final f in byPath.values) {
       groups.putIfAbsent(_dirOf(f.path), () => []).add(f);
     }
     folders = [
