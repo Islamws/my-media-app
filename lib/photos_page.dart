@@ -122,6 +122,24 @@ class PhotoLibrary extends ChangeNotifier {
     }
     // The walk still happens, but nothing waits for it any more.
     unawaited(scan());
+    watchForChanges();
+  }
+
+  bool _watching = false;
+  bool _changedWhileScanning = false;
+
+  /// Android tells the app when a photo appears or goes, so the library catches
+  /// up without waiting for him to pull to refresh.
+  void watchForChanges() {
+    if (_watching) return;
+    _watching = true;
+    unawaited(watchMediaStore(() {
+      if (scanning) {
+        _changedWhileScanning = true;
+        return;
+      }
+      unawaited(scan());
+    }));
   }
 
   /// Builds the albums from saved entries alone. No file is touched, so this
@@ -199,6 +217,10 @@ class PhotoLibrary extends ChangeNotifier {
     scanning = false;
     notifyListeners();
     await MediaIndex.flush(_indexName, indexEntries());
+    if (_changedWhileScanning) {
+      _changedWhileScanning = false;
+      unawaited(scan());
+    }
   }
 
   void _sortAll() {

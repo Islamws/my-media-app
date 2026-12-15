@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 /// A photo as Android's media store describes it.
@@ -54,4 +56,26 @@ List<StorePhoto> onePerPath(Iterable<StorePhoto> photos) {
     if (old == null || p.modified > old.modified) byPath[p.path] = p;
   }
   return byPath.values.toList();
+}
+
+/// Listens for Android telling us the media store changed, and calls [onChange]
+/// once after the burst of writes a single photo produces has settled.
+Future<void> watchMediaStore(void Function() onChange,
+    {Duration debounce = const Duration(seconds: 2)}) async {
+  var waiting = false;
+  _ch.setMethodCallHandler((call) async {
+    if (call.method != 'mediaChanged') return null;
+    if (waiting) return null;
+    waiting = true;
+    Timer(debounce, () {
+      waiting = false;
+      onChange();
+    });
+    return null;
+  });
+  try {
+    await _ch.invokeMethod('watchMedia');
+  } catch (_) {
+    // An old build or a refused channel: the library keeps its own refresh.
+  }
 }

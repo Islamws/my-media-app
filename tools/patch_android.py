@@ -1034,9 +1034,10 @@ __OPEN_WITH_MIMES__
             .setMethodCallHandler { call, result -> editor.handle(call, result) }
 
         // Photo viewer: wallpaper, rotate, edit in another app.
-        val photo = PhotoTools(this)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/photo")
-            .setMethodCallHandler { call, result -> photo.handle(call, result) }
+        val photoChannel =
+            MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/photo")
+        val photo = PhotoTools(this, photoChannel)
+        photoChannel.setMethodCallHandler { call, result -> photo.handle(call, result) }
 
         // Share: the phone's own share sheet (Honor/Huawei panel included).
         val share = ShareTools(this)

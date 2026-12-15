@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.WallpaperManager
 import android.content.ClipData
 import android.content.Intent
+import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -28,7 +29,8 @@ import java.util.concurrent.TimeUnit
 
 /// Photo viewer tools: set as wallpaper, rotate the file, and open it in
 /// another app's editor (Snapseed, Lightroom...). Channel "allinone/photo".
-class PhotoTools(private val activity: Activity) {
+class PhotoTools(private val activity: Activity, private val channel: MethodChannel) {
+    private var mediaObserver: ContentObserver? = null
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
 
@@ -84,6 +86,10 @@ class PhotoTools(private val activity: Activity) {
                 rotate(call.argument<String>("path")!!, call.argument<Int>("degrees") ?: 90)
             }
             "mediaPhotos" -> background(result) { mediaPhotos() }
+            "watchMedia" -> {
+                watchMedia()
+                result.success(true)
+            }
             "editors" -> background(result) { editors() }
             "ownApk" -> result.success(activity.applicationInfo.sourceDir)
             "volumes" -> result.success(volumes())
@@ -315,6 +321,22 @@ class PhotoTools(private val activity: Activity) {
     }
 
     /// Apps on the phone that can edit photos: name, package and icon.
+    /// Tells Dart when Android's media store changes, so a photo taken or
+    /// deleted on the phone refreshes the library without a walk.
+    private fun watchMedia() {
+        if (mediaObserver != null) return
+        val o = object : ContentObserver(main) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                try { channel.invokeMethod("mediaChanged", null) } catch (e: Exception) { }
+            }
+        }
+        try {
+            activity.contentResolver.registerContentObserver(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, o)
+            mediaObserver = o
+        } catch (e: Exception) { }
+    }
+
     /// Every photo Android's media store already knows about. Reading it costs
     /// a query instead of a walk over the whole card. An empty list means the
     /// store has nothing to say, so the caller keeps its own walk.
