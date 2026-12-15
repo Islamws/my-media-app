@@ -32,10 +32,11 @@ void main() {
   });
 
   test('the list starts with the app\'s own editor', () {
-    final own = photos.indexOf("title: const Text('Mediora')");
+    final own = photos.indexOf("Text('Mediora',");
     expect(own, greaterThan(0));
-    final others = photos.indexOf('for (final a in list)');
-    expect(others, greaterThan(own), reason: 'the app comes before the apps');
+    final grid = photos.indexOf('IconGrid(tiles: tiles');
+    expect(grid, greaterThan(own), reason: 'the app comes before the apps');
+    expect(photos, contains("Text('Primary'"));
     expect(photos, contains('This app'));
     expect(photos, contains('await openPhotoEditor(context, path);'));
   });

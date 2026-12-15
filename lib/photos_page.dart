@@ -33,6 +33,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'trash.dart';
 import 'collage_page.dart';
+import 'glass_sheet.dart';
 import 'photo_editor_page.dart';
 import 'global_search_page.dart';
 import 'peek.dart';
@@ -73,76 +74,11 @@ const _ownEditor = 'this-app';
 Future<void> editWith(BuildContext context, String path) async {
   final choice = await showModalBottomSheet<String>(
     context: context,
-    showDragHandle: true,
+    backgroundColor: Colors.transparent,
+    elevation: 0,
     isScrollControlled: true,
-    builder: (ctx) => SafeArea(
-      child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
-        child: FutureBuilder<List<EditorApp>>(
-          future: photoEditors(),
-          builder: (ctx, snap) {
-            final list = snap.data;
-            return Column(mainAxisSize: MainAxisSize.min, children: [
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text('Edit with',
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-              ),
-              // The app's own editor is the first thing in the list.
-              ListTile(
-                leading: const Icon(Icons.auto_fix_high),
-                title: const Text('Mediora'),
-                subtitle: const Text("This app's editor"),
-                onTap: () => Navigator.pop(ctx, _ownEditor),
-              ),
-              const Divider(height: 1),
-              if (list == null)
-                const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: CircularProgressIndicator())
-              else if (list.isNotEmpty)
-                Flexible(
-                  child: GridView.count(
-                    shrinkWrap: true,
-                    crossAxisCount: 4,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 8),
-                    childAspectRatio: 0.82,
-                    children: [
-                      for (final a in list)
-                        InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => Navigator.pop(ctx, a.package),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              a.icon != null
-                                  ? Image.memory(a.icon!, width: 48, height: 48)
-                                  : const Icon(Icons.android, size: 48),
-                              const SizedBox(height: 6),
-                              Text(a.name,
-                                  maxLines: 2,
-                                  textAlign: TextAlign.center,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.apps),
-                title: const Text('Other apps...'),
-                onTap: () => Navigator.pop(ctx, ''),
-              ),
-            ]);
-          },
-        ),
-      ),
-    ),
+    useSafeArea: true,
+    builder: (ctx) => const _EditWithSheet(),
   );
   if (choice == null || !context.mounted) return;
   if (choice == _ownEditor) {
@@ -150,6 +86,138 @@ Future<void> editWith(BuildContext context, String path) async {
     return;
   }
   await editInOtherApps(context, path, pkg: choice.isEmpty ? null : choice);
+}
+
+/// The "Edit with" sheet: glass, the app's own editor first and marked as the
+/// one to pick, then the phone's editors on a strict four-across grid, then
+/// "Other apps..." pinned at the bottom.
+class _EditWithSheet extends StatelessWidget {
+  const _EditWithSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return GlassSheet(
+      child: SafeArea(
+        top: false,
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.72),
+          child: FutureBuilder<List<EditorApp>>(
+            future: photoEditors(),
+            builder: (ctx, snap) {
+              final list = snap.data;
+              final tiles = [
+                for (final a in list ?? const <EditorApp>[])
+                  IconTile(
+                    label: a.name,
+                    icon: a.icon != null
+                        ? Image.memory(a.icon!, fit: BoxFit.cover)
+                        : ColoredBox(
+                            color: scheme.surfaceContainerHighest,
+                            child: const Icon(Icons.android, size: 30),
+                          ),
+                    onTap: () => Navigator.pop(ctx, a.package),
+                  ),
+              ];
+              return Column(mainAxisSize: MainAxisSize.min, children: [
+                const SizedBox(height: 8),
+                Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: scheme.onSurface.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Text('Edit with',
+                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+                ),
+                // The app's own editor, marked as the one to pick.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  child: Material(
+                    color: scheme.primary.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(16),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => Navigator.pop(ctx, _ownEditor),
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: scheme.primary.withValues(alpha: 0.55)),
+                        ),
+                        child: Row(children: [
+                          Container(
+                            width: IconGrid.iconSize,
+                            height: IconGrid.iconSize,
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(IconGrid.radius),
+                            ),
+                            child: Icon(Icons.auto_fix_high, color: scheme.primary, size: 28),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('Mediora',
+                                    style: text.bodyLarge
+                                        ?.copyWith(fontWeight: FontWeight.w600)),
+                                Text("This app's editor",
+                                    style: text.bodySmall?.copyWith(
+                                        color: scheme.onSurface.withValues(alpha: 0.7))),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.22),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text('Primary',
+                                style: text.labelSmall?.copyWith(color: scheme.primary)),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+                Divider(height: 1, color: scheme.onSurface.withValues(alpha: 0.12)),
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                    child: list == null
+                        ? const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(child: CircularProgressIndicator()))
+                        : LayoutBuilder(
+                            builder: (ctx, box) =>
+                                IconGrid(tiles: tiles, maxHeight: box.maxHeight),
+                          ),
+                  ),
+                ),
+                Divider(height: 1, color: scheme.onSurface.withValues(alpha: 0.12)),
+                // Pinned at the bottom, outside the scroll.
+                ListTile(
+                  leading: const Icon(Icons.apps),
+                  title: const Text('Other apps...'),
+                  onTap: () => Navigator.pop(ctx, ''),
+                ),
+              ]);
+            },
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The one way into the photo editor. The viewer's floating bar, its ⋮ sheet
