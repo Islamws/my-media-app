@@ -12,40 +12,55 @@ enum FolderOrder { name, count, newest }
 
 class _Look {
   MediaLayout layout;
-  double size;
   MediaShape shape;
-  _Look(this.layout, this.size, this.shape);
+  _Look(this.layout, this.shape);
 
-  Map<String, dynamic> toJson() => {'layout': layout.name, 'size': size, 'shape': shape.name};
+  Map<String, dynamic> toJson() => {'layout': layout.name, 'shape': shape.name};
 }
 
-/// How a tab (Video, Photos) looks: list or grid, icon size and icon shape
-/// (kept separately for every folder, and for the folder list itself) and
-/// the order of the folder list. Saved to [fileName].
+/// How a tab (Video, Photos) looks: list or grid, icon size and icon shape,
+/// and the order of the folder list. Layout and shape are kept separately for
+/// every folder and for the folder list itself; the icon size is one setting
+/// for the whole tab, so the album grid and every folder move together.
+/// Saved to [fileName].
 class MediaView extends ChangeNotifier {
   final String fileName;
   final String itemsWord; // "videos", "photos" - used in the sort labels
   final MediaLayout _defaultLayout;
   final double _defaultSize;
   final Map<String, _Look> _looks = {};
+  double _size;
   FolderOrder order = FolderOrder.name;
   File? _file;
+
+  /// A folder to read and write the file in, instead of the app's own
+  /// directory. Only for tests.
+  static Directory? debugDir;
+  Future<void> _writing = Future.value();
 
   /// The folder being shown; '' for the folder list. Set by the page.
   String folder = '';
 
   MediaView(this.fileName, this.itemsWord, {required MediaLayout layout, double size = 0.35})
       : _defaultLayout = layout,
-        _defaultSize = size {
-    _load();
+        _defaultSize = size,
+        _size = size {
+    _ready = _load();
   }
 
-  _Look get _look => _looks[folder] ?? _Look(_defaultLayout, _defaultSize, MediaShape.rounded);
+  late final Future<void> _ready;
+  /// Finishes when the saved look has been read.
+  Future<void> get ready => _ready;
+  /// Finishes when the last change has been written.
+  Future<void> get saved => _writing;
+
+  _Look get _look => _looks[folder] ?? _Look(_defaultLayout, MediaShape.rounded);
 
   MediaLayout get layout => _look.layout;
   set layout(MediaLayout x) => _edit.layout = x;
-  double get size => _look.size;
-  set size(double x) => _edit.size = x;
+  /// The icon size is not per folder: the album grid and every folder share it.
+  double get size => _size;
+  set size(double x) => _size = x.clamp(0.0, 1.0);
   MediaShape get shape => _look.shape;
   set shape(MediaShape x) => _edit.shape = x;
 
@@ -64,28 +79,38 @@ class MediaView extends ChangeNotifier {
 
   Future<void> _load() async {
     try {
-      _file = File('${(await getApplicationSupportDirectory()).path}/$fileName');
+      final dir = debugDir ?? await getApplicationSupportDirectory();
+      _file = File('${dir.path}/$fileName');
       if (await _file!.exists()) {
         final j = jsonDecode(await _file!.readAsString()) as Map;
         order = FolderOrder.values.byName(j['order'] ?? order.name);
+        // Older files kept a size per folder; take one of them so his last
+        // size is not lost when it becomes a single setting.
+        double? legacySize;
         final looks = j['folders'];
         if (looks is Map) {
           looks.forEach((k, v) {
             final m = v as Map;
+            final size = m['size'];
+            if (size is num) legacySize = size.toDouble().clamp(0.0, 1.0);
             _looks[k as String] = _Look(
               MediaLayout.values.byName(m['layout'] ?? _defaultLayout.name),
-              ((m['size'] ?? _defaultSize) as num).toDouble().clamp(0.0, 1.0),
               MediaShape.values.byName(m['shape'] ?? 'rounded'),
             );
           });
         } else if (j['layout'] != null) {
           // Older version: one look for everything → keep it for the folder list.
+          final size = j['size'];
+          if (size is num) legacySize = size.toDouble().clamp(0.0, 1.0);
           _looks[''] = _Look(
             MediaLayout.values.byName(j['layout']),
-            ((j['size'] ?? _defaultSize) as num).toDouble().clamp(0.0, 1.0),
             MediaShape.values.byName(j['shape'] ?? 'rounded'),
           );
         }
+        final size = j['size'];
+        _size = size is num
+            ? size.toDouble().clamp(0.0, 1.0)
+            : (legacySize ?? _defaultSize);
         notifyListeners();
       }
     } catch (_) {}
@@ -95,10 +120,12 @@ class MediaView extends ChangeNotifier {
   void update(void Function(MediaView v) change) {
     change(this);
     notifyListeners();
-    _file?.writeAsString(jsonEncode({
+    _writing = _file?.writeAsString(jsonEncode({
       'order': order.name,
+      'size': _size,
       'folders': {for (final e in _looks.entries) e.key: e.value.toJson()},
-    }));
+    })) ??
+        Future.value();
   }
 }
 
@@ -124,8 +151,8 @@ void showMediaViewSettings(BuildContext context, MediaView v) {
                 Text('View', style: t.titleLarge),
                 Text(
                     v.folder.isEmpty
-                        ? 'For the folder list only — each folder keeps its own look.'
-                        : 'Only for "${v.folder.split('/').last}" — other folders keep their own look.',
+                        ? 'Icon size applies to every folder. Layout and shape are for the folder list only.'
+                        : 'Icon size applies to every folder. Layout and shape are only for "${v.folder.split('/').last}".',
                     style: t.bodySmall),
                 label('Layout'),
                 SegmentedButton<MediaLayout>(

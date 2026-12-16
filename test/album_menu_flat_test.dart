@@ -51,6 +51,15 @@ void main() {
     expect(photos, contains('onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f)'));
   });
 
+  test('the same icon size control is inside an opened folder', () {
+    expect(photos, contains("title: const Text('View')"),
+        reason: 'a View row in the album menu');
+    expect(photos, contains('Icon size \${(photoView.size * 100).round()}%'),
+        reason: 'the row says what the size is now');
+    expect(photos, contains("case 'view':\n        showMediaViewSettings(context, photoView);"),
+        reason: 'it opens the same sheet the albums page opens');
+  });
+
   test('a virtual album offers no rename or delete', () {
     // "All photos" is every album put together: it has no folder to rename,
     // move or delete.

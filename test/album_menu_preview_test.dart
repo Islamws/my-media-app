@@ -54,6 +54,55 @@ const _albums = [
 void main() {
   setUpAll(loadFonts);
 
+  testWidgets('album grid at the biggest and smallest icon size', (tester) async {
+    tester.view.physicalSize = const Size(786, 1704);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final theme = ThemeData(useMaterial3: true, brightness: Brightness.dark, fontFamily: 'Latin');
+    for (final (name, size) in [('small', 0.0), ('big', 1.0)]) {
+      final key = GlobalKey();
+      await tester.pumpWidget(RepaintBoundary(
+        key: key,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: theme,
+          home: Scaffold(
+            backgroundColor: const Color(0xFF14161B),
+            body: SafeArea(
+              child: AlbumGrid(
+                count: _albums.length,
+                size: size,
+                tileBuilder: (context, i, width) => AlbumTile(
+                  width: width,
+                  picture: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [
+                        HSVColor.fromAHSV(1, (i * 37) % 360, 0.45, 0.55).toColor(),
+                        HSVColor.fromAHSV(1, (i * 37 + 40) % 360, 0.5, 0.3).toColor(),
+                      ]),
+                    ),
+                  ),
+                  name: Text(_albums[i].$1,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall),
+                  count: Text('${_albums[i].$2} photos',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await shoot(tester, key, '/downloads/album-grid-$name.png');
+      // ignore: avoid_print
+      print('$name: ${tester.widgetList<AlbumTile>(find.byType(AlbumTile)).map((t) => t.width.toStringAsFixed(1)).toSet()}');
+    }
+  });
+
   testWidgets('album grid', (tester) async {
     tester.view.physicalSize = const Size(786, 1704); // 393 x 852
     tester.view.devicePixelRatio = 2;

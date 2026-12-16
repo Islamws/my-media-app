@@ -2,20 +2,28 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-/// How many album tiles fit across [inner] at [zoom]. Zooming in means bigger
-/// tiles and fewer columns; zooming out means more.
-int albumColumns(double inner, double zoom) {
-  final base = (inner / 110).round().clamp(2, 6);
-  return (base / zoom).round().clamp(2, 8);
+/// The size a tile is aimed at, from the tab's icon size: the same numbers the
+/// photo grid inside a folder uses, so one slider moves both.
+double albumTileTarget(double size) => 60 + size.clamp(0.0, 1.0) * 190;
+
+/// How many album tiles fit across [inner] at icon size [size]. A bigger size
+/// means bigger tiles and fewer columns.
+int albumColumns(double inner, double size) {
+  final tile = albumTileTarget(size);
+  return ((inner + AlbumGrid.gap) / (tile + AlbumGrid.gap)).round().clamp(2, 8);
 }
 
 /// The albums as a grid of equal tiles: the same width in every column, the
-/// same gap across and down, and every tile inside the page padding. Pinching
-/// changes the column count, and the rows re-flow to match.
+/// same gap across and down, and every tile inside the page padding. The tile
+/// size comes from the tab's icon size, so the slider and a pinch both change
+/// it, and the rows re-flow to match.
 class AlbumGrid extends StatefulWidget {
   final int count;
   final double bottomInset;
-  final ValueChanged<double>? onZoom;
+  /// 0..1, the same icon size the folders use.
+  final double size;
+  /// Called with the new size when a pinch changes it.
+  final ValueChanged<double>? onSize;
 
   /// The tile, given the width its column has.
   final Widget Function(BuildContext context, int index, double tileWidth)
@@ -25,8 +33,9 @@ class AlbumGrid extends StatefulWidget {
     super.key,
     required this.count,
     required this.tileBuilder,
+    this.size = 0.35,
+    this.onSize,
     this.bottomInset = 0,
-    this.onZoom,
   });
 
   /// The padding around the grid and between its tiles.
@@ -38,10 +47,9 @@ class AlbumGrid extends StatefulWidget {
 }
 
 class _AlbumGridState extends State<AlbumGrid> {
-  double _zoom = 1.0;
   final Map<int, Offset> _pointers = {};
   double? _pinchStart;
-  double _pinchFrom = 1.0;
+  double _pinchFrom = 0.35;
 
   double _spread() {
     final points = _pointers.values.toList();
@@ -53,7 +61,7 @@ class _AlbumGridState extends State<AlbumGrid> {
     _pointers[e.pointer] = e.position;
     if (_pointers.length == 2) {
       _pinchStart = _spread();
-      _pinchFrom = _zoom;
+      _pinchFrom = widget.size;
     }
   }
 
@@ -62,11 +70,12 @@ class _AlbumGridState extends State<AlbumGrid> {
     _pointers[e.pointer] = e.position;
     final start = _pinchStart;
     if (_pointers.length != 2 || start == null || start <= 0) return;
-    final want = (_pinchFrom * (_spread() / start)).clamp(0.55, 2.2);
-    // Only rebuild when the pinch would actually change the column count.
-    if (albumColumns(inner, _zoom) == albumColumns(inner, want)) return;
-    setState(() => _zoom = want);
-    widget.onZoom?.call(want);
+    // Fingers apart means bigger tiles, so the icon size goes up.
+    final want = (_pinchFrom * (_spread() / start)).clamp(0.0, 1.0);
+    // Only write when the pinch would actually change the column count: the
+    // size is saved to disk, so it is not worth a write for every pixel.
+    if (albumColumns(inner, widget.size) == albumColumns(inner, want)) return;
+    widget.onSize?.call(want);
   }
 
   void _up(PointerEvent e) {
@@ -84,7 +93,7 @@ class _AlbumGridState extends State<AlbumGrid> {
     return LayoutBuilder(builder: (context, box) {
       final inner =
           math.max(0.0, box.maxWidth - AlbumGrid.pad * 2);
-      final columns = albumColumns(inner, _zoom);
+      final columns = albumColumns(inner, widget.size);
       final tileWidth = math.max(
           0.0, (inner - AlbumGrid.gap * (columns - 1)) / columns);
       return Listener(

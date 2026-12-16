@@ -499,6 +499,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 onTap: () => Navigator.pop(ctx, 'sort'),
               ),
               item(Icons.delete_sweep_outlined, 'Recycle Bin', 'bin'),
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.tune),
+                title: const Text('View'),
+                subtitle: Text(
+                    'Icon size ${(photoView.size * 100).round()}% · ${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'}'),
+                onTap: () => Navigator.pop(ctx, 'view'),
+              ),
               if (!virtual) const Divider(height: 8),
               if (!virtual) ...[
                 item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
@@ -525,6 +533,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         _pickSort();
       case 'bin':
         _openTrash();
+      case 'view':
+        showMediaViewSettings(context, photoView);
       case 'pin':
         albumPrefs.setPinned(f.path, !pinned);
         _snack(pinned ? 'Unpinned' : 'Pinned to the top');
@@ -941,6 +951,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     return AlbumGrid(
       count: folders.length,
       bottomInset: bottom,
+      // One icon size for the whole tab: the same value the folder grid uses.
+      size: v.size,
+      onSize: (x) => photoView.update((v) => v.size = x),
       tileBuilder: (context, i, tileWidth) {
         final f = folders[i];
         return InkWell(

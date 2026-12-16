@@ -16,8 +16,11 @@ void main() {
         home: Scaffold(body: child),
       );
 
-  Widget grid({int count = 12}) => host(AlbumGrid(
+  Widget grid({int count = 12, double size = 0.35, ValueChanged<double>? onSize}) =>
+      host(AlbumGrid(
         count: count,
+        size: size,
+        onSize: onSize,
         tileBuilder: (context, i, width) => AlbumTile(
           width: width,
           picture: const ColoredBox(color: Colors.teal),
@@ -34,12 +37,10 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  test('pinching changes the column count', () {
-    expect(albumColumns(336, 1.0), 3, reason: 'three across at his width');
-    expect(albumColumns(336, 1.5), 2, reason: 'pinching out makes the tiles bigger');
-    expect(albumColumns(336, 0.7), 4, reason: 'pinching in fits more across');
-    expect(albumColumns(336, 9), 2, reason: 'never fewer than two');
-    expect(albumColumns(336, 0.1), 8, reason: 'never more than eight across');
+  test('the icon size picks the column count', () {
+    expect(albumColumns(336, 0.35), 3, reason: 'three across at his width');
+    expect(albumColumns(336, 1.0), 2, reason: 'bigger tiles, fewer columns');
+    expect(albumColumns(336, 0.0), 5, reason: 'smaller tiles, more columns');
   });
 
   test('the page draws its albums with the shared grid', () {
@@ -47,6 +48,13 @@ void main() {
     expect(page, contains('tileBuilder: (context, i, tileWidth)'));
     expect(page, isNot(contains('childAspectRatio')),
         reason: 'a ratio cannot know the caption height, so tiles overflowed');
+  });
+
+  test('the grid is driven by the tab icon size, the same one the folders use', () {
+    expect(page, contains('size: v.size,'));
+    expect(page, contains('onSize: (x) => photoView.update((v) => v.size = x),'));
+    expect(page, contains('final tile = 60 + v.size * 190;'),
+        reason: 'the folder grid and the album grid read the same number');
   });
 
   testWidgets('every tile is the same width and stays inside the padding',
@@ -84,9 +92,32 @@ void main() {
     }
   });
 
+  testWidgets('a bigger icon size makes fewer, wider tiles', (tester) async {
+    await setSize(tester, const Size(360, 780));
+    await tester.pumpWidget(grid(size: 0.35));
+    await tester.pump();
+    int columns() =>
+        {for (var i = 0; i < 6; i++) tester.getRect(find.byType(AlbumTile).at(i)).left.round()}
+            .length;
+    final wide = columns();
+    expect(wide, 3);
+
+    await tester.pumpWidget(grid(size: 0.0));
+    await tester.pump();
+    final narrow = columns();
+    expect(narrow, greaterThan(wide), reason: 'the smaller size fits more across');
+
+    await tester.pumpWidget(grid(size: 1.0));
+    await tester.pump();
+    expect(columns(), lessThan(narrow), reason: 'the bigger size fits fewer across');
+  });
+
   testWidgets('a pinch changes the number of columns', (tester) async {
     await setSize(tester, const Size(360, 780));
-    await tester.pumpWidget(grid());
+    double size = 0.35;
+    await tester.pumpWidget(StatefulBuilder(builder: (context, set) {
+      return grid(size: size, onSize: (x) => set(() => size = x));
+    }));
     await tester.pump();
     int columns() =>
         {for (var i = 0; i < 6; i++) tester.getRect(find.byType(AlbumTile).at(i)).left.round()}
@@ -106,6 +137,7 @@ void main() {
     await b.up();
     await tester.pumpAndSettle();
     expect(columns(), greaterThan(3), reason: 'pinching in fits more across');
+    expect(size, lessThan(0.35), reason: 'the pinch moved the icon size, not a private zoom');
     final widths = tester
         .widgetList<AlbumTile>(find.byType(AlbumTile))
         .map((t) => t.width)
