@@ -55,7 +55,7 @@ void main() {
     expect(photos, contains("title: const Text('View')"),
         reason: 'a View row in the album menu');
     expect(photos, contains('Icon size \${(photoView.size * 100).round()}%'),
-        reason: 'the row says what the size is now');
+        reason: 'the row says what this folder\'s size is now');
     expect(photos, contains("case 'view':\n        showMediaViewSettings(context, photoView);"),
         reason: 'it opens the same sheet the albums page opens');
   });

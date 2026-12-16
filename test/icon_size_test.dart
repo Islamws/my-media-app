@@ -5,8 +5,9 @@ import 'package:all_in_one/album_grid.dart';
 import 'package:all_in_one/media_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// One icon size for Photos: the albums grid and every folder follow it, it
-/// survives a restart, and a file from before the change keeps his last size.
+/// The icon size works on the albums grid, and every folder keeps its own: the
+/// album grid never changes a folder's photos, and a folder never changes the
+/// album grid. Each size survives a restart.
 
 Directory tempDir() {
   final d = Directory.systemTemp.createTempSync('icon-size-test');
@@ -35,55 +36,69 @@ void main() {
     }
   });
 
-  test('the size is one setting, not one per folder', () async {
+  test('the albums grid and a folder each keep their own size', () async {
     final dir = tempDir();
     MediaView.debugDir = dir;
     final v = MediaView('photos_view.json', 'photos', layout: MediaLayout.grid);
     await v.ready;
     expect(v.size, closeTo(0.35, 0.001), reason: 'the default');
 
-    v.folder = '/storage/emulated/0/DCIM/Camera';
-    v.update((v) => v.size = 0.8);
+    // Resizing the album grid leaves every folder alone.
+    v.update((v) => v.size = 0.9);
     await v.saved;
-    expect(v.size, closeTo(0.8, 0.001));
+    v.folder = '/storage/emulated/0/DCIM/Camera';
+    expect(v.size, closeTo(0.35, 0.001), reason: 'a folder has its own size');
 
-    // The album list and another folder see the same size.
+    // Resizing inside a folder leaves the album grid alone.
+    v.update((v) => v.size = 0.1);
+    await v.saved;
     v.folder = '';
-    expect(v.size, closeTo(0.8, 0.001), reason: 'the album grid follows');
+    expect(v.size, closeTo(0.9, 0.001), reason: 'the album grid did not move');
+
+    // And a second folder has its own size too.
     v.folder = '/storage/emulated/0/Pictures';
-    expect(v.size, closeTo(0.8, 0.001), reason: 'every other folder follows');
+    expect(v.size, closeTo(0.35, 0.001));
   });
 
-  test('the size is still there after a restart', () async {
+  test('each size is still there after a restart', () async {
     final dir = tempDir();
     MediaView.debugDir = dir;
     final first = MediaView('photos_view.json', 'photos', layout: MediaLayout.grid);
     await first.ready;
-    first.folder = '/storage/emulated/0/DCIM/Camera';
     first.update((v) => v.size = 0.7);
+    await first.saved;
+    first.folder = '/storage/emulated/0/DCIM/Camera';
+    first.update((v) => v.size = 0.2);
     await first.saved;
 
     final saved = jsonDecode(File('${dir.path}/photos_view.json').readAsStringSync()) as Map;
-    expect((saved['size'] as num).toDouble(), closeTo(0.7, 0.001));
+    final folders = saved['folders'] as Map;
+    expect((folders['']['size'] as num).toDouble(), closeTo(0.7, 0.001));
+    expect((folders['/storage/emulated/0/DCIM/Camera']['size'] as num).toDouble(),
+        closeTo(0.2, 0.001));
 
     final second = MediaView('photos_view.json', 'photos', layout: MediaLayout.grid);
     await second.ready;
-    expect(second.size, closeTo(0.7, 0.001), reason: 'a restart keeps the size');
+    expect(second.size, closeTo(0.7, 0.001), reason: 'the album grid keeps its size');
+    second.folder = '/storage/emulated/0/DCIM/Camera';
+    expect(second.size, closeTo(0.2, 0.001), reason: 'the folder keeps its own');
   });
 
-  test('a file from before the change keeps his last size', () async {
+  test('a file saved with a per-folder size is read back as it was', () async {
     final dir = tempDir();
     MediaView.debugDir = dir;
     File('${dir.path}/photos_view.json').writeAsStringSync(jsonEncode({
       'order': 'name',
       'folders': {
         '': {'layout': 'grid', 'size': 0.62, 'shape': 'rounded'},
+        '/storage/emulated/0/DCIM/Camera': {'layout': 'grid', 'size': 0.15, 'shape': 'rounded'},
       },
     }));
     final v = MediaView('photos_view.json', 'photos', layout: MediaLayout.grid);
     await v.ready;
     expect(v.size, closeTo(0.62, 0.001));
-    expect(v.layout, MediaLayout.grid, reason: 'the rest of the look is kept too');
+    v.folder = '/storage/emulated/0/DCIM/Camera';
+    expect(v.size, closeTo(0.15, 0.001));
   });
 
   test('the size is clamped to the slider', () async {

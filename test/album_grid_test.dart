@@ -50,11 +50,12 @@ void main() {
         reason: 'a ratio cannot know the caption height, so tiles overflowed');
   });
 
-  test('the grid is driven by the tab icon size, the same one the folders use', () {
+  test('the grid is driven by the icon size of what is on screen', () {
     expect(page, contains('size: v.size,'));
-    expect(page, contains('onSize: (x) => photoView.update((v) => v.size = x),'));
+    expect(page, contains('onSize: (x) => photoView.update((v) => v.size = x),'),
+        reason: 'a pinch writes the size of the scope it happened in');
     expect(page, contains('final tile = 60 + v.size * 190;'),
-        reason: 'the folder grid and the album grid read the same number');
+        reason: 'the album grid and a folder grid measure a tile the same way');
   });
 
   testWidgets('every tile is the same width and stays inside the padding',
