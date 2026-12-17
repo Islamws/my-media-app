@@ -89,6 +89,10 @@ jobs:
         run: flutter test test/album_menu_flat_test.dart
       - name: One icon size for photos
         run: flutter test test/icon_size_test.dart
+      - name: Only the last-played folder is marked
+        run: flutter test test/last_folder_test.dart
+      - name: Hold and swipe to select
+        run: flutter test test/drag_select_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures

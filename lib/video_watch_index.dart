@@ -6,8 +6,37 @@ class VideoWatchIndex {
   bool seeded = false;
   String? _lastPath;
   int _lastPosition = 0;
+  String? _lastFolder;
 
   String? get lastPath => _lastPath;
+
+  /// The one folder he played a file from last, or null. A single value, not a
+  /// history: the folders screen marks this one and nothing else.
+  String? get lastFolder => _lastFolder;
+
+  /// The folder a path sits in.
+  static String folderOf(String path) {
+    final i = path.lastIndexOf('/');
+    return i <= 0 ? '' : path.substring(0, i);
+  }
+
+  /// A file in [path] started playing. Replaces the folder marked before.
+  bool playedFrom(String path) {
+    final folder = folderOf(path);
+    if (folder == _lastFolder) return false;
+    _lastFolder = folder;
+    return true;
+  }
+
+  /// Drops the mark when nothing is left in that folder.
+  bool _pruneFolder(Iterable<String> remaining) {
+    final folder = _lastFolder;
+    if (folder == null) return false;
+    final prefix = '$folder/';
+    if (remaining.any((p) => p.startsWith(prefix))) return false;
+    _lastFolder = null;
+    return true;
+  }
 
   int? resumePosition(VideoVersion video) =>
       video.path == _lastPath && entry(video) != null && _lastPosition > 0
@@ -71,10 +100,17 @@ class VideoWatchIndex {
       _entries[v.path] = VideoWatchEntry(v.modified, v.size, !isInitial, null);
       changed = true;
     }
+    if (full && !isInitial) {
+      // The list he just scanned is what is left on the phone.
+      if (_pruneFolder(videos.map((v) => v.path))) changed = true;
+    }
     return changed;
   }
 
   bool relocate(VideoVersion before, VideoVersion after) {
+    if (_lastFolder == folderOf(before.path)) {
+      _lastFolder = folderOf(after.path);
+    }
     final saved = entry(before);
     if (saved == null) return discover([after]);
     _entries.remove(before.path);
@@ -94,6 +130,8 @@ class VideoWatchIndex {
       if (_entries.remove(path) != null) changed = true;
       if (_lastPath == path) _clearLast();
     }
+    // The folder he played from last may be gone with them.
+    if (_pruneFolder(_entries.keys)) changed = true;
     return changed;
   }
 
@@ -141,6 +179,7 @@ class VideoWatchIndex {
   Map<String, Object> toJson() => {
         'seeded': seeded,
         if (_lastPath != null) 'last': [_lastPath!, _lastPosition],
+        if (_lastFolder != null) 'lastFolder': _lastFolder!,
         'videos': _entries.map(
           (path, e) =>
               MapEntry(path, [e.modified, e.size, e.isNew, e.watchedPercent]),
@@ -149,6 +188,8 @@ class VideoWatchIndex {
 
   void read(Map<String, dynamic> json) {
     seeded = json['seeded'] == true;
+    final folder = json['lastFolder'];
+    if (folder is String) _lastFolder = folder;
     final last = json['last'];
     if (last is List &&
         last.length == 2 &&

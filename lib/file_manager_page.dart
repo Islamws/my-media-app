@@ -30,6 +30,7 @@ import 'file_ops.dart';
 import 'library.dart';
 import 'photos_page.dart';
 import 'delete_flow.dart';
+import 'drag_select.dart';
 import 'favourites.dart';
 import 'favourites_page.dart';
 import 'backup.dart';
@@ -1395,7 +1396,13 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     }
     final bottom = (_clip != null ? 80.0 : 16.0) + MediaQuery.of(context).padding.bottom;
     if (_grid) {
-      return CustomScrollView(
+      return DragSelectArea(
+        controller: _sc,
+        // In Files a long press already lifts a file to drop it in a folder,
+        // so the drag only extends a selection that is already on.
+        enabled: _selecting,
+        onEnter: _toggle,
+        child: CustomScrollView(
         controller: _sc,
         slivers: [
           if (header != null) SliverToBoxAdapter(child: header),
@@ -1409,10 +1416,12 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 childAspectRatio: 0.8,
               ),
               itemCount: list.length,
-              itemBuilder: (_, i) => _tile(list[i]),
+              itemBuilder: (_, i) =>
+                  DragSelectItem(id: list[i].path, child: _tile(list[i])),
             ),
           ),
         ],
+        ),
       );
     }
     return ListView.builder(

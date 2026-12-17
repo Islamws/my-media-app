@@ -10,15 +10,15 @@ import 'library.dart' show baseName, titleOf;
 import 'media_index.dart';
 import 'media_view.dart';
 import 'video_player_page.dart';
+import 'folder_highlight.dart';
 import 'video_watch_store.dart';
-import 'video_folder_icon_role.dart';
-import 'video_folder_icons.dart';
 import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'diagnostics.dart';
 import 'global_search_page.dart';
 import 'delete_flow.dart';
+import 'drag_select.dart';
 import 'peek.dart';
 import 'share_sheet.dart';
 import 'video_feed_page.dart';
@@ -270,7 +270,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) return;
-    resetVideoFolderIcons();
     if (!granted) {
       _check();
     } else if (widget.isActive) {
@@ -306,22 +305,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   }
 
   Widget _folderIcon(String dir, double width, double height, bool hasNew) {
-    final color = appLook.folderColorFor(baseName(dir));
-    final role = videoFolderIconRole(dir);
-    final size = (width < height ? width : height) * 0.55;
-    final fallback = Icon(Icons.folder, color: color, size: size * (0.62 / 0.55));
-    final icon = ShapedIcon(videoView, width: width, height: height, icon: Icons.folder,
-      color: color, glyph: role == null ? null : FutureBuilder(
-        future: videoFolderIcon(role),
-        builder: (_, snapshot) {
-          final bytes = snapshot.data;
-          return bytes == null ? fallback : ClipRRect(
-            borderRadius: BorderRadius.circular(size * 0.18),
-            child: Image.memory(bytes, width: size, height: size, fit: BoxFit.contain,
-              excludeFromSemantics: true, errorBuilder: (_, __, ___) => fallback),
-          );
-        },
-      ));
+    // A folder is drawn as a folder, in its own colour. It is not given a
+    // brand icon guessed from its name: that made several folders look
+    // special at once, which is exactly what confused him.
+    final icon = ShapedIcon(videoView,
+        width: width,
+        height: height,
+        icon: Icons.folder,
+        color: appLook.folderColorFor(baseName(dir)));
     if (!hasNew) return icon;
     return Stack(children: [
       icon,
@@ -343,6 +334,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   void _playFile(List<VideoFile> sorted, String path, {int? resumeAtMs}) {
     final index = sorted.indexWhere((f) => f.path == path);
     if (index < 0) return;
+    // This is the play action: the folder it came from becomes the marked one.
+    videoWatch.playedFrom(path);
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => VideoPlayerPage(
       paths: [for (final f in sorted) f.path], index: index,
       watchVersions: [for (final f in sorted) f.version], resumeAtMs: resumeAtMs,
@@ -354,6 +347,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   /// to the grid for every clip. A tap on the playing video opens the player.
   void _openFeed(List<VideoFile> sorted, int index) {
     if (sorted.isEmpty || index < 0 || index >= sorted.length) return;
+    videoWatch.playedFrom(sorted[index].path);
     final v = videoView;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => VideoFeedPage(
@@ -420,8 +414,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final bottom = 12 + MediaQuery.paddingOf(context).bottom;
     final t = Theme.of(context).textTheme;
     final accent = Theme.of(context).colorScheme.primary;
-    Color? folderColor(String dir) => groups[dir]!.any((f) =>
-        videoWatch.watchedPercent(f.version) != null) ? accent : null;
+    // Exactly one folder is marked: the one he played from last. A folder
+    // that merely holds something he started once is not marked any more.
+    Color? folderColor(String dir) => folderHighlightColor(
+        folder: dir, lastPlayed: videoWatch.lastFolder, accent: accent);
     if (v.layout == MediaLayout.grid) {
       final last = videoWatch.lastPath;
       final resume = last == null ? null : groups[_dirOf(last)]?.where((f) =>
@@ -500,6 +496,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   /// Videos picked with a long-press (empty = not selecting).
   final Set<String> _sel = {};
 
+  /// The file grid's own scroller, so a drag near an edge can scroll it.
+  final ScrollController _gridScroll = ScrollController();
+
   /// Selection mode on with nothing ticked yet, so the Select button can start
   /// it without a long press.
   bool _selecting = false;
@@ -547,7 +546,12 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     String ext(VideoFile f) => f.path.substring(f.path.lastIndexOf('.') + 1).toUpperCase();
     final scheme = Theme.of(context).colorScheme;
     if (v.layout == MediaLayout.grid) {
-      return GridView.builder(
+      return DragSelectArea(
+        controller: _gridScroll,
+        onBegin: () => setState(() => _selecting = true),
+        onEnter: _toggle,
+        child: GridView.builder(
+        controller: _gridScroll,
         padding: EdgeInsets.fromLTRB(12, 8, 12, bottom),
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: v.gridTile,
@@ -559,12 +563,13 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         itemBuilder: (context, i) {
           final f = sorted[i];
           final on = _sel.contains(f.path);
-          // Holding a video picks it up; letting go without dropping it does
-          // what a long press did before.
-          final tile = InkWell(
+          // A long press starts a drag across the grid and everything it
+          // passes over is ticked.
+          final tile = DragSelectItem(
+            id: f.path,
+            child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => tap(i),
-            onLongPress: () => longPress(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -595,9 +600,11 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 Text('${fmtSize(f.size)} • ${ext(f)}', style: t.bodySmall),
               ],
             ),
+          ),
           );
           return tile;
         },
+        ),
       );
     }
     final h = v.listIcon;

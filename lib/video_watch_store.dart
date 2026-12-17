@@ -56,6 +56,12 @@ class VideoWatchStore extends ChangeNotifier {
       _changed(_index.played(video, percent: percent));
 
   String? get lastPath => _index.lastPath;
+
+  /// The one folder he played from last; the folders screen marks only this.
+  String? get lastFolder => _index.lastFolder;
+
+  /// A file in this path started playing.
+  void playedFrom(String path) => _changed(_index.playedFrom(path));
   int? resumePosition(VideoVersion video) => _index.resumePosition(video);
 
   void remember(VideoVersion video, int position,

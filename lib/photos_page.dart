@@ -29,6 +29,7 @@ import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'delete_flow.dart';
+import 'drag_select.dart';
 import 'favourites.dart';
 import 'favourites_page.dart';
 import 'trash.dart';
@@ -324,6 +325,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   /// it without a long press.
   bool _selectMode = false;
   bool get _selecting => _selectMode || _selected.isNotEmpty;
+
+  /// The photo grid's own scroller: a drag near an edge scrolls it.
+  final ScrollController _gridScroll = ScrollController();
 
   void _toggleSelectMode() => setState(() {
         if (_selecting) {
@@ -1080,7 +1084,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     }
     return NotificationListener<ScrollNotification>(
       onNotification: grow,
-      child: GridView.builder(
+      child: DragSelectArea(
+        controller: _gridScroll,
+        onBegin: () {
+          if (!_selectMode) setState(() => _selectMode = true);
+        },
+        onEnter: _toggle,
+        child: GridView.builder(
+      controller: _gridScroll,
       padding: EdgeInsets.fromLTRB(gap, gap, gap, gap + bottom),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: tile,
@@ -1092,10 +1103,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final photo = paged[i];
         final path = photo.path;
         final sel = _selected.contains(path);
-        // Holding a photo picks it up; letting go without dropping it opens
-        // the peek, which is what a long press did before.
-        return GestureDetector(
-          onLongPress: () => _selecting ? _toggle(path) : peek(photo),
+        // A long press starts a drag across the grid; everything the finger
+        // passes over is ticked. The peek lives in the list and the viewer.
+        return DragSelectItem(
+          id: path,
+          child: GestureDetector(
           onTap: () => open(i),
           child: LayoutBuilder(
             builder: (_, box) => ClipRRect(
@@ -1118,8 +1130,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               ),
             ),
           ),
+        ),
         );
       },
+        ),
       ),
     );
   }

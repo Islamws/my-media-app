@@ -1,3 +1,4 @@
+import 'drag_select.dart';
 import 'music_equalizer.dart';
 import 'global_search_page.dart';
 import 'dart:convert';
@@ -296,6 +297,9 @@ class MusicPage extends StatefulWidget {
 class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   /// The songs on screen right now, so Select all means "all of these".
   List<Track> _visible = const [];
+
+  /// The song grid's own scroller, so a drag near an edge can scroll it.
+  final ScrollController _gridScroll = ScrollController();
   bool granted = false;
 
   @override
@@ -455,7 +459,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     }
 
     if (v.layout == ViewLayout.grid) {
-      return GridView.builder(
+      return DragSelectArea(
+        controller: _gridScroll,
+        onEnter: (path) => musicSelection.toggle(path),
+        child: GridView.builder(
+        controller: _gridScroll,
         padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: v.gridTile,
@@ -465,6 +473,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         ),
         itemCount: entries.length,
         itemBuilder: (context, i) => entry(i),
+        ),
       );
     }
     return ListView.builder(
@@ -480,10 +489,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final selecting = musicSelection.selecting;
     final ticked = musicSelection.paths.contains(t.path);
     if (v.layout == ViewLayout.grid) {
-      return InkWell(
+      return DragSelectItem(
+        id: t.path,
+        child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => selecting ? musicSelection.toggle(t.path) : onTap(),
-        onLongPress: () => musicSelection.toggle(t.path),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -543,6 +553,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall),
           ],
+        ),
         ),
       );
     }
@@ -626,7 +637,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       return const Center(child: Text('No results'));
     }
     if (v.layout == ViewLayout.grid) {
-      return GridView.builder(
+      return DragSelectArea(
+        controller: _gridScroll,
+        onEnter: (path) => musicSelection.toggle(path),
+        child: GridView.builder(
+        controller: _gridScroll,
         padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
           maxCrossAxisExtent: v.gridTile,
@@ -636,6 +651,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         ),
         itemCount: list.length,
         itemBuilder: (context, i) => _songTile(list[i], () => playQueue(list, i), number: numbered ? i + 1 : null),
+        ),
       );
     }
     return ListView.builder(
