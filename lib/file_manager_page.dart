@@ -1278,10 +1278,13 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     final subtitle = e.isDir ? fmDate(e.modified) : '${fmSize(e.size)}  ·  ${fmDate(e.modified)}';
 
     final body = _tileBody(e, sel, highlighted, cut, subtitle, onTap,
-        onLong: e.isDir ? onLong : null);
+        onLong: e.isDir && !_selectMode ? onLong : null);
     // A folder is a place to drop things; a file is a thing to pick up. The
     // tile itself owns no long press, so the drag always wins the gesture and
     // a hold that never moves comes back as the selection it used to be.
+    // While Select is on the tile owns no gesture at all, so the sweep across
+    // the grid always wins.
+    if (_selectMode) return body;
     if (e.isDir) {
       return FolderDropTarget(
         accepts: (paths) =>
@@ -1399,8 +1402,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       return DragSelectArea(
         controller: _sc,
         // In Files a long press already lifts a file to drop it in a folder,
-        // so the drag only extends a selection that is already on.
-        enabled: _selecting,
+        // so the sweep only takes over once Select is on.
+        enabled: _selectMode,
         onEnter: _toggle,
         child: CustomScrollView(
         controller: _sc,

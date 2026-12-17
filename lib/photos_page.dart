@@ -1086,9 +1086,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       onNotification: grow,
       child: DragSelectArea(
         controller: _gridScroll,
-        onBegin: () {
-          if (!_selectMode) setState(() => _selectMode = true);
-        },
+        // Only inside selection mode: a hold outside it is the peek card.
+        enabled: _selecting,
         onEnter: _toggle,
         child: GridView.builder(
       controller: _gridScroll,
@@ -1103,11 +1102,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         final photo = paged[i];
         final path = photo.path;
         final sel = _selected.contains(path);
-        // A long press starts a drag across the grid; everything the finger
-        // passes over is ticked. The peek lives in the list and the viewer.
+        // Outside selection mode a long press does what it always did: the
+        // peek card. Once selection is on, the hold belongs to the drag and
+        // everything the finger passes over is ticked.
         return DragSelectItem(
           id: path,
           child: GestureDetector(
+          onLongPress: _selecting ? null : () => peek(photo),
           onTap: () => open(i),
           child: LayoutBuilder(
             builder: (_, box) => ClipRRect(

@@ -157,18 +157,34 @@ void main() {
       });
     }
 
-    test('the photo and video tiles no longer take the long press themselves', () {
-      final photos = File('lib/photos_page.dart').readAsStringSync();
-      final videos = File('lib/video_page.dart').readAsStringSync();
-      expect(photos, isNot(contains('onLongPress: () => _selecting ? _toggle(path) : peek(photo)')));
-      expect('onLongPress: () => longPress(i)'.allMatches(videos).length, 1,
-          reason: 'only the list row keeps it; the grid tile hands the hold to the drag');
+    test('the sweep is only armed inside selection mode', () {
+      expect(File('lib/photos_page.dart').readAsStringSync(), contains('enabled: _selecting'));
+      expect(File('lib/video_page.dart').readAsStringSync(), contains('enabled: selecting'));
+      expect(File('lib/music_page.dart').readAsStringSync(),
+          contains('enabled: musicSelection.selecting'));
+      expect(File('lib/file_manager_page.dart').readAsStringSync(),
+          contains('enabled: _selectMode'));
     });
 
-    test('Files keeps its drag-to-a-folder until a selection is on', () {
+    test('outside selection mode the long press is what it always was', () {
+      final photos = File('lib/photos_page.dart').readAsStringSync();
+      final videos = File('lib/video_page.dart').readAsStringSync();
+      final music = File('lib/music_page.dart').readAsStringSync();
       final files = File('lib/file_manager_page.dart').readAsStringSync();
-      expect(files, contains('enabled: _selecting'),
-          reason: 'lifting a file to drop it in a folder still wins otherwise');
+      expect(photos, contains('onLongPress: _selecting ? null : () => peek(photo)'),
+          reason: 'the peek card');
+      expect(videos, contains('onLongPress: selecting ? null : () => longPress(i)'));
+      expect(music, contains('onLongPress: selecting ? null : () => musicSelection.toggle(t.path)'));
+      expect(files, contains('if (_selectMode) return body;'),
+          reason: 'lifting a file to drop it in a folder is untouched');
+    });
+
+    test('ticking one item with a tap is enough to arm the sweep', () {
+      // A tap ticks only when selection is already on, so the tap-first path
+      // works through the same gate as the Select action.
+      expect(File('lib/photos_page.dart').readAsStringSync(),
+          contains('_toggle(shown[i].path)'),
+          reason: 'a tap ticks once selection is on');
     });
   });
 }

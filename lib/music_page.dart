@@ -461,6 +461,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     if (v.layout == ViewLayout.grid) {
       return DragSelectArea(
         controller: _gridScroll,
+        enabled: musicSelection.selecting,
         onEnter: (path) => musicSelection.toggle(path),
         child: GridView.builder(
         controller: _gridScroll,
@@ -494,6 +495,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         child: InkWell(
         borderRadius: BorderRadius.circular(12),
         onTap: () => selecting ? musicSelection.toggle(t.path) : onTap(),
+        onLongPress: selecting ? null : () => musicSelection.toggle(t.path),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -639,6 +641,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     if (v.layout == ViewLayout.grid) {
       return DragSelectArea(
         controller: _gridScroll,
+        enabled: musicSelection.selecting,
         onEnter: (path) => musicSelection.toggle(path),
         child: GridView.builder(
         controller: _gridScroll,

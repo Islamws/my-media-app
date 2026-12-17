@@ -548,7 +548,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     if (v.layout == MediaLayout.grid) {
       return DragSelectArea(
         controller: _gridScroll,
-        onBegin: () => setState(() => _selecting = true),
+        enabled: selecting,
         onEnter: _toggle,
         child: GridView.builder(
         controller: _gridScroll,
@@ -563,13 +563,14 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
         itemBuilder: (context, i) {
           final f = sorted[i];
           final on = _sel.contains(f.path);
-          // A long press starts a drag across the grid and everything it
-          // passes over is ticked.
+          // A hold is the peek card until selection is on; from then it is
+          // the drag, and everything it passes over is ticked.
           final tile = DragSelectItem(
             id: f.path,
             child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => tap(i),
+            onLongPress: selecting ? null : () => longPress(i),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
