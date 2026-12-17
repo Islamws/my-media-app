@@ -323,5 +323,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release view apk >/dev/null 2>&1 || gh release create apk --title "Mediora - latest" --notes "Latest build"
+          # A build number in the file name: a fixed name can come back from a
+          # cache and hand him an older build that looks like the new one.
+          cp Mediora.apk "Mediora-${{ github.run_number }}.apk"
+          cp mediora-apk.zip "mediora-${{ github.run_number }}.zip"
           gh release upload apk Mediora.apk mediora-apk.zip All-in-One.apk all-in-one-apk.zip --clobber
-          gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download the APK directly, or extract it from mediora-apk.zip before installing." --title "Mediora - latest"
+          gh release upload apk "Mediora-${{ github.run_number }}.apk" "mediora-${{ github.run_number }}.zip" --clobber
+          gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download Mediora-${{ github.run_number }}.apk, or extract it from mediora-${{ github.run_number }}.zip before installing. The unnumbered Mediora.apk and mediora-apk.zip are the same files, kept for an old link." --title "Mediora - latest"
