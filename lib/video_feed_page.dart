@@ -9,6 +9,7 @@ import 'library.dart' show baseName, player, titleOf;
 import 'recent_media.dart';
 import 'resume_store.dart' show DebugLog, ResumeStore;
 import 'video_player_page.dart';
+import 'playback_failure.dart';
 import 'video_watch_store.dart';
 
 /// Plays one video with nothing on top of it. It exists so a folder of videos
@@ -129,8 +130,12 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       initialPage: widget.index.clamp(0, widget.paths.length - 1));
   late int _index = widget.index.clamp(0, widget.paths.length - 1);
   VideoVersion? _version;
-  bool _opened = false; // this video really started playing
-  bool _fellBack = false; // it never started, so the full player takes over
+  // This video really reported something: a length or a position, or it is
+  // playing. Until then the page shows that it is loading.
+  bool _opened = false;
+  // Pages that said they would not open here. He can swipe past them or use
+  // the button; nothing changes screen under him.
+  final Set<int> _failed = {};
   int _openGen = 0;
   Timer? _saveTimer;
   Timer? _watchdog;
@@ -195,8 +200,12 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
         return;
       }
       if (_player.isPlaying) {
+        if (!_opened && mounted) setState(() => _opened = true);
         t.cancel();
         return;
+      }
+      if (_player.duration > Duration.zero && !_opened && mounted) {
+        setState(() => _opened = true);
       }
       if (_player.duration > Duration.zero) await _player.play();
       if (++tries >= 10) t.cancel();
@@ -240,6 +249,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       _version = _versionAt(i);
     });
     _log('open ${baseName(path)} saved=${saved}ms');
+    _failed.remove(i);
     // Nothing is opened until the surface is there to show it.
     try {
       await _player.ready();
@@ -247,23 +257,43 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       // The surface never came up; the watchdog below hands it to the player.
     }
     if (!mounted || gen != _openGen) return;
-    await _player.open(path, start: Duration(milliseconds: saved));
+    try {
+      await _player.open(path, start: Duration(milliseconds: saved));
+    } catch (e) {
+      if (!mounted || gen != _openGen) return;
+      _failPage(gen, i, '$e');
+      return;
+    }
     if (!mounted || gen != _openGen) return;
-    await _player.play();
+    try {
+      await _player.play();
+    } catch (e) {
+      if (!mounted || gen != _openGen) return;
+      _failPage(gen, i, '$e');
+      return;
+    }
     if (!mounted || gen != _openGen) return;
     _keepPlaying(gen);
-    // If this file has not even reported a length after four seconds, it is
-    // not going to play here. Hand it to the full player rather than leaving
-    // a dead black screen.
+    // A file that is slow but healthy reports a length or a position; one
+    // that reports nothing at all after twelve seconds will not open here. The
+    // check is on silence, not on speed, so a big clip is never called broken,
+    // and nothing is opened over the top of a swipe he is in the middle of.
     _watchdog?.cancel();
-    _watchdog = Timer(const Duration(seconds: 4), () {
-      if (!mounted || gen != _openGen || _fellBack) return;
-      if (_player.duration > Duration.zero) return;
-      _fellBack = true;
-      _openPlayer();
+    _watchdog = Timer(const Duration(seconds: 12), () {
+      if (!mounted || gen != _openGen) return;
+      if (_player.duration > Duration.zero ||
+          _player.position > Duration.zero ||
+          _player.isPlaying) {
+        // Slow, but it is there: stop calling it loading and let it play.
+        if (!_opened && mounted) setState(() => _opened = true);
+        return;
+      }
+      _failPage(gen, i, 'nothing reported after 12s');
     });
     if (!mounted || gen != _openGen) return;
-    setState(() => _opened = true);
+    if (_player.duration > Duration.zero || _player.isPlaying) {
+      setState(() => _opened = true);
+    }
     _log('opened playing=${_player.isPlaying} dur=${_player.duration.inMilliseconds}ms');
     final version = _version;
     if (version != null) {
@@ -274,6 +304,26 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
       } catch (_) {
         // Bookkeeping only.
       }
+    }
+  }
+
+  /// Marks this page as one that would not open, in the feed, without taking
+  /// him to another screen.
+  void _failPage(int gen, int i, String detail) {
+    if (!mounted || gen != _openGen) return;
+    _log('failed ${baseName(widget.paths[i])}: $detail');
+    _watchdog?.cancel();
+    _playCheck?.cancel();
+    setState(() => _failed.add(i));
+  }
+
+  /// Moves past a file that would not open.
+  void _skip() {
+    if (_index + 1 < widget.paths.length) {
+      _pages.nextPage(
+          duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    } else {
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -365,6 +415,22 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
                   children: [
                     if (active) _player.view() else _still(context, i),
                     if (!active) const ColoredBox(color: Colors.black45),
+                    if (active && _failed.contains(i))
+                      FeedPlaybackFailure(
+                        title: titleOf(widget.paths[i]),
+                        onSkip: _skip,
+                      )
+                    else if (active && !_opened)
+                      const ColoredBox(
+                        color: Colors.black45,
+                        child: Center(
+                          child: SizedBox(
+                            width: 34,
+                            height: 34,
+                            child: CircularProgressIndicator(strokeWidth: 3),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               );

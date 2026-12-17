@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'zoom_gesture.dart';
 import 'library.dart' show player, baseName, titleOf;
 import 'resume_store.dart';
+import 'playback_failure.dart';
 import 'video_watch_store.dart';
 import 'video_bookmarks.dart';
 import 'activity_profile.dart';
@@ -47,7 +48,9 @@ class VideoPlayerPage extends StatefulWidget {
 class _VideoPlayerPageState extends State<VideoPlayerPage> {
   final mk.Player _vp = mk.Player();
     late final VideoController _controller;
-  String? _error;
+  String? _error;        // the technical text: the log and the report only
+  bool _failed = false;  // what he sees: the plain failure panel
+  Timer? _deadTimer;
   final List<StreamSubscription> _subs = [];
 
   int _index = 0;
@@ -132,7 +135,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }));
     _subs.add(_vp.stream.error.listen((e) {
       _log('  player error: $e');
-      if (mounted) setState(() => _error = '$e');
+      if (mounted) _fail('$e');
     }));
     _saveTimer =
         Timer.periodic(const Duration(seconds: 3), (_) {
@@ -169,6 +172,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _profileTimer?.cancel();
     _volTimer?.cancel();
     _fallbackTimer?.cancel();
+    _deadTimer?.cancel();
     _savePosition();
     _saveWatchProgress();
     _resetBrightness();
@@ -198,10 +202,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _posLogs = 0;
     _lastPos = saved;
     _log('open "${baseName(widget.paths[i])}" saved=${saved ~/ 1000}s');
+    _deadTimer?.cancel();
     setState(() {
       _index = i;
       _error = null;
+      _failed = false;
       _ready = false;
+    });
+    // A file that is slow but healthy reports a length or a position; one that
+    // reports nothing at all after twenty seconds is not going to play. The
+    // check is on silence, not on speed, so a big clip is never called broken.
+    _deadTimer = Timer(const Duration(seconds: 20), () {
+      if (!mounted || gen != _openGen || _ready || _failed) return;
+      final st = _vp.state;
+      if (st.duration > Duration.zero || st.position > Duration.zero) return;
+      _fail('nothing reported after 20s');
     });
     _expectedStart = saved;
     _preciseResume = resumeAtMs != null;
@@ -224,10 +239,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       await platform.setProperty('hr-seek', 'yes');
     }
     if (!mounted || gen != _openGen) return;
-    await _vp.open(
-      mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
-      play: true,
-    );
+    try {
+      await _vp.open(
+        mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
+        play: true,
+      );
+    } catch (e) {
+      if (!mounted || gen != _openGen) return;
+      _fail('$e');
+      return;
+    }
     if (!mounted || gen != _openGen) return;
     // Opening paused broke the start position on Android, so play right away
     // but keep the video covered (and muted, above) until it reaches the
@@ -269,6 +290,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   void _markReady() {
     if (_ready || !mounted) return;
     _fallbackTimer?.cancel();
+    _deadTimer?.cancel();
     _log('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
     final version = _watchVersion;
@@ -286,6 +308,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     // at full (it is only turned down to cover the jump to the saved spot).
     _vp.setVolume(_nativeVolume ? 100 : _volume);
     _vp.play();
+  }
+
+  /// A file that will not play here: stop trying, and say so in plain words.
+  void _fail(String detail) {
+    _log('  failed: $detail');
+    _fallbackTimer?.cancel();
+    _deadTimer?.cancel();
+    _saveTimer?.cancel();
+    setState(() {
+      _error = detail;
+      _failed = true;
+    });
   }
 
   // On Android, media_kit_video seeks the player to 0:00 every time it
@@ -735,7 +769,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               ),
               _captions(),
               // Cover the video while it is being moved to the saved spot.
-              if (!_ready && _error == null)
+              if (!_ready && !_failed)
                 const Positioned.fill(
                   child: ColoredBox(
                     color: Colors.black,
@@ -889,16 +923,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     ),
                   ),
                 ),
-                            if (_error != null)
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.all(24),
-                    padding: const EdgeInsets.all(12),
-                    color: Colors.black87,
-                    child: Text(
-                      _error!,
-                      style: const TextStyle(color: Colors.white),
-                    ),
+                            if (_failed)
+                Positioned.fill(
+                  child: PlaybackFailure(
+                    title: titleOf(widget.paths[_index]),
+                    canNext: _index + 1 < widget.paths.length,
+                    onRetry: () => _openAt(_index),
+                    onNext: _next,
+                    onClose: () => Navigator.of(context).maybePop(),
                   ),
                 ),
               if (_showControls)
