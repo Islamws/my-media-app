@@ -36,6 +36,7 @@ import 'favourites_page.dart';
 import 'backup.dart';
 import 'global_search_page.dart';
 import 'office_page.dart';
+import 'pdf_reader_page.dart';
 import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
@@ -467,6 +468,9 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       case Kind.audio:
         playQueue([for (final x in same) musicLibrary.trackFor(x.path)], i);
         _snack('Playing ${e.name}');
+      case Kind.pdf:
+        // Read inside the app rather than handing it to another one.
+        await PdfReaderPage.open(context, e.path);
       case Kind.archive when canExtract(e.path):
         _extract(e.path);
       case Kind.sheet || Kind.doc || Kind.slides when canPreviewOffice(e.path):

@@ -147,6 +147,8 @@ jobs:
         run: flutter test test/xlsx_editor_test.dart
       - name: Office to PDF
         run: flutter test test/office_pdf_test.dart
+      - name: PDF reader
+        run: flutter test test/pdf_reader_test.dart
       - name: Editor zoom
         run: flutter test test/editor_zoom_test.dart
       - name: Photo viewer scrolling

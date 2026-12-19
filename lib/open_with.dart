@@ -9,6 +9,7 @@ import 'archive_ops.dart';
 import 'file_ops.dart' show uniquePath;
 import 'library.dart' show baseName, musicLibrary, playQueue;
 import 'now_playing_page.dart';
+import 'pdf_reader_page.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage;
 import 'storage_roots.dart' show internalRoot;
 import 'video_player_page.dart';
@@ -98,6 +99,11 @@ class _OpenWithState extends State<OpenWith> {
         await Navigator.of(context).push<void>(MaterialPageRoute(
           builder: (_) => PhotoViewerPage(
             photos: [PhotoFile(path, stat.size, stat.modified)], index: 0),
+        ));
+      case 'pdf':
+        // Stays open until he closes it: the copy is cleaned up after.
+        await Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => PdfReaderPage(path: path),
         ));
       case 'archives':
         await _extract(path);

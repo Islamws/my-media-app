@@ -8,6 +8,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'file_manager_page.dart' show Kind, kindOf;
 import 'file_ops.dart' show uniquePath;
 import 'library.dart' show baseName, musicLibrary;
+import 'pdf_reader_page.dart';
 import 'tab_request.dart';
 import 'photos_page.dart' show photoLibrary;
 import 'storage_roots.dart' show internalRoot;
@@ -141,6 +142,12 @@ class _ShareTargetState extends State<ShareTarget> {
         }
         if (saved.isEmpty || !mounted) continue;
         await refreshAfterShare(kinds);
+        // A PDF shared into Mediora opens in the reader, not just lands in a
+        // folder he has to go and find.
+        final pdfs = [for (final p in saved) if (p.toLowerCase().endsWith('.pdf')) p];
+        if (pdfs.length == 1 && saved.length == 1) {
+          await PdfReaderPage.open(context, pdfs.first);
+        }
         if (!mounted) return;
         // Bring the tab that holds them forward, so the share is visible.
         final only = kinds.length == 1 ? kinds.first : null;
