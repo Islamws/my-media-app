@@ -266,6 +266,104 @@ class _MenuRow extends StatelessWidget {
 /// the menu are the same whatever the rows contain.
 const double _menuRowHeight = 44;
 
+/// One line of a menu: an icon, its name, and optionally a second line saying
+/// what it is set to now. It is the row the ⋮ menus draw, so a menu in the
+/// middle of the screen and one under a button are the same family.
+class GlassMenuRow extends StatelessWidget {
+  final IconData? icon;
+  final Widget? leading;
+  final String label;
+
+  /// A second, smaller line: the value a row is set to, or the way it is now.
+  final String? detail;
+  final bool checked;
+  final Color? color;
+  final VoidCallback? onTap;
+
+  const GlassMenuRow({
+    super.key,
+    this.icon,
+    this.leading,
+    required this.label,
+    this.detail,
+    this.checked = false,
+    this.color,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tile = ListTile(
+      leading: leading ?? (icon == null ? null : Icon(icon, color: color)),
+      title: Text(label, style: color == null ? null : TextStyle(color: color)),
+      subtitle: detail == null ? null : Text(detail!),
+      trailing: checked ? const Icon(Icons.check) : null,
+    );
+    return SizedBox(
+      height: _menuRowHeight,
+      child: InkWell(onTap: onTap, child: _MenuRow(child: tile)),
+    );
+  }
+}
+
+/// A menu that floats in the middle of the screen instead of hanging from the
+/// bottom edge: gathered to its content, rounded on all four corners, on the
+/// same glass and with the same rows as the ⋮ menus.
+///
+/// [gather] false gives a panel of a set width instead, for content that is not
+/// a list of lines, such as a slider.
+Future<T?> showGlassMenu<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  Widget? header,
+  String? title,
+  bool gather = true,
+  double maxWidth = 340,
+}) {
+  final size = MediaQuery.sizeOf(context);
+  return showGeneralDialog<T>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.black.withValues(alpha: 0.35),
+    transitionDuration: const Duration(milliseconds: 140),
+    pageBuilder: (ctx, _, __) {
+      Widget content = Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (header != null) header,
+          if (title != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: Text(title, style: Theme.of(ctx).textTheme.titleSmall),
+            ),
+          builder(ctx),
+        ],
+      );
+      // As wide as its longest line, never wider than the room it has.
+      if (gather) content = IntrinsicWidth(child: content);
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                maxWidth: maxWidth, maxHeight: size.height * 0.72),
+            child: GlassSheet(
+              radius: 22,
+              allCorners: true,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: content,
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// A three-dot menu with the same glass material as the sheets: it opens where
 /// the button is, the page behind it blurs, and its rows are the caller's own
 /// [PopupMenuItem]s at their normal compact height.

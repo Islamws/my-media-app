@@ -14,7 +14,10 @@ import 'glass_sheet.dart';
 
 /// Everything he starred, and the collections he put them in.
 class FavouritesPage extends StatefulWidget {
-  const FavouritesPage({super.key});
+  /// Opens already filtered to one kind, the way Photos asks for its own
+  /// favourites instead of the whole list.
+  final FavKind? kind;
+  const FavouritesPage({super.key, this.kind});
 
   @override
   State<FavouritesPage> createState() => _FavouritesPageState();
@@ -27,6 +30,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
   @override
   void initState() {
     super.initState();
+    _kind = widget.kind;
     favourites.load();
     musicLibrary.load();
     artworkStore.load();
@@ -347,9 +351,10 @@ const ReportAction(),
   }
 }
 
-/// Opens the favourites screen.
-Future<void> openFavourites(BuildContext context) => Navigator.of(context).push(
-    MaterialPageRoute(builder: (_) => const FavouritesPage()));
+/// Opens the favourites screen, all of it or just one kind.
+Future<void> openFavourites(BuildContext context, {FavKind? kind}) =>
+    Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => FavouritesPage(kind: kind)));
 
 /// Adds or removes a star for [path] and says what happened.
 Future<void> toggleFavourite(BuildContext context, String path, {FavKind? kind}) async {

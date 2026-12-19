@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'library.dart';
 import 'music_ui.dart';
+import 'photos_model.dart' show isPhotoPath;
 
 final _native = const MethodChannel('allinone/photo');
 
@@ -154,13 +155,15 @@ class PrivateFiles {
       _native.invokeMethod('mediaScan', {'paths': paths}).catchError((_) => null);
 }
 
-/// Asks for the fingerprint or PIN, then opens the private folder.
-Future<void> openPrivateFolder(BuildContext context) async {
+/// Asks for the fingerprint or PIN, then opens the private folder: everything
+/// in it, or only the pictures, the way Photos asks for it.
+Future<void> openPrivateFolder(BuildContext context,
+    {bool photosOnly = false}) async {
   if (!await authenticate(context, 'Private folder')) return;
   await PrivateFiles.load();
   if (!context.mounted) return;
-  await Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => const PrivateFolderPage()));
+  await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => PrivateFolderPage(photosOnly: photosOnly)));
 }
 
 /// Moves files into the private folder, after the fingerprint or PIN.
@@ -180,7 +183,9 @@ Future<int> moveToPrivate(BuildContext context, List<String> paths) async {
 }
 
 class PrivateFolderPage extends StatefulWidget {
-  const PrivateFolderPage({super.key});
+  /// Only the pictures in it, for the way in from Photos.
+  final bool photosOnly;
+  const PrivateFolderPage({super.key, this.photosOnly = false});
 
   @override
   State<PrivateFolderPage> createState() => _PrivateFolderPageState();
@@ -280,11 +285,18 @@ class _PrivateFolderPageState extends State<PrivateFolderPage>
 
   @override
   Widget build(BuildContext context) {
-    final entries = PrivateFiles.entries;
+    final all = PrivateFiles.entries;
+    final entries = widget.photosOnly
+        ? all.where((e) => isPhotoPath(e.path)).toList()
+        : all;
     final selecting = _selected.isNotEmpty;
     return Scaffold(
       appBar: AppBar(
-        title: Text(selecting ? '${_selected.length} selected' : 'Private folder'),
+        title: Text(selecting
+            ? '${_selected.length} selected'
+            : widget.photosOnly
+                ? 'Private photos'
+                : 'Private folder'),
         leading: IconButton(
           icon: Icon(selecting ? Icons.close : Icons.lock_outline),
           onPressed: () {

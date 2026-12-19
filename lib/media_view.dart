@@ -118,97 +118,127 @@ class MediaView extends ChangeNotifier {
   }
 }
 
-/// Sheet with layout, size, shape and folder order for [v].
-void showMediaViewSettings(BuildContext context, MediaView v) {
+/// Layout, size, shape and folder order for [v], as a menu gathered in the
+/// middle of the screen ([asMenu]) or as the full sheet it has always been.
+void showMediaViewSettings(BuildContext context, MediaView v,
+    {bool asMenu = false}) {
+  if (asMenu) {
+    showGlassMenu<void>(
+      context: context,
+      gather: false,
+      maxWidth: 380,
+      builder: (ctx) => ListenableBuilder(
+        listenable: v,
+        builder: (ctx, _) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: _viewSettings(ctx, v),
+        ),
+      ),
+    );
+    return;
+  }
   showGlassSheet(
     context: context,
     isScrollControlled: true,
     builder: (ctx) => ListenableBuilder(
       listenable: v,
-      builder: (ctx, _) {
-        final t = Theme.of(ctx).textTheme;
-        Widget label(String s) => Padding(
-              padding: const EdgeInsets.only(top: 16, bottom: 8),
-              child: Text(s, style: t.titleSmall),
-            );
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('View', style: t.titleLarge),
-                Text(
-                    v.folder.isEmpty
-                        ? 'For the folder list only — each folder keeps its own look.'
-                        : 'Only for "${v.folder.split('/').last}" — other folders keep their own look.',
-                    style: t.bodySmall),
-                label('Layout'),
-                SegmentedButton<MediaLayout>(
-                  segments: const [
-                    ButtonSegment(
-                        value: MediaLayout.list, icon: Icon(Icons.view_list), label: Text('List')),
-                    ButtonSegment(
-                        value: MediaLayout.grid, icon: Icon(Icons.grid_view), label: Text('Grid')),
-                  ],
-                  selected: {v.layout},
-                  onSelectionChanged: (s) => v.update((v) => v.layout = s.first),
-                ),
-                label('Icon size'),
-                Row(
-                  children: [
-                    const Icon(Icons.photo_size_select_small, size: 18),
-                    Expanded(
-                      child: Slider(
-                        value: v.size,
-                        onChanged: (x) => v.update((v) => v.size = x),
-                      ),
-                    ),
-                    const Icon(Icons.photo_size_select_large, size: 26),
-                  ],
-                ),
-                label('Icon shape'),
-                SegmentedButton<MediaShape>(
-                  segments: const [
-                    ButtonSegment(
-                        value: MediaShape.rounded,
-                        icon: Icon(Icons.rounded_corner),
-                        label: Text('Rounded')),
-                    ButtonSegment(
-                        value: MediaShape.circle,
-                        icon: Icon(Icons.circle_outlined),
-                        label: Text('Circle')),
-                    ButtonSegment(
-                        value: MediaShape.square,
-                        icon: Icon(Icons.crop_square),
-                        label: Text('Square')),
-                  ],
-                  selected: {v.shape},
-                  onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
-                ),
-                if (v.folder.isEmpty) label('Sort folders by'),
-                if (v.folder.isEmpty)
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final (o, name) in [
-                      (FolderOrder.name, 'Name'),
-                      (FolderOrder.count, 'Most ${v.itemsWord}'),
-                      (FolderOrder.newest, 'Newest'),
-                    ])
-                      ChoiceChip(
-                        label: Text(name),
-                        selected: v.order == o,
-                        onSelected: (_) => v.update((v) => v.order = o),
-                      ),
-                  ],
-                ),
-              ],
+      builder: (ctx, _) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('View', style: Theme.of(ctx).textTheme.titleLarge),
+              _viewSettings(ctx, v),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The controls themselves, without the frame they are put in.
+Widget _viewSettings(BuildContext ctx, MediaView v) {
+  final t = Theme.of(ctx).textTheme;
+  Widget label(String s) => Padding(
+        padding: const EdgeInsets.only(top: 16, bottom: 8),
+        child: Text(s, style: t.titleSmall),
+      );
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+          v.folder.isEmpty
+              ? 'For the folder list only — each folder keeps its own look.'
+              : 'Only for "${v.folder.split('/').last}" — other folders keep their own look.',
+          style: t.bodySmall),
+      label('Layout'),
+      SegmentedButton<MediaLayout>(
+        segments: const [
+          ButtonSegment(
+              value: MediaLayout.list,
+              icon: Icon(Icons.view_list),
+              label: Text('List')),
+          ButtonSegment(
+              value: MediaLayout.grid,
+              icon: Icon(Icons.grid_view),
+              label: Text('Grid')),
+        ],
+        selected: {v.layout},
+        onSelectionChanged: (s) => v.update((v) => v.layout = s.first),
+      ),
+      label('Icon size'),
+      Row(
+        children: [
+          const Icon(Icons.photo_size_select_small, size: 18),
+          Expanded(
+            child: Slider(
+              value: v.size,
+              onChanged: (x) => v.update((v) => v.size = x),
             ),
           ),
-        );
-      },
-    ),
+          const Icon(Icons.photo_size_select_large, size: 26),
+        ],
+      ),
+      label('Icon shape'),
+      SegmentedButton<MediaShape>(
+        segments: const [
+          ButtonSegment(
+              value: MediaShape.rounded,
+              icon: Icon(Icons.rounded_corner),
+              label: Text('Rounded')),
+          ButtonSegment(
+              value: MediaShape.circle,
+              icon: Icon(Icons.circle_outlined),
+              label: Text('Circle')),
+          ButtonSegment(
+              value: MediaShape.square,
+              icon: Icon(Icons.crop_square),
+              label: Text('Square')),
+        ],
+        selected: {v.shape},
+        onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
+      ),
+      if (v.folder.isEmpty) label('Sort folders by'),
+      if (v.folder.isEmpty)
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (o, name) in [
+              (FolderOrder.name, 'Name'),
+              (FolderOrder.count, 'Most ${v.itemsWord}'),
+              (FolderOrder.newest, 'Newest'),
+            ])
+              ChoiceChip(
+                label: Text(name),
+                selected: v.order == o,
+                onSelected: (_) => v.update((v) => v.order = o),
+              ),
+          ],
+        ),
+    ],
   );
 }
 

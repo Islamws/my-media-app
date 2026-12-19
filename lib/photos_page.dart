@@ -42,6 +42,9 @@ import 'peek.dart';
 import 'photo_display.dart';
 import 'photo_tools.dart';
 import 'about_page.dart';
+import 'backup.dart';
+import 'private_files.dart';
+import 'storage_analyzer_page.dart';
 
 export 'photos_model.dart';
 
@@ -460,6 +463,150 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     }
   }
 
+  // ------------------------------------------------------ the page menu
+
+  /// Everything the Photos page can do, in one list, as complete as the Files
+  /// menu: the Photos-only entries stay, and the ones that make sense here are
+  /// here too. One word a line, and the menu floats in the middle.
+  Future<void> _photosMenu() async {
+    final pick = await showGlassMenu<String>(
+      context: context,
+      builder: (ctx) {
+        final rows = <Widget>[];
+        void add(String v, IconData icon, String label,
+            {String? detail, bool checked = false}) {
+          rows.add(GlassMenuRow(
+            icon: icon,
+            label: label,
+            detail: detail,
+            checked: checked,
+            onTap: () => Navigator.pop(ctx, v),
+          ));
+        }
+
+        add('search', Icons.search, 'Search');
+        add('sort', Icons.sort, 'Sort', detail: sortLabel(_albumSort));
+        add('view', Icons.tune, 'View',
+            detail:
+                '${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'} · ${(photoView.size * 100).round()}%');
+        add('collage', Icons.auto_awesome_mosaic_outlined, 'Collage');
+        rows.add(const Divider(height: 1));
+        add('favourites', Icons.star_border, 'Favourites');
+        add('private', Icons.lock_outline, 'Private');
+        add('hiddenPhotos', Icons.visibility_off_outlined, 'Hidden');
+        add('hidden', Icons.visibility_outlined, 'Show hidden',
+            checked: _showHidden);
+        add('rescan', Icons.refresh, 'Rescan');
+        rows.add(const Divider(height: 1));
+        add('bin', Icons.delete_sweep_outlined, 'Bin');
+        add('storage', Icons.storage, 'Storage');
+        add('backup', Icons.save_alt, 'Backup');
+        add('restore', Icons.settings_backup_restore, 'Restore');
+        add('report', Icons.bug_report_outlined, 'Report');
+        add('look', Icons.palette_outlined, 'Appearance');
+        add('about', Icons.info_outline, 'About');
+        return Column(mainAxisSize: MainAxisSize.min, children: rows);
+      },
+    );
+    if (pick == null || !mounted) return;
+    switch (pick) {
+      case 'search':
+        openGlobalSearch(context);
+      case 'sort':
+        _pickAlbumSort();
+      case 'view':
+        showMediaViewSettings(context, photoView, asMenu: true);
+      case 'collage':
+        _openCollage();
+      case 'favourites':
+        // His photo favourites, not the whole list the Files menu opens.
+        openFavourites(context, kind: FavKind.photo);
+      case 'private':
+        // The pictures in the private folder, after the fingerprint.
+        await openPrivateFolder(context, photosOnly: true);
+        if (mounted) setState(() {});
+      case 'hiddenPhotos':
+        HiddenPhotosPage.open(context, onUnhidden: photoLibrary.add);
+      case 'hidden':
+        setState(() => _showHidden = !_showHidden);
+      case 'rescan':
+        photoLibrary.scan();
+      case 'bin':
+        _openTrash();
+      case 'storage':
+        await _openStorage();
+      case 'backup':
+        await _backup();
+      case 'restore':
+        await _restore();
+      case 'report':
+        showDiagnostics(context);
+      case 'look':
+        openAppearance(context);
+      case 'about':
+        openAbout(context);
+    }
+  }
+
+  Future<void> _openStorage() async {
+    final roots = await findStorageRoots();
+    if (!mounted) return;
+    if (roots.isEmpty) {
+      _snack('No storage to look at');
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => StorageAnalyzerPage(
+        roots: roots,
+        initialRoot: roots.contains(internalRoot) ? internalRoot : roots.first,
+      ),
+    ));
+  }
+
+  Future<void> _backup() async {
+    try {
+      final file = await exportBackup();
+      if (mounted) _snack('Backed up to ${baseName(file.path)}');
+    } catch (e) {
+      if (mounted) _snack("Couldn't back up: $e");
+    }
+  }
+
+  Future<void> _restore() async {
+    List<BackupFile> backups;
+    try {
+      backups = await findBackups();
+    } catch (_) {
+      backups = const [];
+    }
+    if (!mounted) return;
+    if (backups.isEmpty) {
+      _snack('No backups found. They are kept in the Download folder.');
+      return;
+    }
+    final picked = await showGlassMenu<BackupFile>(
+      context: context,
+      title: 'Restore',
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final b in backups.take(12))
+            GlassMenuRow(
+              icon: Icons.settings_backup_restore,
+              label: b.name,
+              detail: b.error ?? '${b.playlists} playlists · ${b.stars} favourites',
+              onTap: b.error == null ? () => Navigator.pop(ctx, b) : null,
+            ),
+        ],
+      ),
+    );
+    if (picked == null || !mounted) return;
+    final result = await importBackup(File(picked.path));
+    if (!mounted) return;
+    _snack(result.error ??
+        'Restored. Reopen the app to see the restored look settings.');
+  }
+
   // ------------------------------------------------------ album actions
 
   /// Everything that can be done to an album, in one list: the three-dot menu
@@ -470,65 +617,59 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     final locked = albumPrefs.isLocked(f.path);
     final hidden = albumPrefs.isHidden(f.path);
     final pinned = albumPrefs.isPinned(f.path);
-    final pick = await showGlassSheet<String>(
+    final pick = await showGlassMenu<String>(
       context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
+      header: ListTile(
+        leading: ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox.square(dimension: 40, child: _albumThumb(f)),
+        ),
+        title:
+            Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${f.photos.length} photos'),
+      ),
       builder: (ctx) {
-        Widget item(IconData icon, String label, String v, {Color? color}) => ListTile(
-              dense: true,
-              leading: Icon(icon, color: color),
-              title: Text(label, style: color == null ? null : TextStyle(color: color)),
+        Widget item(IconData icon, String label, String v, {Color? color}) =>
+            GlassMenuRow(
+              icon: icon,
+              label: label,
+              color: color,
               onTap: () => Navigator.pop(ctx, v),
             );
-        return SafeArea(
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                leading: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox.square(dimension: 44, child: _albumThumb(f)),
-                ),
-                title: Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${f.photos.length} photos'),
-              ),
-              const Divider(height: 8),
-              // The two things that are not about this album itself stay at the
-              // top, where they were.
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.sort),
-                title: const Text('Sort'),
-                subtitle: Text(sortLabel(_sort)),
-                onTap: () => Navigator.pop(ctx, 'sort'),
-              ),
-              item(Icons.delete_sweep_outlined, 'Recycle Bin', 'bin'),
-              ListTile(
-                dense: true,
-                leading: const Icon(Icons.tune),
-                title: const Text('View'),
-                subtitle: Text(
-                    'Icon size ${(photoView.size * 100).round()}% · ${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'}'),
-                onTap: () => Navigator.pop(ctx, 'view'),
-              ),
-              if (!virtual) const Divider(height: 8),
-              if (!virtual) ...[
-                item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                    pinned ? 'Unpin' : 'Pin to top (number 1)', 'pin'),
-                item(Icons.drive_file_rename_outline, 'Rename album', 'rename'),
-                item(Icons.copy, 'Copy', 'copy'),
-                item(Icons.drive_file_move_outline, 'Cut', 'move'),
-                item(locked ? Icons.lock_open : Icons.fingerprint,
-                    locked ? 'Remove fingerprint lock' : 'Lock with fingerprint', 'lock'),
-                item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
-                    hidden ? 'Unhide album' : 'Hide album', 'hide'),
-                item(Icons.share, 'Share', 'share'),
-                item(Icons.delete_outline, 'Delete album', 'delete',
-                    color: Theme.of(ctx).colorScheme.error),
-              ],
-            ]),
+        return Column(mainAxisSize: MainAxisSize.min, children: [
+          const Divider(height: 1),
+          // The two things that are not about this album itself stay at the
+          // top, where they were.
+          GlassMenuRow(
+            icon: Icons.sort,
+            label: 'Sort',
+            detail: sortLabel(_sort),
+            onTap: () => Navigator.pop(ctx, 'sort'),
           ),
-        );
+          item(Icons.delete_sweep_outlined, 'Bin', 'bin'),
+          GlassMenuRow(
+            icon: Icons.tune,
+            label: 'View',
+            detail:
+                'Icon size ${(photoView.size * 100).round()}% · ${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'}',
+            onTap: () => Navigator.pop(ctx, 'view'),
+          ),
+          if (!virtual) const Divider(height: 1),
+          if (!virtual) ...[
+            item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
+                pinned ? 'Unpin' : 'Pin', 'pin'),
+            item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
+            item(Icons.copy, 'Copy', 'copy'),
+            item(Icons.drive_file_move_outline, 'Cut', 'move'),
+            item(locked ? Icons.lock_open : Icons.fingerprint,
+                locked ? 'Unlock' : 'Lock', 'lock'),
+            item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
+                hidden ? 'Unhide' : 'Hide', 'hide'),
+            item(Icons.share, 'Share', 'share'),
+            item(Icons.delete_outline, 'Delete', 'delete',
+                color: Theme.of(ctx).colorScheme.error),
+          ],
+        ]);
       },
     );
     if (pick == null || !mounted) return;
@@ -538,7 +679,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       case 'bin':
         _openTrash();
       case 'view':
-        showMediaViewSettings(context, photoView);
+        showMediaViewSettings(context, photoView, asMenu: true);
       case 'pin':
         albumPrefs.setPinned(f.path, !pinned);
         _snack(pinned ? 'Unpinned' : 'Pinned to the top');
@@ -560,7 +701,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         albumPrefs.setHidden(f.path, !hidden);
         if (!hidden) {
           if (openFolder == f.path) _openFolder(null);
-          _snack('Album hidden. Show it again from ⋮ ▸ Hidden photos.');
+          _snack('Album hidden. Show it again from ⋮ ▸ Hidden.');
         } else {
           _snack('Album visible again');
         }
@@ -733,7 +874,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   /// The order of the albums themselves, from the Photos page, without
   /// opening a folder first.
   Future<void> _pickAlbumSort() async {
-    final picked = await showSortSheet(context, current: _albumSort, options: const [
+    final picked = await showSortSheet(context, current: _albumSort, asMenu: true, options: const [
       SortOrder.nameNatural,
       SortOrder.newest,
       SortOrder.oldest,
@@ -746,7 +887,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   Future<void> _pickSort() async {
-    final picked = await showSortSheet(context, current: _sort, options: const [
+    final picked = await showSortSheet(context, current: _sort, asMenu: true, options: const [
       SortOrder.nameNatural,
       SortOrder.newest,
       SortOrder.oldest,
@@ -924,7 +1065,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       ]),
     ];
     if (folders.isEmpty) {
-      return const Center(child: Text('All albums are hidden. ⋮ ▸ Show hidden albums'));
+      return const Center(child: Text('All albums are hidden. ⋮ ▸ Show hidden'));
     }
     final bottom = MediaQuery.of(context).padding.bottom;
     final t = Theme.of(context).textTheme;
@@ -1005,17 +1146,15 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           more: [
             PeekAction(Icons.edit_outlined, 'Edit',
                 () => editWith(context, p.path)),
-            PeekAction(Icons.open_in_new, 'Open with another app',
+            PeekAction(Icons.open_in_new, 'Open with',
                 () => _openPhotoWithApp(p.path)),
-            PeekAction(Icons.wallpaper, 'Set as wallpaper',
+            PeekAction(Icons.wallpaper, 'Wallpaper',
                 () => setAsWallpaper(context, p.path)),
-            PeekAction(Icons.picture_as_pdf_outlined, 'Make a PDF',
+            PeekAction(Icons.picture_as_pdf_outlined, 'PDF',
                 () => photosToPdf(context, [p.path])),
             PeekAction(
                 favourites.has(p.path) ? Icons.star : Icons.star_border,
-                favourites.has(p.path)
-                    ? 'Remove from favourites'
-                    : 'Add to favourites',
+                'Favourite',
                 () => toggleFavourite(context, p.path, kind: FavKind.photo)),
             PeekAction(Icons.info_outline, 'Details',
                 () => showFileDetails(context, p.path)),
@@ -1174,7 +1313,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       builder: (ctx) => AlertDialog(
         title: Text(list.length == 1 ? 'Hide this photo?' : 'Hide ${list.length} photos?'),
         content: const Text('They will disappear from your albums and from other gallery apps. '
-            'Find them in Photos → ⋮ → Hidden photos (opens with your fingerprint).'),
+            'Find them in Photos → ⋮ → Hidden (opens with your fingerprint).'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
@@ -1263,58 +1402,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onPressed: () => _albumMenu(folder),
           )
         else
-          GlassMenuButton<String>(
-            onSelected: (v) {
-              if (v == 'bin') _openTrash();
-              if (v == 'sort') _pickAlbumSort();
-              if (v == 'view') showMediaViewSettings(context, photoView);
-              if (v == 'collage') _openCollage();
-              if (v == 'rescan') photoLibrary.scan();
-              if (v == 'hidden') setState(() => _showHidden = !_showHidden);
-              if (v == 'look') openAppearance(context);
-              if (v == 'about') openAbout(context);
-              if (v == 'hiddenPhotos') {
-                HiddenPhotosPage.open(context, onUnhidden: photoLibrary.add);
-              }
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                  value: 'bin',
-                  child: ListTile(
-                      leading: Icon(Icons.delete_sweep_outlined),
-                      title: Text('Recycle Bin'))),
-              PopupMenuItem(
-                  value: 'sort',
-                  child: ListTile(
-                      leading: const Icon(Icons.sort),
-                      title: const Text('Sort by'),
-                      subtitle: Text(sortLabel(_albumSort)))),
-              const PopupMenuItem(
-                  value: 'view',
-                  child: ListTile(
-                      leading: Icon(Icons.tune), title: Text('View & sort'))),
-              const PopupMenuItem(
-                  value: 'collage',
-                  child: ListTile(
-                      leading: Icon(Icons.auto_awesome_mosaic_outlined),
-                      title: Text('Collage'))),
-              const PopupMenuItem(value: 'hiddenPhotos', child: Text('Hidden photos')),
-              const PopupMenuItem(value: 'rescan', child: Text('Rescan')),
-              const PopupMenuItem(value: 'look', child: Text('Appearance')),
-              // A plain row like the others, with the tick at the far right
-              // when it is on, so it lines up with the rows above and below.
-              PopupMenuItem(
-                value: 'hidden',
-                child: Row(children: [
-                  const Expanded(child: Text('Show hidden albums')),
-                  if (_showHidden) ...const [
-                    SizedBox(width: 8),
-                    Icon(Icons.check),
-                  ],
-                ]),
-              ),
-              const PopupMenuItem(value: 'about', child: Text('About')),
-            ],
+          IconButton(
+            icon: const Icon(Icons.more_vert),
+            tooltip: 'More',
+            onPressed: _photosMenu,
           ),
       ],
     );
@@ -1551,7 +1642,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       builder: (ctx) => AlertDialog(
         title: const Text('Hide this photo?'),
         content: const Text('It will disappear from your albums and from other gallery apps. '
-            'Find it in Photos → ⋮ → Hidden photos (opens with your fingerprint).'),
+            'Find it in Photos → ⋮ → Hidden (opens with your fingerprint).'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
@@ -1596,37 +1687,39 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     await favourites.load();
     if (!mounted) return;
     final hasNote = photoNotes.of(path) != null;
-    final v = await showGlassSheet<String>(
+    final v = await showGlassMenu<String>(
       context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            for (final (id, icon, label) in [
-              ('edit', Icons.edit_outlined, 'Edit'),
-              ('wall', Icons.wallpaper, 'Set as wallpaper'),
-              ('note', Icons.sticky_note_2_outlined, hasNote ? 'Edit note' : 'Add note'),
-              ('pdf', Icons.picture_as_pdf_outlined, 'Make PDF'),
-              ('hide', Icons.visibility_off_outlined, 'Hide'),
-              ('info', Icons.info_outline, 'Details'),
-              ('show', Icons.slideshow, 'Slideshow'),
-              (
-                'axis',
-                _vertical ? Icons.swap_horiz : Icons.swap_vert,
-                _vertical ? 'Swipe side to side' : 'Swipe up and down'
-              ),
-              (
-                'star',
-                favourites.has(path) ? Icons.star : Icons.star_border,
-                favourites.has(path)
-                    ? 'Remove from favourites'
-                    : 'Add to favourites'
-              ),
-            ])
-              ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, id)),
-          ]),
-        ),
-      ),
+      builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
+        // One word a line. A row that is a switch says what it is set to on
+        // its second line, so its name stays a single word.
+        for (final (id, icon, label, detail) in [
+          ('edit', Icons.edit_outlined, 'Edit', null),
+          ('wall', Icons.wallpaper, 'Wallpaper', null),
+          ('note', Icons.sticky_note_2_outlined, 'Note', hasNote ? 'Has a note' : null),
+          ('pdf', Icons.picture_as_pdf_outlined, 'PDF', null),
+          ('hide', Icons.visibility_off_outlined, 'Hide', null),
+          ('info', Icons.info_outline, 'Details', null),
+          ('show', Icons.slideshow, 'Slideshow', null),
+          (
+            'axis',
+            _vertical ? Icons.swap_horiz : Icons.swap_vert,
+            'Swipe',
+            _vertical ? 'Up and down' : 'Side to side'
+          ),
+          (
+            'star',
+            favourites.has(path) ? Icons.star : Icons.star_border,
+            'Favourite',
+            null
+          ),
+        ])
+          GlassMenuRow(
+            icon: icon,
+            label: label,
+            detail: detail,
+            onTap: () => Navigator.pop(ctx, id),
+          ),
+      ]),
     );
     if (!mounted) return;
     switch (v) {

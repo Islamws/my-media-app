@@ -22,7 +22,7 @@ void main() {
     expect(RegExp(r'editWith\(').allMatches(photos).length, 4,
         reason: 'the definition plus the floating bar, the sheet and the menu');
     expect(photos, contains("PeekAction(Icons.edit_outlined, 'Edit',"));
-    expect(photos, contains("('edit', Icons.edit_outlined, 'Edit'),"));
+    expect(photos, contains("('edit', Icons.edit_outlined, 'Edit', null)"));
     expect(photos, contains('case 1: editWith(context, photo.path);'));
     expect(photos, contains("case 'edit':\n        await editWith(context, path);"));
   });

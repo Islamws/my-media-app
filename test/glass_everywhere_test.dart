@@ -22,11 +22,14 @@ void main() {
         reason: 'every sheet must go through showGlassSheet');
   });
 
-  test('the sheets that open go through the glass helper', () {
+  test('the sheets and menus that open go through the glass helper', () {
     var sheets = 0;
     for (final f in lib) {
       final src = f.readAsStringSync();
-      final n = RegExp(r'showGlassSheet<').allMatches(src).length;
+      // A sheet hangs from the bottom edge; a menu floats in the middle. Both
+      // are the same glass, and both come from one file.
+      final n = RegExp(r'showGlassSheet<').allMatches(src).length +
+          RegExp(r'showGlassMenu<').allMatches(src).length;
       if (n == 0) continue;
       sheets += n;
       expect(src, contains("glass_sheet.dart'"),
@@ -34,8 +37,9 @@ void main() {
     }
     // 40 sheets until the album menu stopped being two steps: the three-dot
     // menu inside an album now opens the album actions directly instead of a
-    // sheet that opens another sheet.
-    expect(sheets, greaterThanOrEqualTo(39), reason: 'the whole app was covered');
+    // sheet that opens another sheet. Photos' menus moved to the centred card,
+    // which is counted here too.
+    expect(sheets, greaterThanOrEqualTo(42), reason: 'the whole app was covered');
   });
 
   test('three-dot menus open with the same glass', () {

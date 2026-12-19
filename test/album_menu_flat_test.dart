@@ -16,14 +16,14 @@ void main() {
 
   test('the album menu lists every album action in one sheet', () {
     for (final label in [
-      "'Pin to top (number 1)'",
-      "'Rename album'",
-      "'Copy'",
-      "'Cut'",
-      "'Lock with fingerprint'",
-      "'Hide album'",
-      "'Share'",
-      "'Delete album'",
+      "'Pin', 'pin'",
+      "'Rename', 'rename'",
+      "'Copy', 'copy'",
+      "'Cut', 'move'",
+      "'Lock', 'lock'",
+      "'Hide', 'hide'",
+      "'Share', 'share'",
+      "'Delete', 'delete'",
     ]) {
       expect(photos, contains(label), reason: label);
     }
@@ -35,11 +35,11 @@ void main() {
   });
 
   test('Recycle Bin and Sort stay at the top, in that order', () {
-    final sort = at("title: const Text('Sort')");
-    final bin = at("'Recycle Bin', 'bin'");
-    final pin = at("'Pin to top (number 1)'");
-    final rename = at("'Rename album'");
-    final del = at("'Delete album'");
+    final sort = at("label: 'Sort'");
+    final bin = at("'Bin', 'bin'");
+    final pin = at("'Pin', 'pin'");
+    final rename = at("'Rename', 'rename'");
+    final del = at("'Delete', 'delete'");
     expect(sort, lessThan(bin));
     expect(bin, lessThan(pin), reason: 'the two page-wide rows come first');
     expect(pin, lessThan(rename));
@@ -52,12 +52,12 @@ void main() {
   });
 
   test('the same icon size control is inside an opened folder', () {
-    expect(photos, contains("title: const Text('View')"),
+    expect(photos, contains("label: 'View'"),
         reason: 'a View row in the album menu');
     expect(photos, contains('Icon size \${(photoView.size * 100).round()}%'),
         reason: 'the row says what this folder\'s size is now');
-    expect(photos, contains("case 'view':\n        showMediaViewSettings(context, photoView);"),
-        reason: 'it opens the same sheet the albums page opens');
+    expect(photos, contains("showMediaViewSettings(context, photoView, asMenu: true)"),
+        reason: 'it opens the same view settings the albums page opens');
   });
 
   test('a virtual album offers no rename or delete', () {

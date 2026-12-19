@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'sort_order.dart';
 import 'glass_sheet.dart';
 
-/// The one sort question, asked the same way in every grid.
+/// The one sort question, asked the same way in every grid. [asMenu] asks it as
+/// a menu gathered in the middle of the screen, the way Photos asks it.
 Future<SortOrder?> showSortSheet(
   BuildContext context, {
   required SortOrder current,
+  bool asMenu = false,
   List<SortOrder> options = const [
     SortOrder.nameNatural,
     SortOrder.newest,
@@ -17,6 +19,23 @@ Future<SortOrder?> showSortSheet(
   ],
 }) {
   final scheme = Theme.of(context).colorScheme;
+  if (asMenu) {
+    return showGlassMenu<SortOrder>(
+      context: context,
+      title: 'Sort',
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final o in options)
+            GlassMenuRow(
+              label: sortLabel(o),
+              checked: o == current,
+              onTap: () => Navigator.pop(ctx, o),
+            ),
+        ],
+      ),
+    );
+  }
   return showGlassSheet<SortOrder>(
     context: context,
     showDragHandle: true,
