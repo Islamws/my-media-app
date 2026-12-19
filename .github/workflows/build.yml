@@ -109,6 +109,8 @@ jobs:
         run: dart run test/video_folder_icon_role_test.dart
       - name: Verify storage analyzer
         run: dart run test/storage_scan_test.dart
+      - name: The storage ring adds up
+        run: flutter test test/storage_ring_test.dart
       - name: Verify music hub helpers
         run: dart run test/music_hub_test.dart
       - name: Verify the music hub screen opens
