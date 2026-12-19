@@ -838,36 +838,37 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     );
   }
 
-  /// Menu for one item (long-press in selection mode, or its ⋮ button).
+  /// Menu for one item, opened by a hold. A hold brings up the centred card,
+  /// one word a line: the same family as the hold menus in Photos.
   void _itemMenu(Entry e) {
-    showGlassSheet(
+    showGlassMenu<void>(
       context: context,
-      isScrollControlled: true,
+      header: ListTile(
+        leading: FileEntryIcon(entry: e, size: 40),
+        title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
       builder: (ctx) {
-        Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
-              leading: Icon(icon),
-              title: Text(label),
-              dense: true,
+        Widget item(IconData icon, String label, VoidCallback onTap,
+                {bool danger = false}) =>
+            GlassMenuRow(
+              icon: icon,
+              label: label,
+              color: danger ? Theme.of(ctx).colorScheme.error : null,
               onTap: () {
                 Navigator.pop(ctx);
                 onTap();
               },
             );
-        return SafeArea(
-          child: SingleChildScrollView(child: Column(
+        return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ListTile(
-                leading: FileEntryIcon(entry: e, size: 40),
-                title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-              ),
               const Divider(height: 1),
               if (!e.isDir && isSpreadsheet(e.path))
-                item(Icons.grid_on, 'Open in Google Sheets',
+                item(Icons.grid_on, 'Sheets',
                     () => openSpreadsheetInSheets(context, e.path)),
-              if (!e.isDir) item(Icons.open_in_new, 'Open with another app', () => _openWithApp(e.path)),
+              if (!e.isDir) item(Icons.open_in_new, 'Open with', () => _openWithApp(e.path)),
               if (!e.isDir && sourceTypeOf(e.path) != null)
-                item(Icons.transform, 'Convert to images',
+                item(Icons.transform, 'Convert',
                     () => startConvert(context, e.path, onShowFolder: _go)),
               item(Icons.copy, 'Copy', () {
                 _selected
@@ -883,21 +884,17 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               }),
               if (!e.isDir && canExtract(e.path))
                 item(Icons.unarchive_outlined, 'Extract', () => _extract(e.path)),
-              item(Icons.folder_zip_outlined, 'Compress to ZIP', () => _compress([e.path])),
+              item(Icons.folder_zip_outlined, 'ZIP', () => _compress([e.path])),
               item(Icons.edit, 'Rename', () => _rename(e.path)),
               if (!e.isDir) item(Icons.share, 'Share', () => _share([e.path])),
               item(Icons.info_outline, 'Details', () => _details(e)),
               item(
                   favourites.has(e.path) ? Icons.star : Icons.star_border,
-                  favourites.has(e.path)
-                      ? 'Remove from favourites'
-                      : 'Add to favourites', () {
-                Navigator.pop(context);
-                toggleFavourite(context, e.path);
-              }),
-              item(Icons.delete_outline, 'Delete', () => _delete([e.path])),
+                  'Favourite',
+                  () => toggleFavourite(context, e.path)),
+              item(Icons.delete_outline, 'Delete', () => _delete([e.path]),
+                  danger: true),
             ],
-          )),
         );
       },
     );

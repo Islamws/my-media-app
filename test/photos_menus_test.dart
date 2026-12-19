@@ -12,36 +12,44 @@ void main() {
   final view = File('lib/media_view.dart').readAsStringSync();
   final glass = File('lib/glass_sheet.dart').readAsStringSync();
 
-  group('one shape for every menu in Photos', () {
-    test('the album menu and the photo menu float in the middle', () {
-      expect(RegExp(r'showGlassMenu<').allMatches(photos).length,
-          greaterThanOrEqualTo(2));
-      expect(photos, isNot(contains('showDragHandle: true')),
-          reason: 'nothing in Photos is a bottom sheet any more');
+  group('the shape follows how the menu is opened', () {
+    test('a three-dot button drops its menu down', () {
+      expect(RegExp(r'GlassMenuButton<String>').allMatches(photos).length,
+          greaterThanOrEqualTo(2),
+          reason: 'the page dots and the dots inside an album');
+      expect(photos, contains('glassMenuEntries(ctx, _pageMenuItems())'));
+      expect(photos, contains('glassMenuEntries(ctx, _albumMenuItems(folder))'));
     });
 
-    test('sort and view are the same centred menu', () {
-      expect(photos, contains('asMenu: true'));
-      expect(sort, contains('bool asMenu = false'));
-      expect(sort, contains('return showGlassMenu<SortOrder>('));
-      expect(view, contains('bool asMenu = false'));
-      expect(view, contains('showGlassMenu<void>('));
+    test('a hold brings up the centred card', () {
+      expect(photos, contains('showGlassMenu<String>('),
+          reason: 'the album menu on a hold');
+      final files = File('lib/file_manager_page.dart').readAsStringSync();
+      expect(files, contains('showGlassMenu<void>('),
+          reason: 'a hold on a file is the same card in Files');
     });
 
-    test('the centred menu is rounded on all four corners and gathered', () {
+    test('one list feeds both shapes, so they cannot drift apart', () {
+      expect(photos, contains('List<GlassMenuItem<String>> _pageMenuItems()'));
+      expect(photos, contains('List<GlassMenuItem<String>> _albumMenuItems('));
+      expect(photos, contains('glassMenuRows('));
+      expect(glass, contains('List<PopupMenuEntry<T>> glassMenuEntries<T>('));
+      expect(glass, contains('List<Widget> glassMenuRows<T>('));
+    });
+
+    test('the centred card is rounded on all four corners and gathered', () {
       final body = glass.substring(glass.indexOf('Future<T?> showGlassMenu<T>('));
       expect(body, contains('allCorners: true'));
       expect(body, contains('Center('));
       expect(body, contains('IntrinsicWidth('));
-      expect(glass, contains('class GlassMenuRow'),
-          reason: 'one family of rows');
+      expect(glass, contains('class GlassMenuRow'));
       expect(body, isNot(contains('showModalBottomSheet')));
     });
 
-    test('a row is the same row the three-dot menus draw', () {
-      final row = glass.substring(glass.indexOf('class GlassMenuRow'));
-      expect(row.substring(0, row.indexOf('Future<T?> showGlassMenu')), contains('_MenuRow('));
-      expect(row, contains('_menuRowHeight'));
+    test('the sort and view menus still open as the centred card', () {
+      expect(photos, contains('asMenu: true'));
+      expect(sort, contains('return showGlassMenu<SortOrder>('));
+      expect(view, contains('showGlassMenu<void>('));
     });
   });
 

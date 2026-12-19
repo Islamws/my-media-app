@@ -16,14 +16,14 @@ void main() {
 
   test('the album menu lists every album action in one sheet', () {
     for (final label in [
-      "'Pin', 'pin'",
-      "'Rename', 'rename'",
-      "'Copy', 'copy'",
-      "'Cut', 'move'",
-      "'Lock', 'lock'",
-      "'Hide', 'hide'",
-      "'Share', 'share'",
-      "'Delete', 'delete'",
+      "GlassMenuItem('pin', pinned ? 'Unpin' : 'Pin'",
+      "GlassMenuItem('rename', 'Rename'",
+      "GlassMenuItem('copy', 'Copy'",
+      "GlassMenuItem('move', 'Cut'",
+      "GlassMenuItem('lock', locked ? 'Unlock' : 'Lock'",
+      "GlassMenuItem('hide', hidden ? 'Unhide' : 'Hide'",
+      "GlassMenuItem('share', 'Share'",
+      "GlassMenuItem('delete', 'Delete'",
     ]) {
       expect(photos, contains(label), reason: label);
     }
@@ -35,24 +35,25 @@ void main() {
   });
 
   test('Recycle Bin and Sort stay at the top, in that order', () {
-    final sort = at("label: 'Sort'");
-    final bin = at("'Bin', 'bin'");
-    final pin = at("'Pin', 'pin'");
-    final rename = at("'Rename', 'rename'");
-    final del = at("'Delete', 'delete'");
+    final sort = at("GlassMenuItem('sort', 'Sort'");
+    final bin = at("GlassMenuItem('bin', 'Bin'");
+    final pin = at("GlassMenuItem('pin', pinned ? 'Unpin' : 'Pin'");
+    final rename = at("GlassMenuItem('rename', 'Rename'");
+    final del = at("GlassMenuItem('delete', 'Delete'");
     expect(sort, lessThan(bin));
     expect(bin, lessThan(pin), reason: 'the two page-wide rows come first');
     expect(pin, lessThan(rename));
     expect(rename, lessThan(del), reason: 'delete stays last');
   });
 
-  test('the three-dot button inside an album opens that same menu', () {
-    expect(photos, contains('onPressed: () => _albumMenu(folder)'));
+  test('the three-dot button inside an album drops down that same menu', () {
+    expect(photos, contains('glassMenuEntries(ctx, _albumMenuItems(folder))'),
+        reason: 'the dots drop down, the hold brings up the card');
     expect(photos, contains('onLongPress: f.path == allPhotosKey ? null : () => _albumMenu(f)'));
   });
 
   test('the same icon size control is inside an opened folder', () {
-    expect(photos, contains("label: 'View'"),
+    expect(photos, contains("GlassMenuItem('view', 'View'"),
         reason: 'a View row in the album menu');
     expect(photos, contains('Icon size \${(photoView.size * 100).round()}%'),
         reason: 'the row says what this folder\'s size is now');

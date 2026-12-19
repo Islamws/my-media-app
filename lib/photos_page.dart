@@ -467,48 +467,37 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   /// Everything the Photos page can do, in one list, as complete as the Files
   /// menu: the Photos-only entries stay, and the ones that make sense here are
-  /// here too. One word a line, and the menu floats in the middle.
-  Future<void> _photosMenu() async {
-    final pick = await showGlassMenu<String>(
-      context: context,
-      builder: (ctx) {
-        final rows = <Widget>[];
-        void add(String v, IconData icon, String label,
-            {String? detail, bool checked = false}) {
-          rows.add(GlassMenuRow(
-            icon: icon,
-            label: label,
-            detail: detail,
-            checked: checked,
-            onTap: () => Navigator.pop(ctx, v),
-          ));
-        }
-
-        add('search', Icons.search, 'Search');
-        add('sort', Icons.sort, 'Sort', detail: sortLabel(_albumSort));
-        add('view', Icons.tune, 'View',
+  /// here too. One word a line.
+  List<GlassMenuItem<String>> _pageMenuItems() => [
+        const GlassMenuItem('search', 'Search', icon: Icons.search),
+        GlassMenuItem('sort', 'Sort',
+            icon: Icons.sort, detail: sortLabel(_albumSort)),
+        GlassMenuItem('view', 'View',
+            icon: Icons.tune,
             detail:
-                '${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'} · ${(photoView.size * 100).round()}%');
-        add('collage', Icons.auto_awesome_mosaic_outlined, 'Collage');
-        rows.add(const Divider(height: 1));
-        add('favourites', Icons.star_border, 'Favourites');
-        add('private', Icons.lock_outline, 'Private');
-        add('hiddenPhotos', Icons.visibility_off_outlined, 'Hidden');
-        add('hidden', Icons.visibility_outlined, 'Show hidden',
-            checked: _showHidden);
-        add('rescan', Icons.refresh, 'Rescan');
-        rows.add(const Divider(height: 1));
-        add('bin', Icons.delete_sweep_outlined, 'Bin');
-        add('storage', Icons.storage, 'Storage');
-        add('backup', Icons.save_alt, 'Backup');
-        add('restore', Icons.settings_backup_restore, 'Restore');
-        add('report', Icons.bug_report_outlined, 'Report');
-        add('look', Icons.palette_outlined, 'Appearance');
-        add('about', Icons.info_outline, 'About');
-        return Column(mainAxisSize: MainAxisSize.min, children: rows);
-      },
-    );
-    if (pick == null || !mounted) return;
+                '${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'} · ${(photoView.size * 100).round()}%'),
+        const GlassMenuItem('collage', 'Collage',
+            icon: Icons.auto_awesome_mosaic_outlined),
+        const GlassMenuItem.divider(),
+        const GlassMenuItem('favourites', 'Favourites', icon: Icons.star_border),
+        const GlassMenuItem('private', 'Private', icon: Icons.lock_outline),
+        const GlassMenuItem('hiddenPhotos', 'Hidden',
+            icon: Icons.visibility_off_outlined),
+        GlassMenuItem('hidden', 'Show hidden',
+            icon: Icons.visibility_outlined, checked: _showHidden),
+        const GlassMenuItem('rescan', 'Rescan', icon: Icons.refresh),
+        const GlassMenuItem.divider(),
+        const GlassMenuItem('bin', 'Bin', icon: Icons.delete_sweep_outlined),
+        const GlassMenuItem('storage', 'Storage', icon: Icons.storage),
+        const GlassMenuItem('backup', 'Backup', icon: Icons.save_alt),
+        const GlassMenuItem('restore', 'Restore',
+            icon: Icons.settings_backup_restore),
+        const GlassMenuItem('report', 'Report', icon: Icons.bug_report_outlined),
+        const GlassMenuItem('look', 'Appearance', icon: Icons.palette_outlined),
+        const GlassMenuItem('about', 'About', icon: Icons.info_outline),
+      ];
+
+  Future<void> _pageMenuPicked(String pick) async {
     switch (pick) {
       case 'search':
         openGlobalSearch(context);
@@ -609,14 +598,42 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   // ------------------------------------------------------ album actions
 
-  /// Everything that can be done to an album, in one list: the three-dot menu
-  /// inside an album opens it directly, with nothing hidden a level deeper.
-  Future<void> _albumMenu(PhotoFolder f) async {
-    if (!await _unlock(f.path) || !mounted) return;
+  /// Everything that can be done to an album, in one list. A hold brings it up
+  /// as the centred card; the three-dot button inside the album drops it down.
+  List<GlassMenuItem<String>> _albumMenuItems(PhotoFolder f) {
     final virtual = f.path == allPhotosKey;
     final locked = albumPrefs.isLocked(f.path);
     final hidden = albumPrefs.isHidden(f.path);
     final pinned = albumPrefs.isPinned(f.path);
+    return [
+      GlassMenuItem('sort', 'Sort', icon: Icons.sort, detail: sortLabel(_sort)),
+      const GlassMenuItem('bin', 'Bin', icon: Icons.delete_sweep_outlined),
+      GlassMenuItem('view', 'View',
+          icon: Icons.tune,
+          detail:
+              'Icon size ${(photoView.size * 100).round()}% · ${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'}'),
+      if (!virtual) const GlassMenuItem.divider(),
+      if (!virtual) ...[
+        GlassMenuItem('pin', pinned ? 'Unpin' : 'Pin',
+            icon: pinned ? Icons.push_pin : Icons.push_pin_outlined),
+        const GlassMenuItem('rename', 'Rename',
+            icon: Icons.drive_file_rename_outline),
+        const GlassMenuItem('copy', 'Copy', icon: Icons.copy),
+        const GlassMenuItem('move', 'Cut', icon: Icons.drive_file_move_outline),
+        GlassMenuItem('lock', locked ? 'Unlock' : 'Lock',
+            icon: locked ? Icons.lock_open : Icons.fingerprint),
+        GlassMenuItem('hide', hidden ? 'Unhide' : 'Hide',
+            icon: hidden ? Icons.visibility : Icons.visibility_off_outlined),
+        const GlassMenuItem('share', 'Share', icon: Icons.share),
+        const GlassMenuItem('delete', 'Delete',
+            icon: Icons.delete_outline, danger: true),
+      ],
+    ];
+  }
+
+  /// The hold: the album menu as a card in the middle of the screen.
+  Future<void> _albumMenu(PhotoFolder f) async {
+    if (!await _unlock(f.path) || !mounted) return;
     final pick = await showGlassMenu<String>(
       context: context,
       header: ListTile(
@@ -628,51 +645,21 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text('${f.photos.length} photos'),
       ),
-      builder: (ctx) {
-        Widget item(IconData icon, String label, String v, {Color? color}) =>
-            GlassMenuRow(
-              icon: icon,
-              label: label,
-              color: color,
-              onTap: () => Navigator.pop(ctx, v),
-            );
-        return Column(mainAxisSize: MainAxisSize.min, children: [
-          const Divider(height: 1),
-          // The two things that are not about this album itself stay at the
-          // top, where they were.
-          GlassMenuRow(
-            icon: Icons.sort,
-            label: 'Sort',
-            detail: sortLabel(_sort),
-            onTap: () => Navigator.pop(ctx, 'sort'),
-          ),
-          item(Icons.delete_sweep_outlined, 'Bin', 'bin'),
-          GlassMenuRow(
-            icon: Icons.tune,
-            label: 'View',
-            detail:
-                'Icon size ${(photoView.size * 100).round()}% · ${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'}',
-            onTap: () => Navigator.pop(ctx, 'view'),
-          ),
-          if (!virtual) const Divider(height: 1),
-          if (!virtual) ...[
-            item(pinned ? Icons.push_pin : Icons.push_pin_outlined,
-                pinned ? 'Unpin' : 'Pin', 'pin'),
-            item(Icons.drive_file_rename_outline, 'Rename', 'rename'),
-            item(Icons.copy, 'Copy', 'copy'),
-            item(Icons.drive_file_move_outline, 'Cut', 'move'),
-            item(locked ? Icons.lock_open : Icons.fingerprint,
-                locked ? 'Unlock' : 'Lock', 'lock'),
-            item(hidden ? Icons.visibility : Icons.visibility_off_outlined,
-                hidden ? 'Unhide' : 'Hide', 'hide'),
-            item(Icons.share, 'Share', 'share'),
-            item(Icons.delete_outline, 'Delete', 'delete',
-                color: Theme.of(ctx).colorScheme.error),
-          ],
-        ]);
-      },
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: glassMenuRows(
+            ctx, _albumMenuItems(f), (v) => Navigator.pop(ctx, v)),
+      ),
     );
     if (pick == null || !mounted) return;
+    await _albumPicked(f, pick);
+  }
+
+  /// What a line of the album menu does, whichever way the menu was opened.
+  Future<void> _albumPicked(PhotoFolder f, String pick) async {
+    final locked = albumPrefs.isLocked(f.path);
+    final hidden = albumPrefs.isHidden(f.path);
+    final pinned = albumPrefs.isPinned(f.path);
     switch (pick) {
       case 'sort':
         _pickSort();
@@ -1396,16 +1383,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             onPressed: () => openGlobalSearch(context),
           )
         else if (inFolder)
-          IconButton(
+          // A three-dot button drops its menu down; a hold brings up the card.
+          GlassMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             tooltip: 'More',
-            onPressed: () => _albumMenu(folder),
+            itemBuilder: (ctx) => glassMenuEntries(ctx, _albumMenuItems(folder)),
+            onSelected: (v) => _albumPicked(folder, v),
           )
         else
-          IconButton(
+          GlassMenuButton<String>(
             icon: const Icon(Icons.more_vert),
             tooltip: 'More',
-            onPressed: _photosMenu,
+            itemBuilder: (ctx) => glassMenuEntries(ctx, _pageMenuItems()),
+            onSelected: _pageMenuPicked,
           ),
       ],
     );

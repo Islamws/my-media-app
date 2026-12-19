@@ -306,6 +306,79 @@ class GlassMenuRow extends StatelessWidget {
   }
 }
 
+/// One line of a menu, before it is drawn.
+///
+/// The same list feeds both shapes: a ⋮ menu drops down from its button, and a
+/// hold menu floats in the middle of the screen. One list means the two cannot
+/// drift apart.
+class GlassMenuItem<T> {
+  /// What the line hands back when it is picked. Null on a divider.
+  final T? value;
+  final String label;
+  final IconData? icon;
+  final String? detail;
+  final bool checked;
+  final bool danger;
+
+  const GlassMenuItem(this.value, this.label,
+      {this.icon, this.detail, this.checked = false, this.danger = false});
+
+  const GlassMenuItem.divider()
+      : value = null,
+        label = '',
+        icon = null,
+        detail = null,
+        checked = false,
+        danger = false;
+
+  bool get isDivider => value == null && label.isEmpty;
+}
+
+/// The lines of a menu as the entries a ⋮ menu drops down: a compact row each,
+/// with its name, its second line and a tick where it is a switch.
+List<PopupMenuEntry<T>> glassMenuEntries<T>(
+    BuildContext context, List<GlassMenuItem<T>> items) {
+  final error = Theme.of(context).colorScheme.error;
+  return [
+    for (final item in items)
+      if (item.isDivider)
+        const PopupMenuDivider()
+      else
+        PopupMenuItem<T>(
+          value: item.value as T,
+          child: ListTile(
+            leading: item.icon == null
+                ? null
+                : Icon(item.icon, color: item.danger ? error : null),
+            title: Text(item.label,
+                style: item.danger ? TextStyle(color: error) : null),
+            subtitle: item.detail == null ? null : Text(item.detail!),
+            trailing: item.checked ? const Icon(Icons.check) : null,
+          ),
+        ),
+  ];
+}
+
+/// The same lines as the rows a hold menu draws.
+List<Widget> glassMenuRows<T>(BuildContext context,
+    List<GlassMenuItem<T>> items, void Function(T value) onPick) {
+  final error = Theme.of(context).colorScheme.error;
+  return [
+    for (final item in items)
+      if (item.isDivider)
+        const Divider(height: 1)
+      else
+        GlassMenuRow(
+          icon: item.icon,
+          label: item.label,
+          detail: item.detail,
+          checked: item.checked,
+          color: item.danger ? error : null,
+          onTap: () => onPick(item.value as T),
+        ),
+  ];
+}
+
 /// A menu that floats in the middle of the screen instead of hanging from the
 /// bottom edge: gathered to its content, rounded on all four corners, on the
 /// same glass and with the same rows as the ⋮ menus.
