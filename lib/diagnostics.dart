@@ -98,6 +98,8 @@ class ErrorLog {
     if (entries.length > _keep) {
       entries.removeRange(0, entries.length - _keep);
     }
+    // The saved log survives a force-close; the in-memory list does not. A
+    // session that went black and was killed still leaves its errors behind.
     DebugLog.add('error: $error');
   }
 
@@ -112,6 +114,72 @@ class ErrorLog {
       add(error, stack);
       return false;
     };
+  }
+}
+
+/// Bumped when he asks a broken screen to try again: the app builds itself
+/// again from the top, so a screen that threw is thrown away.
+final appRestart = ValueNotifier<int>(0);
+
+/// A build that throws leaves the framework's own grey box, with nothing to
+/// read and nothing to tap. This puts a plain panel there instead, with the
+/// error and a button that rebuilds the app from the top.
+void installErrorScreen() {
+  ErrorWidget.builder = (details) => _ErrorScreen(details.exceptionAsString());
+}
+
+class _ErrorScreen extends StatelessWidget {
+  final String detail;
+  const _ErrorScreen(this.detail);
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: ColoredBox(
+        color: const Color(0xFF141318),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, color: Colors.white70, size: 40),
+                const SizedBox(height: 12),
+                const Text('Something went wrong on this screen',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600)),
+                const SizedBox(height: 8),
+                const Text(
+                    'Your files are safe. Go back, or try the screen again.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70, fontSize: 13)),
+                const SizedBox(height: 6),
+                Text(detail,
+                    textAlign: TextAlign.center,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        const TextStyle(color: Colors.white38, fontSize: 11)),
+                const SizedBox(height: 16),
+                TextButton(
+                  onPressed: () {
+                    // Rebuild from the top without closing the app: the error
+                    // is already recorded, and this screen is thrown away.
+                    appRestart.value++;
+                  },
+                  child: const Text('Try again',
+                      style: TextStyle(color: Color(0xFFD0BCFF))),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 

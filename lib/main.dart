@@ -28,32 +28,88 @@ import 'perf_panel.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
 import 'diagnostics.dart';
+import 'launch_guard.dart';
+import 'startup.dart';
+import 'frame_watch.dart';
 import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
 import 'glass_sheet.dart';
+
+// The app has no window of its own until the first frame is drawn: what he
+// sees before that is the system's black launch background. So nothing here may
+// be allowed to stop runApp from being reached, and nothing may wait forever.
+// Every step goes through runStartupStep, which is bounded and records what
+// went wrong for the Report sheet.
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   MediaKit.ensureInitialized();
   // Keeps the last errors and steps for the Report sheet in the File Manager.
   ErrorLog.install();
-  await loadReportPref();
+  // A build that throws leaves a grey box with nothing to tap; this makes it
+  // say so and offers a way back.
+  installErrorScreen();
+  RecentActions.note('launch');
+
+  await runStartupStep('launch mark', () async {
+    await LaunchGuard.locate();
+    await LaunchGuard.begin();
+  });
+
   // A photo grid scrolls through more pictures than the default cache holds,
   // and every evicted tile is decoded again on the way back.
   PaintingBinding.instance.imageCache
     ..maximumSize = 800
     ..maximumSizeBytes = 256 << 20;
-  await JustAudioBackground.init(
-    // Channel made in MainActivity: normal importance (Honor hides "low"
-    // ones from the status bar and lock screen) but silent.
-    androidNotificationChannelId: 'com.islamws.all_in_one.music',
-    androidNotificationChannelName: 'Music playback',
-    androidNotificationIcon: 'drawable/ic_stat_music',
-    androidNotificationOngoing: true,
-  );
-  await Future.wait([appLook.load(), activityProfile.load()]);
-  startMusicEqualizer();
+
+  await runStartupStep('look', appLook.load);
+  await runStartupStep('report setting', loadReportPref);
+  // Music needs this before any player exists, so it stays ahead of the app,
+  // but on a leash: a cold start where the audio service is slow used to be a
+  // launch that never drew.
+  final audioReady = await runStartupStep('audio service', () => JustAudioBackground.init(
+        // Channel made in MainActivity: normal importance (Honor hides "low"
+        // ones from the status bar and lock screen) but silent.
+        androidNotificationChannelId: 'com.islamws.all_in_one.music',
+        androidNotificationChannelName: 'Music playback',
+        androidNotificationIcon: 'drawable/ic_stat_music',
+        androidNotificationOngoing: true,
+      ), timeout: const Duration(seconds: 3));
+
+  // Whatever did not finish above is already recorded, and the app is drawn
+  // now rather than after it.
   runApp(const AllInOneApp());
+  _afterFirstFrame(audioReady: audioReady);
+}
+
+/// The work that is not needed for the first frame. It runs after the app is
+/// on screen, so it can be as slow as it likes.
+void _afterFirstFrame({required bool audioReady}) {
+  WidgetsBinding.instance.addPostFrameCallback((_) async {
+    RecentActions.note('first frame drawn');
+    await LaunchGuard.drawn();
+    // From here on, a screen that stops drawing leaves a note in the saved log
+    // for the next report.
+    FrameWatch.start();
+    await runStartupStep('activity profile', activityProfile.load);
+    if (!audioReady) {
+      // It was too slow to hold up the launch. Try once more now that the app
+      // is up, with room to take its time, so music still gets its service.
+      await runStartupStep('audio service again',
+          () => JustAudioBackground.init(
+                androidNotificationChannelId: 'com.islamws.all_in_one.music',
+                androidNotificationChannelName: 'Music playback',
+                androidNotificationIcon: 'drawable/ic_stat_music',
+                androidNotificationOngoing: true,
+              ),
+          timeout: const Duration(seconds: 10));
+    }
+    try {
+      startMusicEqualizer();
+    } catch (e) {
+      ErrorLog.add('Could not start the equaliser: $e');
+    }
+  });
 }
 
 class AllInOneApp extends StatelessWidget {
@@ -61,11 +117,15 @@ class AllInOneApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    // A broken screen can ask for a fresh tree without the app being closed.
+    return ValueListenableBuilder<int>(
+      valueListenable: appRestart,
+      builder: (context, restart, _) => ListenableBuilder(
       listenable: appLook,
       builder: (context, _) {
         final custom = appLook.hasBackground;
         return MaterialApp(
+          key: ValueKey(restart),
           title: 'Mediora',
           debugShowCheckedModeBanner: false,
           navigatorObservers: [recentActionsObserver],
@@ -118,6 +178,7 @@ class AllInOneApp extends StatelessWidget {
           home: const ShareTarget(child: OpenWith(child: HomeShell())),
         );
       },
+      ),
     );
   }
 }

@@ -95,6 +95,8 @@ jobs:
         run: flutter test test/drag_select_test.dart
       - name: A file that will not play
         run: flutter test test/playback_failure_test.dart
+      - name: A launch cannot end on a black screen
+        run: flutter test test/launch_test.dart
       - name: Grid tiles draw small copies
         run: flutter test test/thumb_cache_test.dart
       - name: Verify pinch zoom gestures

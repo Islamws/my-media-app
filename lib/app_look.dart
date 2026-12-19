@@ -155,7 +155,10 @@ class AppBackground extends StatelessWidget {
         cacheWidth: (MediaQuery.sizeOf(context).width *
                 MediaQuery.devicePixelRatioOf(context))
             .round(),
-        errorBuilder: (_, __, ___) => const ColoredBox(color: Colors.black),
+        // A picture that has been moved or deleted must not leave the whole
+        // app black: fall back to the app's own colour behind the pages.
+        errorBuilder: (_, __, ___) =>
+            ColoredBox(color: Theme.of(context).colorScheme.surface),
       );
       if (l.blur > 0) {
         back = ImageFiltered(
