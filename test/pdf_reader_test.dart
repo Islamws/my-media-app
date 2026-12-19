@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:all_in_one/pdf_images.dart';
 import 'package:all_in_one/pdf_positions.dart';
@@ -55,6 +56,50 @@ void main() {
       expect(pdfPicturesDpi, greaterThanOrEqualTo(144));
       expect(pdfPictureMaxSide, greaterThanOrEqualTo(1800),
           reason: 'sharp when he zooms in');
+    });
+  });
+
+  group('the paper', () {
+    testWidgets('an area the document never paints comes out white, not black',
+        (tester) async {
+      await tester.runAsync(() async {
+        // A page like the form he opened: the top half is not painted at all,
+        // the bottom half is painted solid black.
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        canvas.drawRect(const ui.Rect.fromLTWH(0, 10, 40, 10),
+            ui.Paint()..color = const ui.Color(0xFF000000));
+        final picture = recorder.endRecording();
+        final image = await picture.toImage(40, 20);
+        final raw = await image.toByteData(format: ui.ImageByteFormat.png);
+        expect(raw, isNotNull);
+
+        final flat = await flattenOnWhite(raw!.buffer.asUint8List());
+        final codec = await ui.instantiateImageCodec(flat);
+        final decoded = (await codec.getNextFrame()).image;
+        final pixels =
+            await decoded.toByteData(format: ui.ImageByteFormat.rawRgba);
+        final bytes = pixels!.buffer.asUint8List();
+
+        int at(int x, int y) => (y * 40 + x) * 4;
+        final unpainted = at(5, 5);
+        expect(bytes.sublist(unpainted, unpainted + 4), [255, 255, 255, 255],
+            reason: 'unpainted is white paper, opaque');
+        final painted = at(5, 15);
+        expect(bytes.sublist(painted, painted + 4), [0, 0, 0, 255],
+            reason: 'what the document did paint stays as it was');
+      });
+    });
+
+    test('the reader puts white paper behind the page as well', () {
+      expect(reader, contains('ColoredBox('));
+      expect(reader, contains('color: Colors.white'));
+    });
+
+    test('a saved picture is flattened the same way the screen is', () {
+      final images = File('lib/pdf_images.dart').readAsStringSync();
+      expect(images, contains('return flattenOnWhite(await raster.toPng());'));
+      expect(reader, contains('render: (page) => source.pagePng(page)'));
     });
   });
 

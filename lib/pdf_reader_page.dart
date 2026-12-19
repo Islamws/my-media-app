@@ -366,11 +366,16 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
     final bytes = _drawn[page];
     final picture = bytes == null
         ? _waitingPage(page)
-        : Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            filterQuality: FilterQuality.medium,
+        // The paper is white under the page, so an area the document never
+        // paints can only ever be white, never the black of the screen.
+        : ColoredBox(
+            color: Colors.white,
+            child: Image.memory(
+              bytes,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              filterQuality: FilterQuality.medium,
+            ),
           );
     return InteractiveViewer(
       transformationController: page == _page ? _zoom : null,

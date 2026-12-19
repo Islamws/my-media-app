@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:printing/printing.dart';
 
@@ -92,13 +93,13 @@ class PdfSource {
   }
 
   /// The page as PNG bytes, drawn at [dpi] or at the size chosen for this
-  /// document.
+  /// document, flattened onto white paper.
   Future<Uint8List> pagePng(int page, {double? dpi}) async {
     final use = dpi ?? await _pageDpi();
     final stream = Printing.raster(bytes, pages: [page - 1], dpi: use);
     await for (final raster in stream) {
       // PngPdfRaster hands back the bytes the phone already encoded.
-      return raster.toPng();
+      return flattenOnWhite(await raster.toPng());
     }
     throw FormatException('page $page did not render');
   }
@@ -126,6 +127,47 @@ class PdfSource {
     }
     if (dpi < 48) dpi = 48;
     return _dpi = dpi;
+  }
+}
+
+/// Puts the page on white paper.
+///
+/// The phone's renderer draws a page onto a bitmap it never clears, and most
+/// PDFs paint no background at all: every area the document leaves empty comes
+/// back transparent. Transparent shows as black, which turns a form's blank
+/// cells and header bars into black rectangles. Flattening onto white gives him
+/// white paper with black text, in day mode and in the saved picture alike.
+Future<Uint8List> flattenOnWhite(Uint8List png) async {
+  final codec = await ui.instantiateImageCodec(png);
+  final image = (await codec.getNextFrame()).image;
+  try {
+    final width = image.width;
+    final height = image.height;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
+    canvas.drawImage(image, ui.Offset.zero, ui.Paint());
+    final picture = recorder.endRecording();
+    try {
+      final flat = await picture.toImage(width, height);
+      try {
+        final data = await flat.toByteData(format: ui.ImageByteFormat.png);
+        return data == null ? png : data.buffer.asUint8List();
+      } finally {
+        flat.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
+  } catch (_) {
+    // A page that will not decode is better left as it came than lost.
+    return png;
+  } finally {
+    image.dispose();
+    codec.dispose();
   }
 }
 
