@@ -775,12 +775,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             : PathTitle(top: 'Video  ·  ${videoLibrary.files.length} videos', main: 'Folders'),
         actions: [
           const ReportAction(),
-          IconButton(
-            icon: const Icon(Icons.search),
-            tooltip: 'Search everything',
-            onPressed: () => openGlobalSearch(context,
-                folder: inFolder ? openFolder : null),
-          ),
           if (inFolder)
             IconButton(
               icon: Icon(_selecting ? Icons.check_box : Icons.check_box_outlined),
@@ -799,6 +793,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             icon: const Icon(Icons.more_vert),
             onSelected: (v) {
               switch (v) {
+                case 'search':
+                  openGlobalSearch(context, folder: inFolder ? openFolder : null);
                 case 'folder':
                   showVideoFolderActions(context, openFolder!,
                       onChanged: (to) => setState(() => openFolder = to));
@@ -815,30 +811,33 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               }
             },
             itemBuilder: (_) => [
-              if (inFolder)
-                const PopupMenuItem(
-                    value: 'folder',
-                    child: ListTile(
-                        leading: Icon(Icons.folder_outlined),
-                        title: Text('Folder options'))),
+              PopupMenuItem(
+                  value: 'search',
+                  child: ListTile(
+                      leading: Icon(Icons.search), title: Text('Search'))),
               const PopupMenuItem(
                   value: 'editor',
                   child: ListTile(
-                      leading: Icon(Icons.movie_edit),
-                      title: Text('Video editor'))),
-              const PopupMenuItem(
-                  value: 'view',
-                  child: ListTile(
-                      leading: Icon(Icons.tune), title: Text('View & sort'))),
+                      leading: Icon(Icons.movie_edit), title: Text('Editor'))),
               const PopupMenuItem(
                   value: 'look',
                   child: ListTile(
                       leading: Icon(Icons.palette_outlined),
                       title: Text('Appearance'))),
               const PopupMenuItem(
+                  value: 'view',
+                  child: ListTile(leading: Icon(Icons.tune), title: Text('View'))),
+              const PopupMenuItem(
                   value: 'rescan',
                   child: ListTile(
                       leading: Icon(Icons.refresh), title: Text('Rescan'))),
+              // The folder's own actions stay, at the end, and only inside one.
+              if (inFolder)
+                const PopupMenuItem(
+                    value: 'folder',
+                    child: ListTile(
+                        leading: Icon(Icons.folder_outlined),
+                        title: Text('Folder'))),
             ],
           ),
         ],

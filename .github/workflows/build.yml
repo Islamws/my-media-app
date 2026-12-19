@@ -153,6 +153,8 @@ jobs:
         run: flutter test test/photos_menus_test.dart
       - name: Music menu
         run: flutter test test/music_menu_test.dart
+      - name: Video menu
+        run: flutter test test/video_menu_test.dart
       - name: Editor zoom
         run: flutter test test/editor_zoom_test.dart
       - name: Photo viewer scrolling

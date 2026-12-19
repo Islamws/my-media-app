@@ -10,12 +10,12 @@ void main() {
   final photos = File('lib/photos_page.dart').readAsStringSync();
   final files = File('lib/file_manager_page.dart').readAsStringSync();
 
-  test('Videos has a select toggle beside search', () {
+  test('Videos has a select toggle in its top bar', () {
     expect(videos, contains("tooltip: _selecting ? 'Stop selecting' : 'Select'"));
     expect(videos, contains('bool _selecting = false;'));
-    expect(videos.indexOf("tooltip: 'Search everything'"),
-        lessThan(videos.indexOf("tooltip: _selecting ? 'Stop selecting' : 'Select'")),
-        reason: 'the toggle sits next to the search icon');
+    // Search moved into the menu, so the toggle is the only button beside the
+    // dots while a folder is open.
+    expect(videos, contains('actions: [\n          const ReportAction(),\n          if (inFolder)'));
     expect(videos, contains('inFolder && (_selecting || _sel.isNotEmpty)'),
         reason: 'the count bar shows as soon as selection mode starts');
   });
