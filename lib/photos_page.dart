@@ -472,28 +472,26 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         const GlassMenuItem('search', 'Search', icon: Icons.search),
         GlassMenuItem('sort', 'Sort',
             icon: Icons.sort, detail: sortLabel(_albumSort)),
+        const GlassMenuItem('collage', 'Collage',
+            icon: Icons.auto_awesome_mosaic_outlined),
+        const GlassMenuItem('look', 'Appearance', icon: Icons.palette_outlined),
         GlassMenuItem('view', 'View',
             icon: Icons.tune,
             detail:
                 '${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'} · ${(photoView.size * 100).round()}%'),
-        const GlassMenuItem('collage', 'Collage',
-            icon: Icons.auto_awesome_mosaic_outlined),
         const GlassMenuItem.divider(),
-        const GlassMenuItem('favourites', 'Favourites', icon: Icons.star_border),
-        const GlassMenuItem('private', 'Private', icon: Icons.lock_outline),
-        const GlassMenuItem('hiddenPhotos', 'Hidden',
-            icon: Icons.visibility_off_outlined),
-        GlassMenuItem('hidden', 'Show hidden',
-            icon: Icons.visibility_outlined, checked: _showHidden),
         const GlassMenuItem('rescan', 'Rescan', icon: Icons.refresh),
-        const GlassMenuItem.divider(),
         const GlassMenuItem('bin', 'Bin', icon: Icons.delete_sweep_outlined),
-        const GlassMenuItem('storage', 'Storage', icon: Icons.storage),
+        GlassMenuItem('hidden', 'Show',
+            icon: Icons.visibility_outlined, checked: _showHidden),
+        const GlassMenuItem('favourites', 'Favorites', icon: Icons.star_border),
+        const GlassMenuItem('private', 'Private', icon: Icons.lock_outline),
+        const GlassMenuItem.divider(),
+        const GlassMenuItem('report', 'Report', icon: Icons.bug_report_outlined),
         const GlassMenuItem('backup', 'Backup', icon: Icons.save_alt),
         const GlassMenuItem('restore', 'Restore',
             icon: Icons.settings_backup_restore),
-        const GlassMenuItem('report', 'Report', icon: Icons.bug_report_outlined),
-        const GlassMenuItem('look', 'Appearance', icon: Icons.palette_outlined),
+        const GlassMenuItem.divider(),
         const GlassMenuItem('about', 'About', icon: Icons.info_outline),
       ];
 
@@ -514,8 +512,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         // The pictures in the private folder, after the fingerprint.
         await openPrivateFolder(context, photosOnly: true);
         if (mounted) setState(() {});
-      case 'hiddenPhotos':
-        HiddenPhotosPage.open(context, onUnhidden: photoLibrary.add);
       case 'hidden':
         setState(() => _showHidden = !_showHidden);
       case 'rescan':

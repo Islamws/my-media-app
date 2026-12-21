@@ -97,28 +97,26 @@ void main() {
       ]) {
         expect(photos, isNot(contains(gone)), reason: 'still there: $gone');
       }
-      for (final short in ["'Wallpaper'", "'PDF'", "'Favourite'", "'Note'", "'Swipe'", "'Open with'", "'Show hidden'", "'Hidden'", "'View'", "'Sort'"]) {
+      for (final short in ["'Wallpaper'", "'PDF'", "'Favourite'", "'Note'", "'Swipe'", "'Open with'", "'Show'", "'View'", "'Sort'"]) {
         expect(photos, contains(short), reason: short);
       }
     });
 
-    test('the page menu is as complete as the Files menu', () {
+    test('the page menu has the entries the owner chose', () {
       for (final entry in [
         "'Search'",
         "'Sort'",
-        "'View'",
         "'Collage'",
-        "'Favourites'",
-        "'Private'",
-        "'Hidden'",
-        "'Show hidden'",
+        "'Appearance'",
+        "'View'",
         "'Rescan'",
         "'Bin'",
-        "'Storage'",
+        "'Show'",
+        "'Favorites'",
+        "'Private'",
+        "'Report'",
         "'Backup'",
         "'Restore'",
-        "'Report'",
-        "'Appearance'",
         "'About'",
       ]) {
         expect(photos, contains(entry), reason: entry);

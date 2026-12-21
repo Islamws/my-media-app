@@ -1059,11 +1059,10 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             }
           },
           itemBuilder: (_) => [
-            PopupMenuItem(
-                value: 'view',
-                child: ListTile(
-                    leading: Icon(_grid ? Icons.view_list : Icons.grid_view),
-                    title: Text(_grid ? 'List view' : 'Grid view'))),
+            // The order and names the owner chose.
+            const PopupMenuItem(
+                value: 'search',
+                child: ListTile(leading: Icon(Icons.search), title: Text('Search'))),
             PopupMenuItem(
                 value: 'sort',
                 child: ListTile(
@@ -1071,18 +1070,33 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     title: const Text('Sort'),
                     trailing: Text(sortLabel(_sort),
                         style: Theme.of(context).textTheme.bodySmall))),
-            const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New folder'))),
-            const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Storage analyzer'))),
-            const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Recycle Bin'))),
             const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
+            PopupMenuItem(
+                value: 'view',
+                child: ListTile(
+                    leading: Icon(_grid ? Icons.grid_view : Icons.view_list),
+                    title: const Text('View'),
+                    trailing: Text(_grid ? 'Grid' : 'List',
+                        style: Theme.of(context).textTheme.bodySmall))),
+            const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New'))),
+            const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Bin'))),
             // Same leading icon slot as the rows around it, so the label lines
             // up with theirs, and the tick at the far right when it is on.
             PopupMenuItem(
                 value: 'hidden',
                 child: ListTile(
                     leading: const Icon(Icons.visibility_outlined),
-                    title: const Text('Show hidden files'),
+                    title: const Text('Show'),
                     trailing: _showHidden ? const Icon(Icons.check) : null)),
+            const PopupMenuItem(
+                value: 'favourites',
+                child: ListTile(
+                    leading: Icon(Icons.star_border), title: Text('Favorites'))),
+            const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Analyzer'))),
+            const PopupMenuItem(
+                value: 'private',
+                child: ListTile(
+                    leading: Icon(Icons.lock_outline), title: Text('Private'))),
             PopupMenuItem(
                 value: 'report',
                 child: ListTile(
@@ -1090,28 +1104,14 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     title: const Text('Report'),
                     trailing: _showReport ? const Icon(Icons.check) : null)),
             const PopupMenuItem(
-                value: 'search',
-                child: ListTile(
-                    leading: Icon(Icons.search), title: Text('Search everything'))),
-            const PopupMenuItem(
-                value: 'favourites',
-                child: ListTile(
-                    leading: Icon(Icons.star_border), title: Text('Favourites'))),
-            const PopupMenuItem(
-                value: 'private',
-                child: ListTile(
-                    leading: Icon(Icons.lock_outline),
-                    title: Text('Private folder'))),
-            const PopupMenuItem(
                 value: 'backup',
                 child: ListTile(
-                    leading: Icon(Icons.save_alt),
-                    title: Text('Back up settings & playlists'))),
+                    leading: Icon(Icons.save_alt), title: Text('Backup'))),
             const PopupMenuItem(
                 value: 'restore',
                 child: ListTile(
                     leading: Icon(Icons.settings_backup_restore),
-                    title: Text('Restore from a backup'))),
+                    title: Text('Restore'))),
             const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
           ],
         ),
