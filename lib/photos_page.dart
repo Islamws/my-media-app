@@ -1677,8 +1677,16 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     await favourites.load();
     if (!mounted) return;
     final hasNote = photoNotes.of(path) != null;
+    // Opens from the More button: in the bottom right corner, just above the
+    // bar, rather than over the middle of the photo.
+    final bottom = MediaQuery.paddingOf(context).bottom +
+        FloatingNavBar.insets.vertical +
+        FloatingNavBar.height +
+        8;
     final v = await showGlassMenu<String>(
       context: context,
+      alignment: Alignment.bottomRight,
+      margin: EdgeInsets.fromLTRB(24, 48, 16, bottom),
       builder: (ctx) => Column(mainAxisSize: MainAxisSize.min, children: [
         // One word a line. A row that is a switch says what it is set to on
         // its second line, so its name stays a single word.

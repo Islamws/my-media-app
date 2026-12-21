@@ -392,14 +392,31 @@ Future<T?> showGlassMenu<T>({
   String? title,
   bool gather = true,
   double maxWidth = 340,
+  Alignment alignment = Alignment.center,
+  EdgeInsets? margin,
 }) {
   final size = MediaQuery.sizeOf(context);
+  final centred = alignment == Alignment.center;
   return showGeneralDialog<T>(
     context: context,
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black.withValues(alpha: 0.35),
     transitionDuration: const Duration(milliseconds: 140),
+    // A menu opened from a button grows out of that corner, the way a popup
+    // menu does; a centred one only fades.
+    transitionBuilder: (ctx, animation, _, child) {
+      final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
+      if (centred) return FadeTransition(opacity: curved, child: child);
+      return FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          alignment: alignment,
+          scale: Tween(begin: 0.85, end: 1.0).animate(curved),
+          child: child,
+        ),
+      );
+    },
     pageBuilder: (ctx, _, __) {
       Widget content = Column(
         mainAxisSize: MainAxisSize.min,
@@ -416,9 +433,10 @@ Future<T?> showGlassMenu<T>({
       );
       // As wide as its longest line, never wider than the room it has.
       if (gather) content = IntrinsicWidth(child: content);
-      return Center(
+      return Align(
+        alignment: alignment,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+          padding: margin ?? const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
           child: ConstrainedBox(
             constraints: BoxConstraints(
                 maxWidth: maxWidth, maxHeight: size.height * 0.72),
