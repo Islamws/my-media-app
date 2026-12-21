@@ -11,7 +11,7 @@ void main() {
 
   test('the version is derived from the build number, not typed in', () {
     expect(workflow, contains('name: Set the release version'));
-    expect(workflow, contains(r'if [ "$n" -ge 300 ]; then v=2.0; else v=1.0.0; fi'));
+    expect(workflow, contains(r'if [ "$n" -ge 300 ]; then v=2.0.0; else v=1.0.0; fi'));
     expect(workflow, contains(r"version: {v}+{n}"));
   });
 

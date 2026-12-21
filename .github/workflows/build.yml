@@ -227,11 +227,11 @@ jobs:
         run: flutter test test/player_tap_test.dart
       # The release version follows the build number, so a failed or skipped
       # run at 300 cannot leave a later build on version 1: everything from
-      # 300 up is 2.0, everything below stays 1.0.0.
+      # 300 up is 2.0.0, everything below stays 1.0.0.
       - name: Set the release version
         run: |
           n=${{ github.run_number }}
-          if [ "$n" -ge 300 ]; then v=2.0; else v=1.0.0; fi
+          if [ "$n" -ge 300 ]; then v=2.0.0; else v=1.0.0; fi
           python3 - "$v" "$n" <<'PY'
           import re, sys
           v, n = sys.argv[1], sys.argv[2]
@@ -320,7 +320,7 @@ jobs:
           name=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='[^']*' versionCode='([^']*)' versionName='([^']*)'.*/\2/p")
           code=$(printf '%s\n' "$badging" | sed -nE "s/^package: name='[^']*' versionCode='([^']*)' versionName='([^']*)'.*/\1/p")
           n=${{ github.run_number }}
-          if [ "$n" -ge 300 ]; then want=2.0; else want=1.0.0; fi
+          if [ "$n" -ge 300 ]; then want=2.0.0; else want=1.0.0; fi
           echo "packaged versionName=$name versionCode=$code (run $n, expected $want / $n)"
           if [ "$name" != "$want" ]; then
             echo "The APK says version $name but build $n must be $want." >&2
