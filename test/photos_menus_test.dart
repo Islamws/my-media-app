@@ -40,10 +40,18 @@ void main() {
     test('the centred card is rounded on all four corners and gathered', () {
       final body = glass.substring(glass.indexOf('Future<T?> showGlassMenu<T>('));
       expect(body, contains('allCorners: true'));
-      expect(body, contains('Center('));
+      expect(body, contains('Alignment alignment = Alignment.center'),
+          reason: 'centred unless a caller asks for a corner');
+      expect(body, contains('Align('));
       expect(body, contains('IntrinsicWidth('));
       expect(glass, contains('class GlassMenuRow'));
       expect(body, isNot(contains('showModalBottomSheet')));
+    });
+
+    test('the viewer\'s More menu opens from its corner above the bar', () {
+      final more = photos.substring(photos.indexOf('Future<void> _more('));
+      expect(more.substring(0, more.indexOf('builder:')),
+          contains('alignment: Alignment.bottomRight'));
     });
 
     test('the sort and view menus still open as the centred card', () {
