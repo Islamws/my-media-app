@@ -2,8 +2,10 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
-import 'file_ops.dart' show copyInto, isInside, moveInto, uniquePath;
+import 'file_ops.dart'
+    show TransferCancelled, TransferProgress, copyInto, isInside, moveInto, sizeOf, uniquePath;
 import 'library.dart' show baseName;
+import 'transfer_window.dart';
 
 /// Files taken with Cut or Copy, waiting for a folder to be pasted into. One
 /// clipboard for the whole app, so a file copied in Documents can be pasted in
@@ -41,13 +43,31 @@ class PasteReport {
 
 /// Pastes the clipboard into [destDir]. Never overwrites without asking, never
 /// loses a file: a cut removes its original only after the copy has landed.
+///
+/// With [progress], the sizes are added up first and every byte is counted
+/// as it goes, and a Stop there ends the paste after removing the half-done
+/// item: what was pasted before it stays, its original is untouched.
 Future<PasteReport> pasteClipboardInto(
-    BuildContext context, String destDir) async {
+    BuildContext context, String destDir, {TransferProgress? progress}) async {
   final clip = fileClipboard.value;
   final report = PasteReport();
   if (clip == null) return report;
 
+  if (progress != null) {
+    var bytes = 0, files = 0;
+    for (final src in clip.paths) {
+      final (b, f) = await sizeOf(src);
+      bytes += b;
+      files += f;
+    }
+    progress.start(bytes, files);
+  }
+
   for (final src in clip.paths) {
+    if (progress?.cancelled ?? false) {
+      report.notes.add('Stopped before ${baseName(src)}');
+      break;
+    }
     if (!context.mounted) return report;
     if (FileSystemEntity.typeSync(src, followLinks: false) ==
         FileSystemEntityType.notFound) {
@@ -83,12 +103,15 @@ Future<PasteReport> pasteClipboardInto(
     try {
       if (clip.cut) {
         // moveInto copies then deletes, so a failure leaves the original.
-        await moveInto(src, destDir);
+        await moveInto(src, destDir, progress: progress);
       } else {
-        await copyInto(src, destDir);
+        await copyInto(src, destDir, progress: progress);
       }
       report.pasted.add(target);
       report.pairs.add(MapEntry(src, target));
+    } on TransferCancelled {
+      report.notes.add('Stopped at ${baseName(src)}');
+      break;
     } on FileSystemException catch (e) {
       report.notes.add('${baseName(src)}: ${e.message}');
     } catch (e) {
@@ -98,6 +121,18 @@ Future<PasteReport> pasteClipboardInto(
 
   if (clip.cut) clearClipboard();
   return report;
+}
+
+/// Pastes behind the transfer window: size, percent, speed, time left, Stop.
+Future<PasteReport> pasteWithProgress(BuildContext context, String destDir) {
+  final clip = fileClipboard.value;
+  final progress = TransferProgress(move: clip?.cut ?? false);
+  return TransferWindow.run(
+    context,
+    progress,
+    () => pasteClipboardInto(context, destDir, progress: progress),
+    into: baseName(destDir),
+  ).whenComplete(progress.dispose);
 }
 
 enum _NameAnswer { replace, keepBoth }

@@ -285,8 +285,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       ),
     );
     if (dest == null || !mounted) return;
-    final report = await _busy(clip.cut ? 'Moving...' : 'Copying...',
-        () => pasteClipboardInto(context, dest));
+    final report = await pasteWithProgress(context, dest);
     if (!mounted) return;
     setState(() {});
     await _scan();
