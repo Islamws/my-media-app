@@ -585,14 +585,13 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   Future<void> _paste() async {
     final clip = _clip;
     if (clip == null) return;
-    final report = await _busy(clip.cut ? 'Moving...' : 'Copying...',
-        () => pasteClipboardInto(context, _dir));
+    final report = await pasteWithProgress(context, _dir);
     if (!mounted) return;
     setState(() {});
     await _load(keepScroll: true);
     final verb = clip.cut ? 'moved' : 'copied';
-    final done = report?.pasted.length ?? 0;
-    final notes = report?.notes ?? const <String>[];
+    final done = report.pasted.length;
+    final notes = report.notes;
     // Nothing landed: the clipboard must not keep holding a cut, or the files
     // stay dimmed for a move that never happened.
     if (done == 0) clearClipboard();
@@ -631,14 +630,14 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   Future<void> _dropInto(String dir, List<String> paths) async {
     if (paths.isEmpty) return;
     clipFiles(paths, cut: true);
-    final report = await _busy('Moving...', () => pasteClipboardInto(context, dir));
+    final report = await pasteWithProgress(context, dir);
     if (!mounted) return;
     setState(() {
-      if ((report?.pasted.isNotEmpty ?? false)) _leaveSelection();
+      if (report.pasted.isNotEmpty) _leaveSelection();
     });
     await _load(keepScroll: true);
-    final done = report?.pasted.length ?? 0;
-    final notes = report?.notes ?? const <String>[];
+    final done = report.pasted.length;
+    final notes = report.notes;
     _snack(notes.isEmpty
         ? '$done item(s) moved into ${baseName(dir)}'
         : '$done moved, ${notes.length} not: ${notes.first}',

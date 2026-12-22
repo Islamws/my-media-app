@@ -100,7 +100,11 @@ void main() {
     await gesture.moveTo(tester.getCenter(find.text('two')));
     await tester.pump(const Duration(milliseconds: 50));
     await gesture.up();
-    await settle(tester);
+    // The move first adds up the size for the transfer window, so it takes a
+    // few more turns of the real clock than a bare rename.
+    for (var i = 0; i < 10 && !File('${root.path}/two/a.txt').existsSync(); i++) {
+      await settle(tester);
+    }
     await settle(tester);
 
     expect(File('${root.path}/two/a.txt').existsSync(), isTrue,
