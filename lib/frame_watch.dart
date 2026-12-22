@@ -23,6 +23,8 @@ class FrameWatch with WidgetsBindingObserver {
   bool _stuck = false;
   DateTime? _stuckAt;
   bool _foreground = true;
+  DateTime? _resumedAt;
+  Timer? _resumeCheck;
 
   FrameWatch({
     this.quiet = const Duration(seconds: 10),
@@ -43,6 +45,7 @@ class FrameWatch with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) _cameBack();
     if (!_foreground) {
       // The screen is off or another app is in front: not a frozen screen.
       _stuck = false;
@@ -51,7 +54,26 @@ class FrameWatch with WidgetsBindingObserver {
     }
   }
 
+  /// Back in front: a frame is forced at once, since a surface Android gave
+  /// back can stay black until something asks for one. If none has come
+  /// after three seconds it is asked for again, and the log says so.
+  void _cameBack() {
+    _resumedAt = DateTime.now();
+    SchedulerBinding.instance.scheduleForcedFrame();
+    _resumeCheck?.cancel();
+    _resumeCheck = Timer(const Duration(seconds: 3), () {
+      if (_resumedAt == null || !_foreground) return;
+      DebugLog.add('screen: nothing drawn 3s after coming back '
+          '(${_clock(_resumedAt!)}), asking again');
+      SchedulerBinding.instance.scheduleForcedFrame();
+    });
+  }
+
   void _drew() {
+    if (_resumedAt != null) {
+      _resumedAt = null;
+      _resumeCheck?.cancel();
+    }
     final asked = _asked;
     if (asked == null) return;
     _asked = null;
@@ -85,6 +107,7 @@ class FrameWatch with WidgetsBindingObserver {
 
   void dispose() {
     _timer?.cancel();
+    _resumeCheck?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (identical(_instance, this)) _instance = null;
   }
