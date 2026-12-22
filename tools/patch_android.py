@@ -19,6 +19,7 @@ perms = '''
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <uses-permission android:name="android.permission.WRITE_SETTINGS"/>
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
     <uses-permission android:name="android.permission.SET_WALLPAPER"/>
@@ -1085,6 +1086,11 @@ __OPEN_WITH_MIMES__
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/office-pdf")
             .setMethodCallHandler { call, result -> officePdf.handle(call, result) }
 
+        // Self-updater: verifies package name, versionCode, and signing key before install.
+        val appUpdater = AppUpdater(this)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/updater")
+            .setMethodCallHandler { call, result -> appUpdater.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -1527,6 +1533,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'office_pdf.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'OfficePdf.kt'), 'w', encoding='utf-8').write(src)
     print('added OfficePdf.kt')
+    src = open(os.path.join(here, 'app_updater.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'AppUpdater.kt'), 'w', encoding='utf-8').write(src)
+    print('added AppUpdater.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
