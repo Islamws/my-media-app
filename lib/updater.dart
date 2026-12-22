@@ -15,6 +15,8 @@ class MedioraRelease {
 
   const MedioraRelease({required this.build, required this.url});
 
+  /// The same rule CI uses in "Set the release version" (build.yml); a test
+  /// reads the workflow so the two cannot drift apart.
   String get versionLabel => build >= 300 ? '2.0.0' : '1.0.0';
 }
 
@@ -80,6 +82,72 @@ class AppUpdater {
   static bool isNewer(int currentBuild, MedioraRelease? release) =>
       release != null && release.build > currentBuild;
 
+  /// Where the time of the last automatic check is kept, as an ISO string.
+  static Future<File> _stampFile() async =>
+      File('${(await getApplicationSupportDirectory()).path}/update_checked_at');
+
+  static Future<DateTime?> _lastCheck() async {
+    try {
+      final f = await _stampFile();
+      if (!await f.exists()) return null;
+      return DateTime.tryParse((await f.readAsString()).trim());
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static Future<void> _stamp(DateTime when) async {
+    try {
+      await (await _stampFile()).writeAsString(when.toUtc().toIso8601String());
+    } catch (_) {}
+  }
+
+  /// The folder downloaded updates go to.
+  static Future<Directory> _updateDir() async =>
+      Directory('${(await getTemporaryDirectory()).path}/update');
+
+  /// Deletes every downloaded update except [keep]: once Android has
+  /// installed one it is never needed again, and each is some 40 MB.
+  static Future<void> clearDownloads({String? keep}) async {
+    try {
+      final dir = await _updateDir();
+      if (!await dir.exists()) return;
+      await for (final e in dir.list()) {
+        if (e is File && e.path != keep) {
+          await e.delete().catchError((_) => e);
+        }
+      }
+    } catch (_) {}
+  }
+
+  static bool _backgroundRan = false;
+
+  /// Once a launch, at most every 12 hours: looks for a newer build without
+  /// being asked and, if there is one, offers it in a snack bar. Clears the
+  /// updates downloaded before, since the app is running on whatever they were.
+  static Future<void> checkInBackground(BuildContext context) async {
+    if (_backgroundRan) return;
+    _backgroundRan = true;
+    await clearDownloads();
+    final now = DateTime.now().toUtc();
+    if (!isDue(await _lastCheck(), now)) return;
+    await _stamp(now);
+    final release = await checkForUpdate();
+    if (release == null || !context.mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text('Mediora ${release.versionLabel} (build ${release.build}) is ready'),
+        duration: const Duration(seconds: 8),
+        action: SnackBarAction(
+          label: 'Update',
+          onPressed: () {
+            if (context.mounted) checkAndPrompt(context);
+          },
+        ),
+      ),
+    );
+  }
+
   static bool isDue(DateTime? lastCheck, DateTime now) {
     if (lastCheck == null) return true;
     final diff = now.difference(lastCheck);
@@ -121,12 +189,12 @@ class AppUpdater {
     MedioraRelease release, {
     void Function(double? progress)? onProgress,
   }) async {
-    final baseDir = await getTemporaryDirectory();
-    final updateDir = Directory('${baseDir.path}/update');
+    final updateDir = await _updateDir();
     if (!await updateDir.exists()) {
       await updateDir.create(recursive: true);
     }
     final outFile = File('${updateDir.path}/Mediora-${release.build}.apk');
+    await clearDownloads(keep: outFile.path);
 
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
     try {
