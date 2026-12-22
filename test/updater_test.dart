@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:all_in_one/updater.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -65,5 +67,25 @@ void main() {
     expect(AppUpdater.isDue(now.subtract(const Duration(hours: 6)), now), isFalse);
     expect(AppUpdater.isDue(now.subtract(const Duration(hours: 12)), now), isTrue);
     expect(AppUpdater.isDue(now.add(const Duration(minutes: 5)), now), isTrue);
+  });
+
+  test('the label follows the version rule CI builds with', () {
+    final workflow = File('.github/workflows/build.yml').readAsStringSync();
+    final rule = RegExp(r'if \[ "\$n" -ge (\d+) \]; then v=([\d.]+); else v=([\d.]+); fi')
+        .firstMatch(workflow);
+    expect(rule, isNotNull, reason: 'the "Set the release version" rule');
+    final from = int.parse(rule!.group(1)!);
+    expect(MedioraRelease(build: from, url: 'https://x').versionLabel, rule.group(2));
+    expect(MedioraRelease(build: from - 1, url: 'https://x').versionLabel, rule.group(3));
+  });
+
+  test('the app looks for an update by itself, and clears old downloads', () {
+    final main = File('lib/main.dart').readAsStringSync();
+    expect(main, contains('AppUpdater.checkInBackground(context)'));
+    final updater = File('lib/updater.dart').readAsStringSync();
+    final check = updater.substring(updater.indexOf('static Future<void> checkInBackground('));
+    expect(check, contains('isDue('));
+    expect(check, contains('await clearDownloads()'));
+    expect(updater, contains('await clearDownloads(keep: outFile.path)'));
   });
 }

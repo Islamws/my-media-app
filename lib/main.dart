@@ -28,6 +28,7 @@ import 'perf_panel.dart';
 import 'activity_profile.dart';
 import 'home_widget.dart';
 import 'diagnostics.dart';
+import 'updater.dart';
 import 'launch_guard.dart';
 import 'startup.dart';
 import 'frame_watch.dart';
@@ -293,6 +294,10 @@ class _HomeShellState extends State<HomeShell> {
       if (on) _askNotificationPermissionOnce();
     });
     _listenTimer = Timer.periodic(const Duration(seconds: 5), (_) => _trackMusic(seconds: 5));
+    // A newer build is looked for once the app has settled, never during launch.
+    _updateTimer = Timer(const Duration(seconds: 10), () {
+      if (mounted) AppUpdater.checkInBackground(context);
+    });
     TabOrder.load().then((order) {
       if (!mounted) return;
       setState(() {
@@ -304,6 +309,7 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   StreamSubscription<bool>? _playing;
+  Timer? _updateTimer;
   bool _notificationPermissionChecked = false;
 
   /// Ask for music notifications once on first playback, without opening Help.
@@ -318,6 +324,7 @@ class _HomeShellState extends State<HomeShell> {
     tabRequest.removeListener(_applyTabRequest);
     _playing?.cancel();
     _listenTimer?.cancel();
+    _updateTimer?.cancel();
     _mediaRefresh.dispose();
     musicNav.removeListener(_refresh);
     musicSelection.removeListener(_refresh);
