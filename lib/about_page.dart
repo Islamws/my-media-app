@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'glass_sheet.dart';
+import 'updater.dart';
 
 const _devName = 'إسلام وجيه عبدالحفيظ';
 const _devNameEn = 'Islam Wageeh Abdelhafiz';
@@ -231,6 +232,12 @@ class _AboutPageState extends State<AboutPage> {
 
           // More
           section('More', [
+            ListTile(
+              leading: const Icon(Icons.system_update_outlined),
+              title: const Text('Check for updates'),
+              subtitle: const Text('Verifies signature before installing'),
+              onTap: () => AppUpdater.checkAndPrompt(context),
+            ),
             ListTile(
               leading: const Icon(Icons.bug_report_outlined),
               title: const Text('Report a problem'),

@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -67,6 +69,8 @@ jobs:
         run: flutter test test/photos_paging_test.dart
       - name: One architecture in the APK
         run: flutter test test/apk_size_test.dart
+      - name: Self-updater checks and parses releases
+        run: flutter test test/updater_test.dart
       - name: Photos is a model and a view
         run: flutter test test/photos_split_test.dart
       - name: Music is a model and a view
@@ -344,3 +348,26 @@ jobs:
           gh release upload apk Mediora.apk mediora-apk.zip All-in-One.apk all-in-one-apk.zip --clobber
           gh release upload apk "Mediora-${{ github.run_number }}.apk" "mediora-${{ github.run_number }}.zip" --clobber
           gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download Mediora-${{ github.run_number }}.apk, or extract it from mediora-${{ github.run_number }}.zip before installing. The unnumbered Mediora.apk and mediora-apk.zip are the same files, kept for an old link." --title "Mediora - latest"
+
+      - name: Prune old release builds (keep latest 10)
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          json=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/apk")
+          keep=$(printf '%s' "$json" | jq -r '[.assets[].name | capture("^[Mm]ediora-(?<b>[0-9]+)\\.(apk|zip)$") | (.b | tonumber)] | unique | sort | reverse | .[:10] | .[]')
+          for name in $(printf '%s' "$json" | jq -r '.assets[].name'); do
+            case "$name" in
+              Mediora.apk|mediora-apk.zip|All-in-One.apk|all-in-one-apk.zip) continue ;;
+            esac
+            build=$(printf '%s' "$name" | sed -nE 's/^[Mm]ediora-([0-9]+)\.(apk|zip)$/\1/p')
+            if [ -z "$build" ]; then
+              continue
+            fi
+            if ! printf '%s\n' "$keep" | grep -qx "$build"; then
+              echo "Removing old asset: $name"
+              gh release delete-asset apk "$name" --yes || true
+            fi
+          done
