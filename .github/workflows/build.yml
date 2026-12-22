@@ -71,6 +71,10 @@ jobs:
         run: flutter test test/apk_size_test.dart
       - name: Self-updater checks and parses releases
         run: flutter test test/updater_test.dart
+      - name: Coming back to the app draws again
+        run: flutter test test/frame_watch_resume_test.dart
+      - name: Documents opens a PDF in the reader
+        run: flutter test test/documents_pdf_test.dart
       - name: Photos is a model and a view
         run: flutter test test/photos_split_test.dart
       - name: Music is a model and a view

@@ -15,6 +15,7 @@ import 'selection_bar.dart' show SelAction, BottomSelectionPill;
 import 'delete_flow.dart';
 import 'trash.dart';
 import 'glass_sheet.dart';
+import 'pdf_reader_page.dart';
 
 /// One tab on the Documents screen.
 class DocCategory {
@@ -191,6 +192,13 @@ class _DocumentsPageState extends State<DocumentsPage>
   }
 
   Future<void> _open(DocFile d) async {
+    // A PDF is read inside the app, as it is from any folder in Files. Handing
+    // it to Android's chooser offered Mediora itself, and Mediora drops a file
+    // that comes from its own provider, so picking it there opened nothing.
+    if (fileExt(d.path).toLowerCase() == 'pdf') {
+      await PdfReaderPage.open(context, d.path);
+      return;
+    }
     if (canPreviewOffice(d.path)) {
       await openOfficeFile(context, d.path);
       return;
@@ -199,6 +207,17 @@ class _DocumentsPageState extends State<DocumentsPage>
     if (!mounted) return;
     if (r.noApp) {
       _snack('No app on this phone can open ${fileExt(d.path).toUpperCase()} files');
+    } else if (r.done == false) {
+      _snack("Couldn't open: ${r.message}");
+    }
+  }
+
+  /// The chooser, for when he wants another app on purpose.
+  Future<void> _openElsewhere(DocFile d) async {
+    final r = await openAnyFile(d.path);
+    if (!mounted) return;
+    if (r.noApp) {
+      _snack('No other app on this phone can open ${fileExt(d.path).toUpperCase()} files');
     } else if (r.done == false) {
       _snack("Couldn't open: ${r.message}");
     }
@@ -304,6 +323,8 @@ class _DocumentsPageState extends State<DocumentsPage>
               ),
               const Divider(height: 1),
               item(Icons.open_in_new, 'Open', () => _open(d)),
+              if (fileExt(d.path).toLowerCase() == 'pdf')
+                item(Icons.apps, 'Open in another app', () => _openElsewhere(d)),
               if (sourceTypeOf(d.path) != null)
                 item(Icons.transform, 'Convert to images',
                     () => startConvert(context, d.path, onShowFolder: (f) => Navigator.of(context).pop(f))),
