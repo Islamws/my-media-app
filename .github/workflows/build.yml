@@ -71,6 +71,8 @@ jobs:
         run: flutter test test/apk_size_test.dart
       - name: Self-updater checks and parses releases
         run: flutter test test/updater_test.dart
+      - name: Dependencies come through the mirror first
+        run: flutter test test/maven_mirror_test.dart
       - name: Copy and move show their progress
         run: flutter test test/transfer_progress_test.dart
       - name: Coming back to the app draws again
@@ -251,6 +253,13 @@ jobs:
           open(path, 'w').write(text)
           PY
           grep -m1 '^version:' pubspec.yaml
+
+      # Maven Central answers bursts with 429s; Google's copy of it is asked
+      # first, so a build is not failed five times over for that.
+      - name: Download dependencies through the Maven Central mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp tools/maven_mirror.gradle ~/.gradle/init.d/maven_mirror.gradle
 
       - name: Build APK (with retries)
         run: |

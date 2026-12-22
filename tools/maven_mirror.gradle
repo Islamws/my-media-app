@@ -1,0 +1,41 @@
+// Google's copy of Maven Central, asked first. Maven Central answers bursts
+// with HTTP 429 (Too Many Requests), and Gradle then gives up on the whole
+// repository, so a build can fail five times in a row for nothing the code
+// did. Installed by CI as ~/.gradle/init.d/maven_mirror.gradle.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    // Runs before each settings file, so the mirror comes ahead of the
+    // repositories it lists: for plugins, and for the builds (Flutter's own
+    // Gradle plugin among them) that keep their repositories in settings.
+    settings.pluginManagement.repositories.maven {
+        name = 'MavenCentralMirror'
+        url = mirror
+    }
+    // Google's own repository next, for the Android plugin and its tools, so
+    // they are never looked up through the plugin portal (which sends them
+    // on to Maven Central, and the 429s). Then the portal itself: a settings
+    // file that lists no plugin repositories only gets it by default while
+    // nothing has been added, as Flutter's own Gradle plugin needs it.
+    settings.pluginManagement.repositories.google()
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    settings.dependencyResolutionManagement.repositories.maven {
+        name = 'MavenCentralMirror'
+        url = mirror
+    }
+}
+
+// The app's own projects list their repositories themselves. Included builds
+// are left alone: they refuse repositories added to a project.
+if (gradle.parent == null) {
+    allprojects {
+        buildscript.repositories.maven {
+            name = 'MavenCentralMirror'
+            url = mirror
+        }
+        repositories.maven {
+            name = 'MavenCentralMirror'
+            url = mirror
+        }
+    }
+}
