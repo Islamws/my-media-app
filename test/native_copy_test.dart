@@ -1,0 +1,97 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:all_in_one/file_ops.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// A file from a USB drive is copied by Android itself (plain 1 MB reads and
+/// writes), since reading the drive from Dart stalled and File.copy failed
+/// with "Cannot copy file to". The Dart side asks the channel, counts its
+/// progress, and tells it to stop on Cancel.
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const channel = MethodChannel('allinone/file-copy');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  late Directory root;
+  setUp(() => root = Directory.systemTemp.createTempSync('ncopy'));
+  tearDown(() {
+    messenger.setMockMethodCallHandler(channel, null);
+    root.deleteSync(recursive: true);
+  });
+
+  test('copyInto asks Android to copy and counts every byte', () async {
+    final calls = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'copy') {
+        final a = call.arguments as Map;
+        File(a['src'] as String).copySync(a['dst'] as String);
+        return true;
+      }
+      return 0;
+    });
+    final src = File('${root.path}/usb.mp4')..writeAsBytesSync(List.filled(5000, 1));
+    Directory('${root.path}/phone').createSync();
+    final p = TransferProgress(move: false)..start(5000, 1);
+    await copyInto(src.path, '${root.path}/phone', progress: p);
+    expect(calls, contains('copy'));
+    expect(p.doneBytes, 5000);
+    expect(p.doneFiles, 1);
+    expect(File('${root.path}/phone/usb.mp4').lengthSync(), 5000);
+  });
+
+  test('a failed Android copy is reported with its reason, nothing left behind', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'copy') {
+        throw PlatformException(code: 'copy', message: 'EIO (I/O error)');
+      }
+      return 0;
+    });
+    final src = File('${root.path}/usb.mp4')..writeAsBytesSync([1, 2, 3]);
+    Directory('${root.path}/phone').createSync();
+    final p = TransferProgress(move: false)..start(3, 1);
+    await expectLater(
+      copyInto(src.path, '${root.path}/phone', progress: p),
+      throwsA(isA<FileSystemException>()
+          .having((e) => e.message, 'message', contains('EIO'))),
+    );
+    expect(File('${root.path}/phone/usb.mp4').existsSync(), isFalse);
+    expect(src.existsSync(), isTrue);
+  });
+
+  test('Cancel tells Android to stop the copy', () async {
+    final calls = <String>[];
+    final hold = Completer<bool>();
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call.method);
+      if (call.method == 'copy') return hold.future;
+      if (call.method == 'cancel') {
+        hold.completeError(PlatformException(code: 'cancelled'));
+        return true;
+      }
+      return 0;
+    });
+    final src = File('${root.path}/usb.mp4')..writeAsBytesSync([1, 2, 3]);
+    Directory('${root.path}/phone').createSync();
+    final p = TransferProgress(move: false)..start(3, 1);
+    final copying = copyInto(src.path, '${root.path}/phone', progress: p);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    p.cancel();
+    await expectLater(copying, throwsA(isA<TransferCancelled>()));
+    expect(calls, contains('cancel'));
+    expect(src.existsSync(), isTrue);
+  });
+
+  test('the Android side is registered and copies with plain streams', () {
+    final patch = File('tools/patch_android.py').readAsStringSync();
+    expect(patch, contains('"allinone/file-copy"'));
+    expect(patch, contains("'file_copy.kt'"));
+    final kt = File('tools/file_copy.kt').readAsStringSync();
+    expect(kt, contains('FileInputStream(src)'));
+    expect(kt, contains('stopped.contains(id)'));
+    expect(kt, contains('dst.delete()'));
+  });
+}

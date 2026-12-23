@@ -1091,6 +1091,11 @@ __OPEN_WITH_MIMES__
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/updater")
             .setMethodCallHandler { call, result -> appUpdater.handle(call, result) }
 
+        // Files: copying a file with plain streams (a USB drive answers these).
+        val fileCopier = FileCopier()
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/file-copy")
+            .setMethodCallHandler { call, result -> fileCopier.handle(call, result) }
+
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
             .setMethodCallHandler { call, result ->
@@ -1536,6 +1541,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'app_updater.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'AppUpdater.kt'), 'w', encoding='utf-8').write(src)
     print('added AppUpdater.kt')
+    src = open(os.path.join(here, 'file_copy.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'FileCopier.kt'), 'w', encoding='utf-8').write(src)
+    print('added FileCopier.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
