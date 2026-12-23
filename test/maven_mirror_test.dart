@@ -30,6 +30,13 @@ void main() {
     expect(script, contains('dependencyResolutionManagement.repositories.maven'));
   });
 
+  test("Flutter's engine repository comes before Maven Central", () {
+    expect(script, contains('https://storage.googleapis.com/download.flutter.io'));
+    final projects = script.substring(script.indexOf('if (gradle.parent == null)'));
+    expect(projects.indexOf('url = flutterRepo'),
+        greaterThan(projects.indexOf('url = mirror')));
+  });
+
   test('included builds are not given project repositories', () {
     expect(script, contains('if (gradle.parent == null)'));
   });
