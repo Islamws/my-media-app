@@ -1,4 +1,5 @@
 import 'diagnostics.dart';
+import 'duplicates_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -171,6 +172,13 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
       appBar: AppBar(title: const Text('Storage'), actions: [
         const ReportAction(),
         IconButton(
+            onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (_) => DuplicatesPage(root: _root))),
+            icon: const Icon(Icons.content_copy_outlined),
+            tooltip: 'Find duplicate files'),
+        IconButton(
             onPressed: _loading ? null : () => _load(rescan: true),
             icon: const Icon(Icons.refresh),
             tooltip: 'Rescan storage'),
@@ -279,6 +287,14 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                     '${system > 0 ? ' Android and app data take the other ${_size(system)}.' : ''}'
                     '${scan.skipped > 0 ? ' ${scan.skipped} unreadable or linked entries skipped.' : ''}',
                     style: theme.textTheme.bodySmall?.copyWith(color: muted)),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                    onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                            builder: (_) => DuplicatesPage(root: _root))),
+                    icon: const Icon(Icons.content_copy_outlined),
+                    label: const Text('Find duplicate files')),
                 const SizedBox(height: 22),
                 SegmentedButton<int>(
                     showSelectedIcon: false,
