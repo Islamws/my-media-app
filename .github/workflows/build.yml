@@ -73,6 +73,8 @@ jobs:
         run: flutter test test/updater_test.dart
       - name: Dependencies come through the mirror first
         run: flutter test test/maven_mirror_test.dart
+      - name: A file is copied by Android itself
+        run: flutter test test/native_copy_test.dart
       - name: Copy and move show their progress
         run: flutter test test/transfer_progress_test.dart
       - name: Coming back to the app draws again

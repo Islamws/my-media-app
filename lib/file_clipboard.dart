@@ -113,7 +113,8 @@ Future<PasteReport> pasteClipboardInto(
       report.notes.add('Stopped at ${baseName(src)}');
       break;
     } on FileSystemException catch (e) {
-      report.notes.add('${baseName(src)}: ${e.message}');
+      final why = e.osError?.message;
+      report.notes.add('${baseName(src)}: ${e.message}${why == null || why.isEmpty ? '' : ' ($why)'}');
     } catch (e) {
       report.notes.add('${baseName(src)}: $e');
     }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import 'library.dart' show baseName;
 
@@ -216,21 +217,34 @@ Future<void> _copy(String src, String target, [TransferProgress? progress]) asyn
   }
 }
 
-/// Copies one file with the system's own copy, the one that has always
-/// worked from a USB drive, and counts the bytes by watching the new file
-/// grow. Reading the file piece by piece from Dart stalled on a USB drive
-/// after the first megabyte, and Stop then waited on it for ever.
+const _nativeCopy = MethodChannel('allinone/file-copy');
+int _copyIds = 0;
+
+/// Copies one file and counts its bytes for the transfer window.
 ///
-/// Stop leaves at once: the copy still running is let finish in the
-/// background and its file removed, so nothing half-written stays.
+/// On the phone the copy is Android's own: plain 1 MB reads and writes,
+/// which a USB drive answers. Reading the drive from Dart stalled after the
+/// first megabyte, and Dart's File.copy failed with "Cannot copy file to".
+/// Where there is no Android side (tests), File.copy does it.
+///
+/// Cancel leaves at once: the copy is told to stop, its half file is
+/// removed, and the original is untouched.
 Future<void> _copyFileWatched(
     String src, String target, TransferProgress progress) async {
   progress.beginFile(src);
+  final id = 'c${++_copyIds}';
   var counted = 0;
+  var native = true;
   final out = File(target);
+
   Future<void> look() async {
     try {
-      final now = await out.length();
+      final int now;
+      if (native) {
+        now = (await _nativeCopy.invokeMethod<int>('progress', {'id': id})) ?? counted;
+      } else {
+        now = await out.length();
+      }
       if (now > counted) {
         progress.addBytes(now - counted);
         counted = now;
@@ -238,11 +252,23 @@ Future<void> _copyFileWatched(
         progress.tick();
       }
     } catch (_) {
-      progress.tick(); // not created yet
+      progress.tick();
     }
   }
 
-  final copying = File(src).copy(target);
+  Future<void> run() async {
+    try {
+      await _nativeCopy.invokeMethod<bool>('copy', {'id': id, 'src': src, 'dst': target});
+    } on MissingPluginException {
+      native = false;
+      await File(src).copy(target);
+    } on PlatformException catch (e) {
+      if (e.code == 'cancelled') throw const TransferCancelled();
+      throw FileSystemException(e.message ?? 'The copy failed', src);
+    }
+  }
+
+  final copying = run();
   final watch = Timer.periodic(const Duration(milliseconds: 250), (_) => look());
   try {
     final stopped = await Future.any<bool>([
@@ -250,28 +276,31 @@ Future<void> _copyFileWatched(
       progress.whenCancelled.then((_) => true),
     ]);
     if (stopped) {
+      if (native) {
+        try {
+          await _nativeCopy.invokeMethod<bool>('cancel', {'id': id});
+        } catch (_) {}
+      }
       unawaited(copying.then<void>((_) {}, onError: (_) {}).whenComplete(() async {
         try {
           if (await out.exists()) await out.delete();
         } catch (_) {}
       }));
-      try {
-        if (await out.exists()) await out.delete();
-      } catch (_) {}
       progress.undo(counted, 0);
       throw const TransferCancelled();
     }
   } finally {
     watch.cancel();
   }
-  // The rest of the file, counted now that it has all landed.
   try {
     final size = await File(src).length();
     if (size > counted) progress.addBytes(size - counted);
   } catch (_) {}
-  try {
-    await out.setLastModified(await File(src).lastModified());
-  } catch (_) {}
+  if (!native) {
+    try {
+      await out.setLastModified(await File(src).lastModified());
+    } catch (_) {}
+  }
   progress.fileDone();
 }
 
