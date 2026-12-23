@@ -35,6 +35,7 @@ import 'frame_watch.dart';
 import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
 import 'glass_sheet.dart';
+import 'app_strings.dart';
 
 // The app has no window of its own until the first frame is drawn: what he
 // sees before that is the system's black launch background. So nothing here may
@@ -518,7 +519,20 @@ class _HomeShellState extends State<HomeShell> {
                 });
                 tabHome.go(next);
               },
-              items: [for (final id in visibleOrder) _spec(id).item],
+              // The bar speaks the phone's language: Arabic on an Arabic
+              // phone, English everywhere else. Only the labels change;
+              // the layout stays as it is until the screens follow.
+              items: [
+                for (final id in visibleOrder)
+                  NavItem(
+                    _spec(id).item.icon,
+                    _spec(id).item.selectedIcon,
+                    AppStrings.resolve(WidgetsBinding
+                                .instance.platformDispatcher.locale.languageCode)
+                            .tabLabel(id) ??
+                        _spec(id).item.label,
+                  )
+              ],
               // The bar slides out of the way; it is never replaced by a
               // button, so nothing about the page moves under his finger.
               collapsed: false,
