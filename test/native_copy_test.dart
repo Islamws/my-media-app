@@ -93,5 +93,7 @@ void main() {
     expect(kt, contains('FileInputStream(src)'));
     expect(kt, contains('stopped.contains(id)'));
     expect(kt, contains('dst.delete()'));
+    expect(kt, contains('READ_RETRIES'), reason: 'a dropped read is tried again');
+    expect(kt, contains('input.skip('), reason: 'from the byte it stopped at');
   });
 }
