@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -22,7 +23,9 @@ class TransferProgress extends ChangeNotifier {
   String current = '';
   final Stopwatch _clock = Stopwatch();
   bool _cancelled = false;
+  final Completer<void> _cancelSignal = Completer<void>();
   DateTime _lastNote = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastGrowth = DateTime.now();
 
   /// Recent (time, bytes) samples, so the speed follows what the drive is
   /// doing now rather than the average since the start.
@@ -31,6 +34,16 @@ class TransferProgress extends ChangeNotifier {
   TransferProgress({required this.move});
 
   bool get cancelled => _cancelled;
+
+  /// Completes the moment Stop is pressed, so a copy that is waiting on a
+  /// slow drive can be left at once instead of when the drive answers.
+  Future<void> get whenCancelled => _cancelSignal.future;
+
+  /// True when no byte has landed for a while: the drive is not answering.
+  bool get stalled =>
+      _clock.isRunning &&
+      !_cancelled &&
+      DateTime.now().difference(_lastGrowth) > const Duration(seconds: 8);
   Duration get elapsed => _clock.elapsed;
 
   /// 0..1, or null while nothing is known about the size.
@@ -62,14 +75,21 @@ class TransferProgress extends ChangeNotifier {
   void start(int bytes, int files) {
     totalBytes = bytes;
     totalFiles = files;
+    _lastGrowth = DateTime.now();
     _clock.start();
     notifyListeners();
   }
 
   void cancel() {
+    if (_cancelled) return;
     _cancelled = true;
+    if (!_cancelSignal.isCompleted) _cancelSignal.complete();
     notifyListeners();
   }
+
+  /// Redraws the window with nothing new, so the time and a stall show even
+  /// while the drive is silent.
+  void tick() => _note();
 
   void check() {
     if (_cancelled) throw const TransferCancelled();
@@ -81,6 +101,7 @@ class TransferProgress extends ChangeNotifier {
   }
 
   void addBytes(int n) {
+    if (n > 0) _lastGrowth = DateTime.now();
     doneBytes += n;
     _note();
   }
@@ -191,23 +212,67 @@ Future<void> _copy(String src, String target, [TransferProgress? progress]) asyn
   } else if (progress == null) {
     await File(src).copy(target);
   } else {
-    progress.beginFile(src);
-    final out = File(target).openWrite();
-    try {
-      await for (final chunk in File(src).openRead()) {
-        progress.check();
-        out.add(chunk);
-        progress.addBytes(chunk.length);
-      }
-      await out.flush();
-    } finally {
-      await out.close();
-    }
-    try {
-      await File(target).setLastModified(await File(src).lastModified());
-    } catch (_) {}
-    progress.fileDone();
+    await _copyFileWatched(src, target, progress);
   }
+}
+
+/// Copies one file with the system's own copy, the one that has always
+/// worked from a USB drive, and counts the bytes by watching the new file
+/// grow. Reading the file piece by piece from Dart stalled on a USB drive
+/// after the first megabyte, and Stop then waited on it for ever.
+///
+/// Stop leaves at once: the copy still running is let finish in the
+/// background and its file removed, so nothing half-written stays.
+Future<void> _copyFileWatched(
+    String src, String target, TransferProgress progress) async {
+  progress.beginFile(src);
+  var counted = 0;
+  final out = File(target);
+  Future<void> look() async {
+    try {
+      final now = await out.length();
+      if (now > counted) {
+        progress.addBytes(now - counted);
+        counted = now;
+      } else {
+        progress.tick();
+      }
+    } catch (_) {
+      progress.tick(); // not created yet
+    }
+  }
+
+  final copying = File(src).copy(target);
+  final watch = Timer.periodic(const Duration(milliseconds: 250), (_) => look());
+  try {
+    final stopped = await Future.any<bool>([
+      copying.then((_) => false),
+      progress.whenCancelled.then((_) => true),
+    ]);
+    if (stopped) {
+      unawaited(copying.then<void>((_) {}, onError: (_) {}).whenComplete(() async {
+        try {
+          if (await out.exists()) await out.delete();
+        } catch (_) {}
+      }));
+      try {
+        if (await out.exists()) await out.delete();
+      } catch (_) {}
+      progress.undo(counted, 0);
+      throw const TransferCancelled();
+    }
+  } finally {
+    watch.cancel();
+  }
+  // The rest of the file, counted now that it has all landed.
+  try {
+    final size = await File(src).length();
+    if (size > counted) progress.addBytes(size - counted);
+  } catch (_) {}
+  try {
+    await out.setLastModified(await File(src).lastModified());
+  } catch (_) {}
+  progress.fileDone();
 }
 
 /// Moves a file or a whole folder into [destDir]. Never overwrites.

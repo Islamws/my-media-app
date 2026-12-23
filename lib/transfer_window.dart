@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -60,10 +61,20 @@ class TransferWindow extends StatefulWidget {
         );
       },
     );
+    var open = true;
+    void close() {
+      if (open && nav.mounted) nav.pop();
+      open = false;
+    }
+
+    // Cancel always gets him out: if the job has not let go two seconds
+    // later, the window closes anyway and the job finishes on its own.
+    unawaited(progress.whenCancelled.then((_) =>
+        Future<void>.delayed(const Duration(seconds: 2), close)));
     try {
       return await job();
     } finally {
-      if (nav.mounted) nav.pop();
+      close();
     }
   }
 
@@ -197,23 +208,43 @@ class _TransferWindowState extends State<TransferWindow>
                                     : '${transferSize(p.speed.round())}/s',
                                 style: small),
                           ),
-                          Icon(left == null ? Icons.timer_outlined : Icons.hourglass_bottom,
+                          Icon(left == null || p.stalled ? Icons.timer_outlined : Icons.hourglass_bottom,
                               size: 15, color: scheme.onSurfaceVariant),
                           const SizedBox(width: 5),
                           Text(
-                              left == null
+                              left == null || p.stalled
                                   ? 'Elapsed ${transferTime(p.elapsed)}'
                                   : '${transferTime(left)} left',
                               style: small),
                         ],
                       ),
+                      AnimatedSize(
+                        duration: const Duration(milliseconds: 250),
+                        child: p.stalled
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 10),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.usb, size: 16, color: scheme.tertiary),
+                                    const SizedBox(width: 6),
+                                    Expanded(
+                                      child: Text(
+                                        'Waiting for the drive to answer… Cancel stops it safely.',
+                                        style: small.copyWith(color: scheme.tertiary),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : const SizedBox(width: double.infinity),
+                      ),
                       const SizedBox(height: 6),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: TextButton.icon(
+                        child: FilledButton.tonalIcon(
                           onPressed: stopping ? null : p.cancel,
-                          icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                          label: const Text('Stop'),
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          label: const Text('Cancel'),
                         ),
                       ),
                     ],
