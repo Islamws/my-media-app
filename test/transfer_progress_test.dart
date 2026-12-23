@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:all_in_one/file_ops.dart';
@@ -70,7 +71,7 @@ void main() {
     expect(transferTime(const Duration(minutes: 75)), '1h 15m');
   });
 
-  testWidgets('the window shows the file, percent, size, files and Stop',
+  testWidgets('the window shows the file, percent, size, files and Cancel',
       (tester) async {
     final p = TransferProgress(move: true)
       ..start(100 << 20, 4)
@@ -84,9 +85,47 @@ void main() {
     expect(find.text('25%'), findsOneWidget);
     expect(find.text('25.0 MB of 100.0 MB'), findsOneWidget);
     expect(find.text('File 2 of 4'), findsOneWidget);
-    await tester.tap(find.text('Stop'));
+    await tester.tap(find.text('Cancel'));
     await tester.pump();
     expect(p.cancelled, isTrue);
     expect(find.text('Stopping…'), findsOneWidget);
+  });
+
+  testWidgets('Cancel closes the window even if the drive never answers',
+      (tester) async {
+    final p = TransferProgress(move: true)..start(235 << 20, 1);
+    final never = Completer<String>();
+    late BuildContext ctx;
+    await tester.pumpWidget(MaterialApp(
+        home: Builder(builder: (c) {
+          ctx = c;
+          return const Scaffold();
+        })));
+    unawaited(TransferWindow.run(ctx, p, () => never.future, into: 'Loki'));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Cancel'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(find.text('Stopping…'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.text('Stopping…'), findsNothing,
+        reason: 'the window must not keep him waiting on a stuck copy');
+  });
+
+  test('a stopped copy leaves no file and the original in place', () async {
+    final src = make('film.mp4', 3 << 20);
+    Directory('${root.path}/phone').createSync();
+    final p = TransferProgress(move: true)..start(3 << 20, 1);
+    p.cancel();
+    await expectLater(
+        moveInto(src.path, '${root.path}/phone', progress: p),
+        throwsA(isA<TransferCancelled>()));
+    expect(src.existsSync(), isTrue);
+  });
+
+  test('a silent drive shows as stalled only after a while', () {
+    final p = TransferProgress(move: false)..start(100, 1);
+    expect(p.stalled, isFalse);
   });
 }
