@@ -25,6 +25,11 @@ class FileCopier {
     private val copied = ConcurrentHashMap<String, Long>()
     private val stopped = ConcurrentHashMap.newKeySet<String>()
 
+    private companion object {
+        /** Times a failed read is tried again before the copy gives up. */
+        const val READ_RETRIES = 4
+    }
+
     fun handle(call: MethodCall, result: MethodChannel.Result) {
         val id = call.argument<String>("id") ?: ""
         when (call.method) {
@@ -52,26 +57,55 @@ class FileCopier {
         var problem: String? = null
         var cancelled = false
         try {
-            FileInputStream(src).use { input ->
-                FileOutputStream(dst).use { output ->
-                    val buffer = ByteArray(1024 * 1024)
-                    var total = 0L
-                    while (true) {
+            FileOutputStream(dst).use { output ->
+                val buffer = ByteArray(1024 * 1024)
+                var total = 0L
+                var failures = 0
+                // A USB drive that drops for a moment answers a read with EIO.
+                // The file is opened again at the byte it stopped at, a few
+                // times with a pause, before the copy is given up.
+                outer@ while (true) {
+                    try {
+                        FileInputStream(src).use { input ->
+                            var skip = total
+                            while (skip > 0) {
+                                val s = input.skip(skip)
+                                if (s <= 0) throw java.io.IOException("could not get back to byte $total")
+                                skip -= s
+                            }
+                            while (true) {
+                                if (stopped.contains(id)) {
+                                    cancelled = true
+                                    return@use
+                                }
+                                val n = input.read(buffer)
+                                if (n < 0) return@use
+                                if (n == 0) continue
+                                output.write(buffer, 0, n)
+                                total += n
+                                copied[id] = total
+                                failures = 0
+                            }
+                        }
+                        break@outer
+                    } catch (e: java.io.IOException) {
                         if (stopped.contains(id)) {
                             cancelled = true
-                            break
+                            break@outer
                         }
-                        val n = input.read(buffer)
-                        if (n < 0) break
-                        if (n == 0) continue
-                        output.write(buffer, 0, n)
-                        total += n
-                        copied[id] = total
+                        failures++
+                        if (failures > READ_RETRIES || !src.exists()) {
+                            throw java.io.IOException(
+                                (e.message ?: "read failed") +
+                                    " - the drive stopped answering after " + (total / (1024 * 1024)) + " MB"
+                            )
+                        }
+                        Thread.sleep(1000L * failures)
                     }
-                    if (!cancelled) {
-                        output.flush()
-                        try { output.fd.sync() } catch (_: Throwable) {}
-                    }
+                }
+                if (!cancelled) {
+                    output.flush()
+                    try { output.fd.sync() } catch (_: Throwable) {}
                 }
             }
             if (!cancelled) {

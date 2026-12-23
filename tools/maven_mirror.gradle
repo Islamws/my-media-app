@@ -3,6 +3,10 @@
 // repository, so a build can fail five times in a row for nothing the code
 // did. Installed by CI as ~/.gradle/init.d/maven_mirror.gradle.
 def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+// Flutter's own engine artifacts (io.flutter:*) are not on Maven Central or
+// its mirror. Flutter adds this repository itself, but after Maven Central,
+// so a 429 there failed the build before it was ever asked.
+def flutterRepo = 'https://storage.googleapis.com/download.flutter.io'
 
 beforeSettings { settings ->
     // Runs before each settings file, so the mirror comes ahead of the
@@ -23,6 +27,10 @@ beforeSettings { settings ->
         name = 'MavenCentralMirror'
         url = mirror
     }
+    settings.dependencyResolutionManagement.repositories.maven {
+        name = 'FlutterEngine'
+        url = flutterRepo
+    }
 }
 
 // The app's own projects list their repositories themselves. Included builds
@@ -36,6 +44,10 @@ if (gradle.parent == null) {
         repositories.maven {
             name = 'MavenCentralMirror'
             url = mirror
+        }
+        repositories.maven {
+            name = 'FlutterEngine'
+            url = flutterRepo
         }
     }
 }
