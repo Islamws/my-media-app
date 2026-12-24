@@ -90,12 +90,12 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
+            padding: const EdgeInsets.fromLTRB(8, 2, 4, 0),
             child: Row(
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 40,
+                    height: 44,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
