@@ -179,6 +179,8 @@ jobs:
         run: flutter test test/player_style_test.dart
       - name: A photo opens without blinking
         run: flutter test test/photo_open_flash_test.dart
+      - name: Files looks
+        run: flutter test test/files_look_test.dart
       - name: Duplicate grouping
         run: flutter test test/duplicate_finder_test.dart
       - name: Duplicate files are found by their contents

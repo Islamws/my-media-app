@@ -41,6 +41,11 @@ import 'photo_display.dart';
 import 'private_files.dart';
 import 'video_player_page.dart';
 import 'glass_sheet.dart';
+import 'photos_model.dart' show photoLibrary;
+import 'tab_request.dart';
+import 'video_page.dart' show videoLibrary;
+
+part 'files_look.dart';
 
 const String _internal = '/storage/emulated/0';
 
@@ -226,12 +231,31 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       });
       _load(keepScroll: true);
     });
+    filesLookStore.load();
+    filesLookStore.addListener(_lookChanged);
     _home = tabHome.listen('files', () {
       if (_dir != _internal || _selecting || _searching) _go(_internal);
     });
   }
 
   late final VoidCallback _home;
+
+  void _lookChanged() {
+    if (mounted) setState(() {});
+  }
+
+  FilesPalette? get _palette => FilesPalette.of(filesLookStore.look);
+
+  /// The theme the page is drawn in: the chosen look's, or the app's. The
+  /// page's own context sits above the look's Theme, so it asks here.
+  ThemeData get _theme {
+    final palette = _palette;
+    final base = Theme.of(context);
+    return palette == null ? base : palette.theme(base);
+  }
+
+  /// Explorer dresses the inside of folders, not a drive's own home.
+  bool get _explorer => filesLookStore.explorer && !_atRoot;
 
   Future<void> _loadViews() async {
     await SortPrefs.load();
@@ -268,6 +292,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   @override
   void dispose() {
     tabHome.removeListener(_home);
+    filesLookStore.removeListener(_lookChanged);
     WidgetsBinding.instance.removeObserver(this);
     _sc.dispose();
     super.dispose();
@@ -954,7 +979,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       const SnackBar(content: Text('This location is no longer available. Rescan storage.')));
 
   PreferredSizeWidget _appBar() {
-    final t = Theme.of(context).textTheme;
+    final t = _theme.textTheme;
     selectionBars.set('files', _selActions());
     if (_selecting) {
       return AppBar(
@@ -998,10 +1023,15 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_palette != null && _atRoot)
+                  Text('Files',
+                      style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))
+                else ...[
                 Text(parts.isEmpty ? 'File Manager' : '${parts.join('/')}/',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                 Text(parts.isEmpty && root == _internal ? 'main' : name,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge),
+                ],
               ],
             ),
       actions: [
@@ -1039,6 +1069,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 saveReportPref(_showReport);
               case 'look':
                 openAppearance(context);
+              case 'fileslook':
+                showFilesLookPicker(context);
               case 'about':
                 openAbout(context);
               case 'search':
@@ -1068,15 +1100,22 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     leading: const Icon(Icons.sort),
                     title: const Text('Sort'),
                     trailing: Text(sortLabel(_sort),
-                        style: Theme.of(context).textTheme.bodySmall))),
+                        style: _theme.textTheme.bodySmall))),
             const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
+            PopupMenuItem(
+                value: 'fileslook',
+                child: ListTile(
+                    leading: const Icon(Icons.dashboard_customize_outlined),
+                    title: const Text('Files look'),
+                    trailing: Text(filesLookStore.look.label,
+                        style: _theme.textTheme.bodySmall))),
             PopupMenuItem(
                 value: 'view',
                 child: ListTile(
                     leading: Icon(_grid ? Icons.grid_view : Icons.view_list),
                     title: const Text('View'),
                     trailing: Text(_grid ? 'Grid' : 'List',
-                        style: Theme.of(context).textTheme.bodySmall))),
+                        style: _theme.textTheme.bodySmall))),
             const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New'))),
             const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Bin'))),
             // Same leading icon slot as the rows around it, so the label lines
@@ -1227,7 +1266,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
 
   /// Storage, Apps, Documents and folder shortcuts at the top of a storage.
   Widget _shortcuts() {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = _theme.colorScheme;
     Widget chip(IconData icon, String label, VoidCallback? onTap, {bool special = false}) => Padding(
           padding: const EdgeInsets.only(right: 8),
           child: ActionChip(
@@ -1314,7 +1353,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   Widget _tileBody(Entry e, bool sel, bool highlighted, bool cut,
       String subtitle, VoidCallback onTap,
       {VoidCallback? onLong}) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = _theme.colorScheme;
     if (_grid) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
@@ -1343,7 +1382,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     maxLines: 2,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall),
+                    style: _theme.textTheme.bodySmall),
               ],
             ),
           ),
@@ -1359,9 +1398,11 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         child: ListTile(
         selected: highlighted,
         selectedTileColor: scheme.primary.withValues(alpha: 0.15),
-        leading: FileEntryIcon(entry: e, size: 44),
+        leading: _explorer && !e.isDir
+            ? FileTypeBadge(entry: e)
+            : FileEntryIcon(entry: e, size: 44),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle, maxLines: 1, style: Theme.of(context).textTheme.bodySmall),
+        subtitle: Text(subtitle, maxLines: 1, style: _theme.textTheme.bodySmall),
         trailing: _selecting
             ? Icon(sel ? Icons.check_circle : Icons.radio_button_unchecked,
                 color: sel ? scheme.primary : null)
@@ -1376,8 +1417,28 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   Widget _body() {
     if (_loading && _entries.isEmpty) return const Center(child: CircularProgressIndicator());
     if (_error != null) return Center(child: Text(_error!));
-    final list = _visible;
-    final header = _atRoot ? _shortcuts() : null;
+    var list = _visible;
+    Widget? header = _atRoot ? _rootHeader() : null;
+    if (_explorer) {
+      // Folders as cards above the files, in the list view.
+      final dirs = _grid ? const <Entry>[] : list.where((e) => e.isDir).toList();
+      if (!_grid) list = list.where((e) => !e.isDir).toList();
+      header = _explorerHeader(dirs, list);
+      if (list.isEmpty && dirs.isNotEmpty) {
+        // Only folders here: their cards are the whole page.
+        return ListView(controller: _sc, children: [header]);
+      }
+    }
+    if (list.isEmpty && header is FilesHome) {
+      // The home is taller than the screen, so it scrolls with the note.
+      return ListView(controller: _sc, children: [
+        header,
+        const Padding(
+          padding: EdgeInsets.all(32),
+          child: Center(child: Text('This folder is empty')),
+        ),
+      ]);
+    }
     if (list.isEmpty) {
       return Column(
         children: [
@@ -1459,7 +1520,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           _up();
         }
       },
-      child: Scaffold(
+      child: _themed(Scaffold(
         appBar: _appBar(),
         body: Listener(
           onPointerMove: _onDragPointer,
@@ -1484,7 +1545,139 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         bottomNavigationBar: _selecting
             ? null
             : ClipboardBar(destination: _dir, onPaste: _paste),
+      )),
+    );
+  }
+
+  /// The whole page in the chosen look's colours; Classic keeps the app's.
+  Widget _themed(Widget page) {
+    final palette = _palette;
+    if (palette == null) return page;
+    return Theme(data: palette.theme(Theme.of(context)), child: page);
+  }
+
+  /// A drive's main folder: the chosen look's home, or the classic chips.
+  Widget _rootHeader() {
+    final palette = _palette;
+    if (palette == null || _query.isNotEmpty) return _shortcuts();
+    return FilesHome(
+      look: filesLookStore.look,
+      palette: palette,
+      roots: _roots,
+      internal: _internal,
+      rootName: _rootName,
+      actions: FilesHomeActions(
+        search: () => openGlobalSearch(context),
+        openRoot: (r) {
+          if (r != _dir) _go(r);
+        },
+        openFile: (path) async {
+          try {
+            final s = await File(path).stat();
+            if (mounted) _open(Entry(path, false, s.size, s.modified));
+          } catch (_) {}
+        },
+        photos: () => tabRequest.value = 'photos',
+        videos: () => tabRequest.value = 'video',
+        music: () => tabRequest.value = 'music',
+        documents: _openDocuments,
+        downloads: () => _goIfThere('$_internal/Download'),
+        camera: () => _goIfThere('$_internal/DCIM'),
+        apps: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const AppsPage())),
+        converter: _openConverter,
+        favourites: () => openFavourites(context),
+        private: () =>
+            openPrivateFolder(context).then((_) => _load(keepScroll: true)),
+        bin: () => Navigator.of(context)
+            .push(MaterialPageRoute(builder: (_) => const TrashPage()))
+            .then((_) => _load(keepScroll: true)),
+        analyzer: _openStorageAnalyzer,
+        backup: _exportBackup,
       ),
+    );
+  }
+
+  void _goIfThere(String path) {
+    if (Directory(path).existsSync()) {
+      _go(path);
+    } else {
+      _say('${baseName(path)} is not on this phone');
+    }
+  }
+
+  /// Explorer's top of a folder: the path as steps, the sort and view bar,
+  /// and the folders as cards.
+  Widget _explorerHeader(List<Entry> dirs, List<Entry> files) {
+    final scheme = _theme.colorScheme;
+    final root = _root;
+    final steps = <(String, String)>[
+      (root == _internal ? 'Internal' : baseName(root), root),
+    ];
+    var at = root;
+    for (final part in _dir.substring(root.length).split('/').where((s) => s.isNotEmpty)) {
+      at = '$at/$part';
+      steps.add((part, at));
+    }
+    final total = _entries.where((e) => !e.isDir).fold<int>(0, (a, e) => a + e.size);
+    final small = TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilesCrumbs(steps: steps, onTap: _go),
+        Container(
+          padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
+          decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.5)))),
+          child: Row(children: [
+            TextButton.icon(
+              onPressed: _pickSort,
+              icon: Icon(Icons.sort, size: 16, color: scheme.onSurfaceVariant),
+              label: Text(sortLabel(_sort), style: small),
+            ),
+            const Spacer(),
+            Text('${_entries.length} items · ${fmSize(total)}', style: small),
+            IconButton(
+              tooltip: _grid ? 'List' : 'Grid',
+              icon: Icon(_grid ? Icons.view_list : Icons.grid_view, size: 18),
+              onPressed: _toggleGrid,
+            ),
+          ]),
+        ),
+        if (dirs.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+            child: GridView.count(
+              crossAxisCount: 3,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.zero,
+              mainAxisSpacing: 10,
+              crossAxisSpacing: 10,
+              childAspectRatio: 1.15,
+              children: [
+                for (final d in dirs)
+                  FolderDropTarget(
+                    accepts: (paths) =>
+                        !paths.contains(d.path) && !paths.any((p) => isInside(d.path, p)),
+                    onDrop: (paths) => _dropInto(d.path, paths),
+                    child: FolderCard(
+                      entry: d,
+                      selected: _selected.contains(d.path),
+                      onTap: () => _selecting ? _toggle(d.path) : _open(d),
+                      onLongPress: () => _itemMenu(d),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        if (dirs.isNotEmpty && files.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 2),
+            child: Text('FILES',
+                style: small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6, fontSize: 12)),
+          ),
+      ],
     );
   }
 }
