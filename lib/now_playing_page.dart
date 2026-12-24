@@ -16,10 +16,11 @@ import 'player_style.dart';
 import 'sleep_timer.dart';
 import 'glass_sheet.dart';
 
+part 'now_playing_pure.dart';
+
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
-Future<void> openNowPlaying(BuildContext context) =>
-    Navigator.of(context).push(swipeDownRoute(const NowPlayingPage(),
-        onSwipeUp: _showFolderSongs));
+Future<void> openNowPlaying(BuildContext context) => Navigator.of(context)
+    .push(swipeDownRoute(const NowPlayingPage(), onSwipeUp: _showFolderSongs));
 
 /// A page that slides up from the bottom and closes by swiping it down.
 PageRouteBuilder<void> swipeDownRoute(Widget page,
@@ -29,7 +30,8 @@ PageRouteBuilder<void> swipeDownRoute(Widget page,
     barrierColor: Colors.black54,
     transitionDuration: const Duration(milliseconds: 320),
     reverseTransitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (context, _, __) => _SwipeToClose(onSwipeUp: onSwipeUp, child: page),
+    pageBuilder: (context, _, __) =>
+        _SwipeToClose(onSwipeUp: onSwipeUp, child: page),
     transitionsBuilder: (context, anim, _, child) => SlideTransition(
       position: Tween(begin: const Offset(0, 1), end: Offset.zero)
           .chain(CurveTween(curve: Curves.easeOutCubic))
@@ -50,9 +52,12 @@ class _SwipeToClose extends StatefulWidget {
   State<_SwipeToClose> createState() => _SwipeToCloseState();
 }
 
-class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderStateMixin {
-  late final AnimationController _back = AnimationController(vsync: this, duration: const Duration(milliseconds: 220))
-    ..addListener(() => setState(() => _dy = _from * (1 - Curves.easeOut.transform(_back.value))));
+class _SwipeToCloseState extends State<_SwipeToClose>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _back = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 220))
+    ..addListener(() => setState(
+        () => _dy = _from * (1 - Curves.easeOut.transform(_back.value))));
   double _dy = 0;
   double _from = 0;
   bool _closing = false;
@@ -82,7 +87,8 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
     } else {
       _resetDrag();
       final callback = widget.onSwipeUp;
-      if (callback != null && !_showingOverlay &&
+      if (callback != null &&
+          !_showingOverlay &&
           (_netDrag < -55 || (_netDrag < -10 && v < -650))) {
         _showingOverlay = true;
         unawaited(Future<void>.sync(() => callback(context))
@@ -109,7 +115,8 @@ class _SwipeToCloseState extends State<_SwipeToClose> with SingleTickerProviderS
       child: Transform.translate(
         offset: Offset(0, _dy),
         child: ClipRRect(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(t > 0 ? 28 : 0)),
+          borderRadius:
+              BorderRadius.vertical(top: Radius.circular(t > 0 ? 28 : 0)),
           child: ColoredBox(
             color: Theme.of(context).colorScheme.surface,
             child: AppBackground(child: widget.child),
@@ -132,8 +139,7 @@ Future<void> _showFolderSongs(BuildContext context) async {
   };
   // A file opened from another app may not be indexed in the library.
   songs.putIfAbsent(current.id, () => musicLibrary.trackFor(current.id));
-  final ordered = songs.values.toList()
-    ..sort(compareFolderSongs);
+  final ordered = songs.values.toList()..sort(compareFolderSongs);
   await showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -151,61 +157,71 @@ Future<void> _showFolderSongs(BuildContext context) async {
         radius: 0,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         child: SafeArea(
-        top: false,
-        child: CustomScrollView(
-          controller: controller,
-          slivers: [
-            SliverToBoxAdapter(
-              child: InkWell(
-                onTap: () => Navigator.of(sheet).pop(),
-                child: Tooltip(
-                  message: 'Close folder songs',
-                  child: Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Center(child: Container(
-                      width: 32,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: Theme.of(sheet).colorScheme.onSurfaceVariant,
-                      ),
-                    )),
+          top: false,
+          child: CustomScrollView(
+            controller: controller,
+            slivers: [
+              SliverToBoxAdapter(
+                child: InkWell(
+                  onTap: () => Navigator.of(sheet).pop(),
+                  child: Tooltip(
+                    message: 'Close folder songs',
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Center(
+                          child: Container(
+                        width: 32,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          color: Theme.of(sheet).colorScheme.onSurfaceVariant,
+                        ),
+                      )),
+                    ),
                   ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(child: ListTile(
-              title: Text(baseName(directory), maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text('${ordered.length} ${ordered.length == 1 ? 'song' : 'songs'}'),
-            )),
-            SliverList.builder(
-              itemCount: ordered.length,
-              itemBuilder: (_, index) {
-                final track = ordered[index];
-                return ListTile(
-                  selected: current.id == track.path,
-                  leading: Text('${index + 1}'),
-                  title: Text(track.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: track.artist.isEmpty ? null : Text(track.artist,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: current.id == track.path ? const Icon(Icons.equalizer) : null,
-                  onTap: () async {
-                    Navigator.of(sheet).pop();
-                    try {
-                      await playQueue(ordered, index);
-                    } catch (_) {
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text("Couldn't play this song")));
+              SliverToBoxAdapter(
+                  child: ListTile(
+                title: Text(baseName(directory),
+                    maxLines: 1, overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                    '${ordered.length} ${ordered.length == 1 ? 'song' : 'songs'}'),
+              )),
+              SliverList.builder(
+                itemCount: ordered.length,
+                itemBuilder: (_, index) {
+                  final track = ordered[index];
+                  return ListTile(
+                    selected: current.id == track.path,
+                    leading: Text('${index + 1}'),
+                    title: Text(track.title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: track.artist.isEmpty
+                        ? null
+                        : Text(track.artist,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                    trailing: current.id == track.path
+                        ? const Icon(Icons.equalizer)
+                        : null,
+                    onTap: () async {
+                      Navigator.of(sheet).pop();
+                      try {
+                        await playQueue(ordered, index);
+                      } catch (_) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text("Couldn't play this song")));
+                        }
                       }
-                    }
-                  },
-                );
-              },
-            ),
-          ],
+                    },
+                  );
+                },
+              ),
+            ],
+          ),
         ),
-      ),
       ),
     ),
   );
@@ -223,25 +239,36 @@ class NowPlayingPage extends StatelessWidget {
       listenable: playerStyleStore,
       builder: (context, _) {
         final style = playerStyleStore.style;
-        final dark = style != PlayerStyle.editorial;
-        final fg = dark ? Colors.white : const Color(0xFF2B2118);
-        return Scaffold(
-          backgroundColor: switch (style) {
-            PlayerStyle.halo => Colors.black,
-            PlayerStyle.editorial => const Color(0xFFF3E9D7),
-            _ => const Color(0xFF1A1030),
-          },
+        final pure = _Pure.of(style);
+        final dark = pure != null ? pure.dark : style != PlayerStyle.editorial;
+        final fg = pure?.fg ?? (dark ? Colors.white : const Color(0xFF2B2118));
+        final scaffold = Scaffold(
+          // The look runs to the top of the screen, behind the bar and the
+          // clock, so there is no band between the bar and the design.
+          extendBodyBehindAppBar: true,
+          backgroundColor: pure?.bg ??
+              switch (style) {
+                PlayerStyle.halo => Colors.black,
+                PlayerStyle.editorial => const Color(0xFFF3E9D7),
+                PlayerStyle.aurora => const Color(0xFF004D40),
+                PlayerStyle.liquidGlass => const Color(0xFF311B92),
+                _ => const Color(0xFF1A1030),
+              },
           appBar: AppBar(
             backgroundColor: Colors.transparent,
             surfaceTintColor: Colors.transparent,
             elevation: 0,
             scrolledUnderElevation: 0,
             foregroundColor: fg,
+            systemOverlayStyle:
+                dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
             leading: IconButton(
               icon: const Icon(Icons.keyboard_arrow_down),
               onPressed: () => Navigator.of(context).pop(),
             ),
-            title: const Text('Now playing'),
+            // The calm looks keep the top quiet: their tools sit by the
+            // controls instead.
+            title: pure != null ? null : const Text('Now playing'),
             actions: [
               const ReportAction(),
               IconButton(
@@ -249,36 +276,48 @@ class NowPlayingPage extends StatelessWidget {
                 tooltip: 'Player style',
                 onPressed: () => _showStylePicker(context),
               ),
-              IconButton(
-                icon: const Icon(Icons.queue_music),
-                tooltip: 'Queue',
-                onPressed: () => showQueueSheet(context),
-              ),
-              IconButton(
-                icon: const Icon(Icons.lyrics_outlined),
-                tooltip: 'Lyrics',
-                onPressed: () => showLyricsSheet(context),
-              ),
-              ListenableBuilder(
-                listenable: sleepTimer,
-                builder: (context, _) => IconButton(
-                  icon: Icon(sleepTimer.active
-                      ? Icons.bedtime
-                      : Icons.bedtime_outlined),
-                  tooltip: 'Sleep timer',
-                  onPressed: () => showSleepSheet(context),
+              if (pure == null) ...[
+                IconButton(
+                  icon: const Icon(Icons.queue_music),
+                  tooltip: 'Queue',
+                  onPressed: () => showQueueSheet(context),
                 ),
-              ),
+                IconButton(
+                  icon: const Icon(Icons.lyrics_outlined),
+                  tooltip: 'Lyrics',
+                  onPressed: () => showLyricsSheet(context),
+                ),
+                ListenableBuilder(
+                  listenable: sleepTimer,
+                  builder: (context, _) => IconButton(
+                    icon: Icon(sleepTimer.active
+                        ? Icons.bedtime
+                        : Icons.bedtime_outlined),
+                    tooltip: 'Sleep timer',
+                    onPressed: () => showSleepSheet(context),
+                  ),
+                ),
+              ],
             ],
           ),
           body: switch (style) {
             PlayerStyle.liquidGlass => const _LiquidGlassBody(),
-            PlayerStyle.halo => const _HaloBody(),
-            PlayerStyle.editorial => const _EditorialBody(),
+            PlayerStyle.halo => const SafeArea(child: _HaloBody()),
+            PlayerStyle.editorial => const SafeArea(child: _EditorialBody()),
             PlayerStyle.aurora => const _AuroraBody(),
-            PlayerStyle.classic => const _ClassicBody(),
+            PlayerStyle.classic => const SafeArea(child: _ClassicBody()),
+            PlayerStyle.pureWhite ||
+            PlayerStyle.pureBlack =>
+              SafeArea(child: _PlainPureBody(look: pure!)),
+            PlayerStyle.quietCentre =>
+              SafeArea(child: _QuietCentreBody(look: pure!)),
+            PlayerStyle.paper => _PaperBody(look: pure!),
+            PlayerStyle.softGrey => SafeArea(child: _SoftGreyBody(look: pure!)),
           },
         );
+        return pure == null
+            ? scaffold
+            : Theme(data: pure.theme(Theme.of(context)), child: scaffold);
       },
     );
   }
@@ -288,8 +327,10 @@ class NowPlayingPage extends StatelessWidget {
 Future<void> _showStylePicker(BuildContext context) {
   return showGlassSheet<void>(
     context: context,
+    isScrollControlled: true,
     builder: (sheet) => SafeArea(
-      child: Column(
+      child: SingleChildScrollView(
+          child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const Padding(
@@ -308,6 +349,11 @@ Future<void> _showStylePicker(BuildContext context) {
                 PlayerStyle.editorial => Icons.newspaper_outlined,
                 PlayerStyle.aurora => Icons.auto_awesome_outlined,
                 PlayerStyle.classic => Icons.album_outlined,
+                PlayerStyle.pureWhite => Icons.crop_square,
+                PlayerStyle.pureBlack => Icons.square_rounded,
+                PlayerStyle.quietCentre => Icons.radio_button_unchecked,
+                PlayerStyle.paper => Icons.article_outlined,
+                PlayerStyle.softGrey => Icons.filter_b_and_w_outlined,
               }),
               title: Text(style.label),
               trailing: playerStyleStore.style == style
@@ -318,9 +364,20 @@ Future<void> _showStylePicker(BuildContext context) {
                 Navigator.of(sheet).pop();
               },
             ),
+          if (playerStyleStore.style.isPure)
+            SwitchListTile(
+              secondary: const Icon(Icons.filter_b_and_w_outlined),
+              title: const Text('Black and white cover'),
+              subtitle: const Text('For the calm looks'),
+              value: playerStyleStore.greyCover,
+              onChanged: (on) {
+                playerStyleStore.setGreyCover(on);
+                Navigator.of(sheet).pop();
+              },
+            ),
           const SizedBox(height: 8),
         ],
-      ),
+      )),
     ),
   );
 }
@@ -331,7 +388,9 @@ class _TitleBlock extends StatelessWidget {
   final double titleSize;
   final TextAlign align;
   const _TitleBlock(
-      {required this.color, this.titleSize = 24, this.align = TextAlign.center});
+      {required this.color,
+      this.titleSize = 24,
+      this.align = TextAlign.center});
 
   @override
   Widget build(BuildContext context) {
@@ -413,8 +472,7 @@ class _SeekBar extends StatelessWidget {
                     value: value,
                     max: maxMs,
                     onChanged: known
-                        ? (v) =>
-                            player.seek(Duration(milliseconds: v.round()))
+                        ? (v) => player.seek(Duration(milliseconds: v.round()))
                         : null,
                   ),
                 ),
@@ -444,64 +502,106 @@ class _SeekBar extends StatelessWidget {
 }
 
 /// Shuffle / previous / play-pause / next / repeat, shared by every look.
+enum _Play { filled, ring, bare }
+
 class _Transport extends StatelessWidget {
   final Color color;
-  const _Transport({required this.color});
+
+  /// How the play button is drawn: filled, a thin ring, or the icon alone.
+  final _Play play;
+
+  /// Shuffle and repeat at the ends; the quietest look leaves them out.
+  final bool sides;
+  final double playSize;
+  const _Transport(
+      {required this.color,
+      this.play = _Play.filled,
+      this.sides = true,
+      this.playSize = 42});
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      mainAxisAlignment:
+          sides ? MainAxisAlignment.spaceEvenly : MainAxisAlignment.center,
       children: [
-        StreamBuilder<bool>(
-          stream: player.shuffleModeEnabledStream,
-          builder: (context, s) {
-            final on = s.data ?? false;
-            return IconButton(
-              icon: Icon(Icons.shuffle, color: on ? accent : color),
-              onPressed: () async {
-                if (!on) await player.shuffle();
-                await player.setShuffleModeEnabled(!on);
-              },
-            );
-          },
-        ),
+        if (sides)
+          StreamBuilder<bool>(
+            stream: player.shuffleModeEnabledStream,
+            builder: (context, s) {
+              final on = s.data ?? false;
+              return IconButton(
+                icon: Icon(Icons.shuffle, color: on ? accent : color),
+                onPressed: () async {
+                  if (!on) await player.shuffle();
+                  await player.setShuffleModeEnabled(!on);
+                },
+              );
+            },
+          ),
         _SkipButton(forward: false, color: color),
+        if (!sides) const SizedBox(width: 28),
         StreamBuilder<PlayerState>(
           stream: player.playerStateStream,
           builder: (context, st) {
             final playing = st.data?.playing ?? false;
-            return IconButton.filled(
-              iconSize: 42,
-              padding: const EdgeInsets.all(18),
-              icon: Icon(playing
-                  ? Icons.pause_rounded
-                  : Icons.play_arrow_rounded),
-              onPressed: playing ? player.pause : player.play,
-            );
+            final icon =
+                Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded);
+            final onPressed = playing ? player.pause : player.play;
+            return switch (play) {
+              _Play.filled => IconButton.filled(
+                  iconSize: playSize,
+                  padding: const EdgeInsets.all(18),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Theme.of(context).colorScheme.primary,
+                    foregroundColor: Theme.of(context).colorScheme.onPrimary,
+                  ),
+                  icon: icon,
+                  onPressed: onPressed,
+                ),
+              _Play.ring => IconButton.outlined(
+                  iconSize: playSize,
+                  padding: const EdgeInsets.all(18),
+                  style: IconButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.onSurface,
+                      side: BorderSide(
+                          color: Theme.of(context).colorScheme.onSurface,
+                          width: 1.4)),
+                  icon: icon,
+                  onPressed: onPressed,
+                ),
+              _Play.bare => IconButton(
+                  iconSize: playSize,
+                  color: Theme.of(context).colorScheme.onSurface,
+                  icon: icon,
+                  onPressed: onPressed,
+                ),
+            };
           },
         ),
+        if (!sides) const SizedBox(width: 28),
         _SkipButton(forward: true, color: color),
-        StreamBuilder<LoopMode>(
-          stream: player.loopModeStream,
-          builder: (context, s) {
-            final mode = s.data ?? LoopMode.off;
-            return IconButton(
-              icon: Icon(
-                mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
-                color: mode == LoopMode.off ? color : accent,
-              ),
-              onPressed: () => player.setLoopMode(
-                mode == LoopMode.off
-                    ? LoopMode.all
-                    : mode == LoopMode.all
-                        ? LoopMode.one
-                        : LoopMode.off,
-              ),
-            );
-          },
-        ),
+        if (sides)
+          StreamBuilder<LoopMode>(
+            stream: player.loopModeStream,
+            builder: (context, s) {
+              final mode = s.data ?? LoopMode.off;
+              return IconButton(
+                icon: Icon(
+                  mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
+                  color: mode == LoopMode.off ? color : accent,
+                ),
+                onPressed: () => player.setLoopMode(
+                  mode == LoopMode.off
+                      ? LoopMode.all
+                      : mode == LoopMode.all
+                          ? LoopMode.one
+                          : LoopMode.off,
+                ),
+              );
+            },
+          ),
       ],
     );
   }
@@ -522,7 +622,8 @@ class _LiquidGlassBody extends StatelessWidget {
           colors: [Color(0xFF311B92), Color(0xFF1A1030), Color(0xFF0D1B2A)],
         ),
       ),
-      child: Padding(
+      child: SafeArea(
+          child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           children: [
@@ -550,8 +651,7 @@ class _LiquidGlassBody extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(28),
-                border:
-                    Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
               ),
               padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
               child: const Column(
@@ -564,7 +664,7 @@ class _LiquidGlassBody extends StatelessWidget {
             const Spacer(),
           ],
         ),
-      ),
+      )),
     );
   }
 
@@ -624,24 +724,32 @@ class _HaloBodyState extends State<_HaloBody>
         children: [
           const _NotificationWarning(),
           const Spacer(),
-          StreamBuilder<PlayerState>(
-            stream: player.playerStateStream,
-            builder: (context, st) {
-              final playing = st.data?.playing ?? false;
-              if (playing && !_pulse.isAnimating) _pulse.repeat();
-              if (!playing && _pulse.isAnimating) _pulse.stop();
-              return AnimatedBuilder(
-                animation: _pulse,
-                builder: (context, child) => CustomPaint(
-                  painter: _HaloPainter(_pulse.value, playing),
-                  child: child,
-                ),
-                child: const Padding(
-                  padding: EdgeInsets.all(34),
-                  child: ClipOval(child: Column(children: [_Art()])),
-                ),
-              );
-            },
+          // The ring and cover get a square of their own; inside a plain
+          // column the cover had no height to fill and was not drawn.
+          Flexible(
+            flex: 6,
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: StreamBuilder<PlayerState>(
+                stream: player.playerStateStream,
+                builder: (context, st) {
+                  final playing = st.data?.playing ?? false;
+                  if (playing && !_pulse.isAnimating) _pulse.repeat();
+                  if (!playing && _pulse.isAnimating) _pulse.stop();
+                  return AnimatedBuilder(
+                    animation: _pulse,
+                    builder: (context, child) => CustomPaint(
+                      painter: _HaloPainter(_pulse.value, playing),
+                      child: child,
+                    ),
+                    child: const Padding(
+                      padding: EdgeInsets.all(34),
+                      child: ClipOval(child: Column(children: [_Art()])),
+                    ),
+                  );
+                },
+              ),
+            ),
           ),
           const SizedBox(height: 24),
           const _TitleBlock(color: Colors.white, titleSize: 22),
@@ -788,7 +896,8 @@ class _AuroraBody extends StatelessWidget {
           ],
         ),
       ),
-      child: Padding(
+      child: SafeArea(
+          child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           children: [
@@ -804,8 +913,7 @@ class _AuroraBody extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.black.withValues(alpha: 0.32),
                 borderRadius: BorderRadius.circular(30),
-                border:
-                    Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
               ),
               padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
               child: const Column(
@@ -818,7 +926,7 @@ class _AuroraBody extends StatelessWidget {
             const SizedBox(height: 18),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -844,8 +952,7 @@ class _LiveLyricLine extends StatelessWidget {
             return StreamBuilder<Duration>(
               stream: player.positionStream,
               builder: (context, ps) {
-                final i =
-                    lyricIndexAt(lines, ps.data?.inMilliseconds ?? 0);
+                final i = lyricIndexAt(lines, ps.data?.inMilliseconds ?? 0);
                 final text = i >= 0 && i < lines.length ? lines[i].text : '';
                 return SizedBox(
                   height: 28,
@@ -903,7 +1010,17 @@ class _ClassicBody extends StatelessWidget {
 
 /// The song's cover, big. Tap it to add or change the cover.
 class _Art extends StatelessWidget {
-  const _Art();
+  final double radius;
+  final bool circle;
+  final double elevation;
+  final int flex;
+  final bool grey;
+  const _Art(
+      {this.radius = 24,
+      this.circle = false,
+      this.elevation = 6,
+      this.flex = 6,
+      this.grey = false});
 
   @override
   Widget build(BuildContext context) {
@@ -923,6 +1040,11 @@ class _Art extends StatelessWidget {
               media: media,
               track: t,
               onTapCover: t == null ? null : () => changeCover(context, t),
+              radius: radius,
+              circle: circle,
+              elevation: elevation,
+              flex: flex,
+              grey: grey,
             );
           },
         );
@@ -935,7 +1057,9 @@ const _audio = MethodChannel('allinone/audio');
 
 /// A slider for the phone's media volume (same as the volume buttons).
 class VolumeBar extends StatefulWidget {
-  const VolumeBar({super.key});
+  /// The colour of the two speaker buttons; the theme's when left out.
+  final Color? iconColor;
+  const VolumeBar({super.key, this.iconColor});
 
   @override
   State<VolumeBar> createState() => _VolumeBarState();
@@ -997,6 +1121,7 @@ class _VolumeBarState extends State<VolumeBar> {
       children: [
         IconButton(
           tooltip: 'Quieter',
+          color: widget.iconColor,
           icon: Icon(_v <= 0.001 ? Icons.volume_off : Icons.volume_down),
           onPressed: () => _set((_v - 0.1).clamp(0.0, 1.0)),
         ),
@@ -1010,6 +1135,7 @@ class _VolumeBarState extends State<VolumeBar> {
         ),
         IconButton(
           tooltip: 'Louder',
+          color: widget.iconColor,
           icon: const Icon(Icons.volume_up),
           onPressed: () => _set((_v + 0.1).clamp(0.0, 1.0)),
         ),
@@ -1017,7 +1143,6 @@ class _VolumeBarState extends State<VolumeBar> {
     );
   }
 }
-
 
 /// A red hint when the phone isn't showing the music notification (the song
 /// then can't be controlled from the lock screen and may stop in the
@@ -1059,7 +1184,8 @@ class _NotificationWarningState extends State<_NotificationWarning> {
       color: scheme.errorContainer,
       margin: const EdgeInsets.only(top: 8),
       child: ListTile(
-        leading: Icon(Icons.notifications_off_outlined, color: scheme.onErrorContainer),
+        leading: Icon(Icons.notifications_off_outlined,
+            color: scheme.onErrorContainer),
         title: Text("The music notification isn't showing",
             style: TextStyle(color: scheme.onErrorContainer)),
         subtitle: Text('Open Settings → Keep music playing for help',
@@ -1085,7 +1211,8 @@ class _LiveLine extends StatelessWidget {
           Container(
             width: 9,
             height: 9,
-            decoration: BoxDecoration(color: scheme.error, shape: BoxShape.circle),
+            decoration:
+                BoxDecoration(color: scheme.error, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
           Text(
@@ -1120,9 +1247,7 @@ class _SkipButton extends StatelessWidget {
         return IconButton(
           iconSize: 34,
           icon: Icon(
-              forward
-                  ? Icons.skip_next_rounded
-                  : Icons.skip_previous_rounded,
+              forward ? Icons.skip_next_rounded : Icons.skip_previous_rounded,
               color: color),
           onPressed: live
               ? null

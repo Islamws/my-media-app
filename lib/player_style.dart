@@ -4,17 +4,26 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// The five Now Playing looks. The first four are the new designs; classic
-/// is the original screen, kept so nothing familiar is lost.
+/// The Now Playing looks. The first four are the colourful designs, classic
+/// is the original screen, and the last five are the calm black, white and
+/// grey ones. New looks are added at the end so a saved choice keeps its name.
 enum PlayerStyle {
   liquidGlass('Liquid Glass'),
   halo('Halo'),
   editorial('Editorial'),
   aurora('Aurora'),
-  classic('Classic');
+  classic('Classic'),
+  pureWhite('Pure white'),
+  pureBlack('Pure black'),
+  quietCentre('Quiet centre'),
+  paper('Paper'),
+  softGrey('Soft grey');
 
   final String label;
   const PlayerStyle(this.label);
+
+  /// The calm looks: no colour anywhere, the volume bar always on screen.
+  bool get isPure => index >= PlayerStyle.pureWhite.index;
 
   static PlayerStyle parse(String? name) => PlayerStyle.values.firstWhere(
         (s) => s.name == name,
@@ -27,6 +36,10 @@ enum PlayerStyle {
 class PlayerStyleStore extends ChangeNotifier {
   PlayerStyle _style = PlayerStyle.liquidGlass;
   PlayerStyle get style => _style;
+  bool _greyCover = false;
+
+  /// Shows the song's cover in black and white in the calm looks.
+  bool get greyCover => _greyCover;
 
   Future<void> load() async {
     try {
@@ -35,6 +48,7 @@ class PlayerStyleStore extends ChangeNotifier {
       if (await f.exists()) {
         final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
         _style = PlayerStyle.parse(j['style'] as String?);
+        _greyCover = j['greyCover'] == true;
         notifyListeners();
       }
     } catch (_) {
@@ -46,10 +60,21 @@ class PlayerStyleStore extends ChangeNotifier {
     if (style == _style) return;
     _style = style;
     notifyListeners();
+    await _save();
+  }
+
+  Future<void> setGreyCover(bool on) async {
+    if (on == _greyCover) return;
+    _greyCover = on;
+    notifyListeners();
+    await _save();
+  }
+
+  Future<void> _save() async {
     try {
       final dir = await getApplicationDocumentsDirectory();
-      await File('${dir.path}/player_style.json')
-          .writeAsString(jsonEncode({'style': style.name}));
+      await File('${dir.path}/player_style.json').writeAsString(
+          jsonEncode({'style': _style.name, 'greyCover': _greyCover}));
     } catch (_) {}
   }
 }
