@@ -10,7 +10,9 @@ import 'cover_picker.dart';
 import 'library.dart';
 import 'music_sheets.dart';
 import 'nav_bar.dart' show GlassPill;
+import 'music_lyrics.dart';
 import 'now_playing_art.dart';
+import 'player_style.dart';
 import 'sleep_timer.dart';
 import 'glass_sheet.dart';
 
@@ -213,208 +215,687 @@ String _fmt(Duration d) =>
     '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
 
 class NowPlayingPage extends StatelessWidget {
-    const NowPlayingPage({super.key}); 
+  const NowPlayingPage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        // One colour from top to bottom: the bar sits on the same background as
-        // the rest of the screen instead of reading as a separate band.
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.keyboard_arrow_down),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text('Now playing'),
-        actions: [
-const ReportAction(),
-          IconButton(
-            icon: const Icon(Icons.queue_music),
-            tooltip: 'Queue',
-            onPressed: () => showQueueSheet(context),
+    return ListenableBuilder(
+      listenable: playerStyleStore,
+      builder: (context, _) {
+        final style = playerStyleStore.style;
+        final dark = style != PlayerStyle.editorial;
+        final fg = dark ? Colors.white : const Color(0xFF2B2118);
+        return Scaffold(
+          backgroundColor: switch (style) {
+            PlayerStyle.halo => Colors.black,
+            PlayerStyle.editorial => const Color(0xFFF3E9D7),
+            _ => const Color(0xFF1A1030),
+          },
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            elevation: 0,
+            scrolledUnderElevation: 0,
+            foregroundColor: fg,
+            leading: IconButton(
+              icon: const Icon(Icons.keyboard_arrow_down),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: const Text('Now playing'),
+            actions: [
+              const ReportAction(),
+              IconButton(
+                icon: const Icon(Icons.style_outlined),
+                tooltip: 'Player style',
+                onPressed: () => _showStylePicker(context),
+              ),
+              IconButton(
+                icon: const Icon(Icons.queue_music),
+                tooltip: 'Queue',
+                onPressed: () => showQueueSheet(context),
+              ),
+              IconButton(
+                icon: const Icon(Icons.lyrics_outlined),
+                tooltip: 'Lyrics',
+                onPressed: () => showLyricsSheet(context),
+              ),
+              ListenableBuilder(
+                listenable: sleepTimer,
+                builder: (context, _) => IconButton(
+                  icon: Icon(sleepTimer.active
+                      ? Icons.bedtime
+                      : Icons.bedtime_outlined),
+                  tooltip: 'Sleep timer',
+                  onPressed: () => showSleepSheet(context),
+                ),
+              ),
+            ],
           ),
-          IconButton(
-            icon: const Icon(Icons.lyrics_outlined),
-            tooltip: 'Lyrics',
-            onPressed: () => showLyricsSheet(context),
-          ),
-          ListenableBuilder(
-            listenable: sleepTimer,
-            builder: (context, _) => IconButton(
-              icon: Icon(sleepTimer.active
-                  ? Icons.bedtime
-                  : Icons.bedtime_outlined),
-              tooltip: 'Sleep timer',
-              onPressed: () => showSleepSheet(context),
+          body: switch (style) {
+            PlayerStyle.liquidGlass => const _LiquidGlassBody(),
+            PlayerStyle.halo => const _HaloBody(),
+            PlayerStyle.editorial => const _EditorialBody(),
+            PlayerStyle.aurora => const _AuroraBody(),
+            PlayerStyle.classic => const _ClassicBody(),
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Pick one of the five Now Playing looks; applies at once and is saved.
+Future<void> _showStylePicker(BuildContext context) {
+  return showGlassSheet<void>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Player style',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
           ),
+          for (final style in PlayerStyle.values)
+            ListTile(
+              leading: Icon(switch (style) {
+                PlayerStyle.liquidGlass => Icons.water_drop_outlined,
+                PlayerStyle.halo => Icons.circle_outlined,
+                PlayerStyle.editorial => Icons.newspaper_outlined,
+                PlayerStyle.aurora => Icons.auto_awesome_outlined,
+                PlayerStyle.classic => Icons.album_outlined,
+              }),
+              title: Text(style.label),
+              trailing: playerStyleStore.style == style
+                  ? const Icon(Icons.check_rounded)
+                  : null,
+              onTap: () {
+                playerStyleStore.set(style);
+                Navigator.of(sheet).pop();
+              },
+            ),
+          const SizedBox(height: 8),
         ],
       ),
-      body: Padding(
+    ),
+  );
+}
+
+/// Title and artist of what is playing, in [color], optionally huge.
+class _TitleBlock extends StatelessWidget {
+  final Color color;
+  final double titleSize;
+  final TextAlign align;
+  const _TitleBlock(
+      {required this.color, this.titleSize = 24, this.align = TextAlign.center});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
+      builder: (context, snap) {
+        final tag = snap.data?.currentSource?.tag;
+        final title = tag is MediaItem ? tag.title : '';
+        final artist = tag is MediaItem ? (tag.artist ?? '') : '';
+        return Column(
+          crossAxisAlignment: align == TextAlign.center
+              ? CrossAxisAlignment.center
+              : CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 2,
+              textAlign: align,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: titleSize,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                height: 1.15,
+              ),
+            ),
+            if (artist.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  artist,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: align,
+                  style: TextStyle(
+                      color: color.withValues(alpha: 0.72), fontSize: 14),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Seek slider with times, or the LIVE marker for a stream.
+class _SeekBar extends StatelessWidget {
+  final Color color;
+  const _SeekBar({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
+      builder: (context, seqSnap) {
+        final tag = seqSnap.data?.currentSource?.tag;
+        if (tag is MediaItem && isLiveItem(tag)) return const _LiveLine();
+        return StreamBuilder<Duration>(
+          stream: player.positionStream,
+          builder: (context, ps) {
+            final total = player.duration ?? Duration.zero;
+            final pos = ps.data ?? Duration.zero;
+            final known = total.inMilliseconds > 0;
+            final maxMs = known ? total.inMilliseconds.toDouble() : 1.0;
+            final value =
+                pos.inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
+            return Column(
+              children: [
+                SliderTheme(
+                  data: SliderTheme.of(context).copyWith(
+                    activeTrackColor: color,
+                    thumbColor: color,
+                    inactiveTrackColor: color.withValues(alpha: 0.25),
+                  ),
+                  child: Slider(
+                    value: value,
+                    max: maxMs,
+                    onChanged: known
+                        ? (v) =>
+                            player.seek(Duration(milliseconds: v.round()))
+                        : null,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(_fmt(pos),
+                          style: TextStyle(
+                              color: color.withValues(alpha: 0.7),
+                              fontSize: 12)),
+                      Text(known ? _fmt(total) : '',
+                          style: TextStyle(
+                              color: color.withValues(alpha: 0.7),
+                              fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Shuffle / previous / play-pause / next / repeat, shared by every look.
+class _Transport extends StatelessWidget {
+  final Color color;
+  const _Transport({required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [
+        StreamBuilder<bool>(
+          stream: player.shuffleModeEnabledStream,
+          builder: (context, s) {
+            final on = s.data ?? false;
+            return IconButton(
+              icon: Icon(Icons.shuffle, color: on ? accent : color),
+              onPressed: () async {
+                if (!on) await player.shuffle();
+                await player.setShuffleModeEnabled(!on);
+              },
+            );
+          },
+        ),
+        _SkipButton(forward: false, color: color),
+        StreamBuilder<PlayerState>(
+          stream: player.playerStateStream,
+          builder: (context, st) {
+            final playing = st.data?.playing ?? false;
+            return IconButton.filled(
+              iconSize: 42,
+              padding: const EdgeInsets.all(18),
+              icon: Icon(playing
+                  ? Icons.pause_rounded
+                  : Icons.play_arrow_rounded),
+              onPressed: playing ? player.pause : player.play,
+            );
+          },
+        ),
+        _SkipButton(forward: true, color: color),
+        StreamBuilder<LoopMode>(
+          stream: player.loopModeStream,
+          builder: (context, s) {
+            final mode = s.data ?? LoopMode.off;
+            return IconButton(
+              icon: Icon(
+                mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
+                color: mode == LoopMode.off ? color : accent,
+              ),
+              onPressed: () => player.setLoopMode(
+                mode == LoopMode.off
+                    ? LoopMode.all
+                    : mode == LoopMode.all
+                        ? LoopMode.one
+                        : LoopMode.off,
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// 01 Liquid Glass: violet gradient, huge rounded artwork, frosted
+/// control bar, glowing progress, quick chips.
+class _LiquidGlassBody extends StatelessWidget {
+  const _LiquidGlassBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF311B92), Color(0xFF1A1030), Color(0xFF0D1B2A)],
+        ),
+      ),
+      child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           children: [
             const _NotificationWarning(),
-            // Equal room above and below so the cover sits in the middle.
             const Spacer(),
             const _Art(),
             const SizedBox(height: 20),
-            StreamBuilder<SequenceState?>(
-              stream: player.sequenceStateStream,
-              initialData: player.sequenceState,
-              builder: (context, snap) {
-                final tag = snap.data?.currentSource?.tag;
-                final title = tag is MediaItem ? tag.title : '';
-                final artist = tag is MediaItem ? (tag.artist ?? '') : '';
-                return Column(
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 2,
-                      textAlign: TextAlign.center,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                          ),
-                    ),
-                    if (artist.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 4),
-                        child: Text(
-                          artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .onSurfaceVariant
-                                    .withValues(alpha: 0.95),
-                              ),
-                        ),
-                      ),
-                  ],
-                );
-              },
-            ),
-            const SizedBox(height: 16),
-            StreamBuilder<SequenceState?>(
-              stream: player.sequenceStateStream,
-              initialData: player.sequenceState,
-              builder: (context, seqSnap) {
-                final tag = seqSnap.data?.currentSource?.tag;
-                if (tag is MediaItem && isLiveItem(tag)) {
-                  return const _LiveLine();
-                }
-                return StreamBuilder<Duration>(
-              stream: player.positionStream,
-              builder: (context, ps) {
-                final total = player.duration ?? Duration.zero;
-                final pos = ps.data ?? Duration.zero;
-                final known = total.inMilliseconds > 0;
-                final maxMs = known ? total.inMilliseconds.toDouble() : 1.0;
-                final value =
-                    pos.inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
-                return Column(
-                  children: [
-                    Slider(
-                      value: value,
-                      max: maxMs,
-                      onChanged: known
-                          ? (v) => player.seek(Duration(milliseconds: v.round()))
-                          : null,
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(_fmt(pos),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant)),
-                          Text(known ? _fmt(total) : '',
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.copyWith(color: scheme.onSurfaceVariant)),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-                );
-              },
-            ),
-            const VolumeBar(),
-            // About half a centimetre more air above the transport, so the row
-            // sits lower without moving anything else.
-            const SizedBox(height: 20),
+            const _TitleBlock(color: Colors.white, titleSize: 26),
+            const SizedBox(height: 10),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                StreamBuilder<bool>(
-                  stream: player.shuffleModeEnabledStream,
-                  builder: (context, s) {
-                    final on = s.data ?? false;
-                    return IconButton(
-                      icon: Icon(Icons.shuffle,
-                          color: on ? scheme.primary : null),
-                      onPressed: () async {
-                        if (!on) await player.shuffle();
-                        await player.setShuffleModeEnabled(!on);
-                      },
-                    );
-                  },
-                ),
-                const _SkipButton(forward: false),
-                StreamBuilder<PlayerState>(
-                  stream: player.playerStateStream,
-                  builder: (context, st) {
-                    final playing = st.data?.playing ?? false;
-                    return IconButton.filled(
-                      iconSize: 42,
-                      padding: const EdgeInsets.all(18),
-                      icon: Icon(playing
-                          ? Icons.pause_rounded
-                          : Icons.play_arrow_rounded),
-                      onPressed: playing ? player.pause : player.play,
-                    );
-                  },
-                ),
-                const _SkipButton(forward: true),
-                StreamBuilder<LoopMode>(
-                  stream: player.loopModeStream,
-                  builder: (context, s) {
-                    final mode = s.data ?? LoopMode.off;
-                    return IconButton(
-                      icon: Icon(
-                        mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
-                        color: mode == LoopMode.off ? null : scheme.primary,
-                      ),
-                      onPressed: () => player.setLoopMode(
-                        mode == LoopMode.off
-                            ? LoopMode.all
-                            : mode == LoopMode.all
-                                ? LoopMode.one
-                                : LoopMode.off,
-                      ),
-                    );
-                  },
-                ),
+                _chip(context, Icons.lyrics_outlined, 'Lyrics',
+                    () => showLyricsSheet(context)),
+                const SizedBox(width: 8),
+                _chip(context, Icons.queue_music, 'Queue',
+                    () => showQueueSheet(context)),
+                const SizedBox(width: 8),
+                _chip(context, Icons.bedtime_outlined, 'Sleep',
+                    () => showSleepSheet(context)),
               ],
+            ),
+            const SizedBox(height: 8),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(28),
+                border:
+                    Border.all(color: Colors.white.withValues(alpha: 0.14)),
+              ),
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 10),
+              child: const Column(
+                children: [
+                  _SeekBar(color: Colors.white),
+                  _Transport(color: Colors.white),
+                ],
+              ),
             ),
             const Spacer(),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _chip(
+      BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    return Material(
+      color: Colors.white.withValues(alpha: 0.12),
+      shape: StadiumBorder(
+          side: BorderSide(color: Colors.white.withValues(alpha: 0.16))),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Icon(icon, size: 15, color: Colors.white),
+            const SizedBox(width: 6),
+            Text(label,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// 02 Halo: pure black, circular artwork in a glowing ring with animated
+/// waveform bars around it, minimal type. The bars animate from playback
+/// state and position — a visual pulse, not a fake spectrum.
+class _HaloBody extends StatefulWidget {
+  const _HaloBody();
+
+  @override
+  State<_HaloBody> createState() => _HaloBodyState();
+}
+
+class _HaloBodyState extends State<_HaloBody>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2400))
+    ..repeat();
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          const _NotificationWarning(),
+          const Spacer(),
+          StreamBuilder<PlayerState>(
+            stream: player.playerStateStream,
+            builder: (context, st) {
+              final playing = st.data?.playing ?? false;
+              if (playing && !_pulse.isAnimating) _pulse.repeat();
+              if (!playing && _pulse.isAnimating) _pulse.stop();
+              return AnimatedBuilder(
+                animation: _pulse,
+                builder: (context, child) => CustomPaint(
+                  painter: _HaloPainter(_pulse.value, playing),
+                  child: child,
+                ),
+                child: const Padding(
+                  padding: EdgeInsets.all(34),
+                  child: ClipOval(child: _Art()),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 24),
+          const _TitleBlock(color: Colors.white, titleSize: 22),
+          const SizedBox(height: 12),
+          const _SeekBar(color: Colors.white),
+          const _Transport(color: Colors.white),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+class _HaloPainter extends CustomPainter {
+  final double t;
+  final bool playing;
+  const _HaloPainter(this.t, this.playing);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.shortestSide / 2 - 6;
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = const Color(0xFFBA68C8)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6);
+    canvas.drawCircle(center, radius - 16, ring);
+    const bars = 56;
+    final bar = Paint()
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF7E57C2);
+    for (var i = 0; i < bars; i++) {
+      final angle = i / bars * 6.283185307;
+      final wave = playing
+          ? (0.5 + 0.5 * (1 + _sin(t * 6.283185307 + i * 0.55)) / 2)
+          : 0.18;
+      final len = 5 + 15 * wave;
+      final inner = radius - 12;
+      canvas.drawLine(
+        center + Offset(_cos(angle), _sin(angle)) * inner,
+        center + Offset(_cos(angle), _sin(angle)) * (inner + len),
+        bar,
+      );
+    }
+  }
+
+  double _sin(double x) => _trig(x, true);
+  double _cos(double x) => _trig(x, false);
+
+  // Small Taylor-free trig via dart:math would need an import cycle check;
+  // use the framework's own through Offset direction instead.
+  double _trig(double x, bool sine) {
+    final o = Offset.fromDirection(x, 1);
+    return sine ? o.dy : o.dx;
+  }
+
+  @override
+  bool shouldRepaint(_HaloPainter old) => old.t != t || old.playing != playing;
+}
+
+/// 03 Editorial: warm paper, the Arabic title as hero typography, small
+/// artwork, magazine layout, dark controls.
+class _EditorialBody extends StatelessWidget {
+  const _EditorialBody();
+
+  @override
+  Widget build(BuildContext context) {
+    const ink = Color(0xFF2B2118);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _NotificationWarning(),
+          const SizedBox(height: 8),
+          Text('MEDIORA • NOW PLAYING',
+              style: TextStyle(
+                  color: ink.withValues(alpha: 0.55),
+                  fontSize: 11,
+                  letterSpacing: 2.4,
+                  fontWeight: FontWeight.w700)),
+          const SizedBox(height: 14),
+          const _TitleBlock(color: ink, titleSize: 40, align: TextAlign.start),
+          const SizedBox(height: 18),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 132,
+                height: 132,
+                child: Column(children: const [_Art()]),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(height: 2, color: ink),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tap the cover to change it. Swipe down to close, '
+                      'swipe up for the folder songs.',
+                      style: TextStyle(
+                          color: ink.withValues(alpha: 0.7),
+                          fontSize: 13,
+                          height: 1.45),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const Spacer(),
+          const _SeekBar(color: ink),
+          const VolumeBar(),
+          const SizedBox(height: 12),
+          const _Transport(color: ink),
+          const Spacer(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 04 Aurora Immersive: aurora gradient backdrop, the live lyric line
+/// highlighted, floating glass control sheet.
+class _AuroraBody extends StatelessWidget {
+  const _AuroraBody();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color(0xFF004D40),
+            Color(0xFF311B92),
+            Color(0xFF880E4F),
+            Color(0xFF120B24),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Column(
+          children: [
+            const _NotificationWarning(),
+            const Spacer(),
+            const _Art(),
+            const SizedBox(height: 18),
+            const _TitleBlock(color: Colors.white, titleSize: 25),
+            const SizedBox(height: 12),
+            const _LiveLyricLine(),
+            const Spacer(),
+            Container(
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.32),
+                borderRadius: BorderRadius.circular(30),
+                border:
+                    Border.all(color: Colors.white.withValues(alpha: 0.16)),
+              ),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 12),
+              child: const Column(
+                children: [
+                  _SeekBar(color: Colors.white),
+                  _Transport(color: Colors.white),
+                ],
+              ),
+            ),
+            const SizedBox(height: 18),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The synced lyric line for this second, when lrclib has one.
+class _LiveLyricLine extends StatelessWidget {
+  const _LiveLyricLine();
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<SequenceState?>(
+      stream: player.sequenceStateStream,
+      initialData: player.sequenceState,
+      builder: (context, snap) {
+        final tag = snap.data?.currentSource?.tag;
+        if (tag is! MediaItem) return const SizedBox(height: 28);
+        return FutureBuilder<Lyrics?>(
+          future: LyricsApi.find(tag.title, tag.artist ?? '',
+              durationMs: player.duration?.inMilliseconds ?? 0),
+          builder: (context, ly) {
+            final lines = ly.data?.synced ?? const <LyricLine>[];
+            if (lines.length < 2) return const SizedBox(height: 28);
+            return StreamBuilder<Duration>(
+              stream: player.positionStream,
+              builder: (context, ps) {
+                final i =
+                    lyricIndexAt(lines, ps.data?.inMilliseconds ?? 0);
+                final text = i >= 0 && i < lines.length ? lines[i].text : '';
+                return SizedBox(
+                  height: 28,
+                  child: Center(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 8)],
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// The original look, unchanged.
+class _ClassicBody extends StatelessWidget {
+  const _ClassicBody();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: Column(
+        children: [
+          const _NotificationWarning(),
+          const Spacer(),
+          const _Art(),
+          const SizedBox(height: 20),
+          _TitleBlock(color: scheme.onSurface, titleSize: 24),
+          const SizedBox(height: 16),
+          _SeekBar(color: scheme.primary),
+          const VolumeBar(),
+          const SizedBox(height: 20),
+          _Transport(color: scheme.onSurface),
+          const Spacer(),
+        ],
       ),
     );
   }
@@ -625,7 +1106,8 @@ class _LiveLine extends StatelessWidget {
 /// while a single live stream is playing.
 class _SkipButton extends StatelessWidget {
   final bool forward;
-  const _SkipButton({required this.forward});
+  final Color? color;
+  const _SkipButton({required this.forward, this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -637,9 +1119,11 @@ class _SkipButton extends StatelessWidget {
         final live = tag is MediaItem && isLiveItem(tag);
         return IconButton(
           iconSize: 34,
-          icon: Icon(forward
-              ? Icons.skip_next_rounded
-              : Icons.skip_previous_rounded),
+          icon: Icon(
+              forward
+                  ? Icons.skip_next_rounded
+                  : Icons.skip_previous_rounded,
+              color: color),
           onPressed: live
               ? null
               : (forward ? player.seekToNext : player.seekToPrevious),

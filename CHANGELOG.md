@@ -15,6 +15,12 @@ release they first shipped in, newest first.
   nothing rebuilds the app tree instead of staying black until force-close.
 
 ### Added
+- Four new Now Playing designs, switchable anytime from the style icon in
+  Now Playing and saved across restarts: Liquid Glass (violet gradient,
+  frosted control bar), Halo (black, circular artwork in a glowing
+  waveform ring), Editorial (warm paper, hero title typography), and
+  Aurora (immersive gradient with the live synced lyric line). The
+  original look remains as Classic. Liquid Glass is the default.
 - Redesigned YouTube Music section: a Mediora greeting header on a purple
   gradient with mood chips (Arabic hits, mahraganat, chill, workout,
   focus, party, oldies, sleep) and section shortcuts, a glass stylesheet

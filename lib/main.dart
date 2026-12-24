@@ -18,6 +18,7 @@ import 'nav_bar.dart';
 import 'file_manager_page.dart';
 import 'music_hub_page.dart';
 import 'app_look.dart';
+import 'player_style.dart';
 import 'background_play.dart';
 import 'open_with.dart';
 import 'share_target.dart';
@@ -118,6 +119,7 @@ class _BootAppState extends State<_BootApp> {
       ..maximumSize = 800
       ..maximumSizeBytes = 256 << 20;
     await runStartupStep('look', appLook.load);
+    await runStartupStep('player style', playerStyleStore.load);
     await runStartupStep('report setting', loadReportPref);
     // Music needs this before any player exists, so it stays ahead of the
     // home screen, but on a leash: a cold start where the audio service is
