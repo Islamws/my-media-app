@@ -18,7 +18,7 @@ import android.os.PowerManager
 /// Play/Pause and Stop.
 class KeepAliveService : Service() {
     companion object {
-        const val CHANNEL = "yt_music_bg"
+        const val CHANNEL = "yt_music_bg2"
         const val ID = 4207
         /// Set by MainActivity: "toggle" or "stop" from the notification.
         var onAction: ((String) -> Unit)? = null
@@ -26,7 +26,15 @@ class KeepAliveService : Service() {
         fun update(ctx: Context, title: String, artist: String, playing: Boolean) {
             val i = Intent(ctx, KeepAliveService::class.java)
                 .putExtra("title", title).putExtra("artist", artist).putExtra("playing", playing)
-            if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            try {
+                if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
+            } catch (e: Exception) {
+                // Android 12+ refuses foreground-service starts from the
+                // background (a song change with the screen off). The
+                // service is already foreground then; a plain start just
+                // refreshes its notification and locks.
+                try { ctx.startService(i) } catch (e2: Exception) { }
+            }
         }
 
         fun stop(ctx: Context) {
@@ -64,8 +72,15 @@ class KeepAliveService : Service() {
     private fun build(title: String, artist: String, playing: Boolean): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
+            // Normal importance but silent, like the music channel: Honor
+            // hides "low" notifications from the status bar/lock screen,
+            // which made the keep-alive look dead even while it ran.
             nm.createNotificationChannel(NotificationChannel(CHANNEL, "YouTube Music",
-                NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) })
+                NotificationManager.IMPORTANCE_DEFAULT).apply {
+                setShowBadge(false)
+                setSound(null, null)
+                enableVibration(false)
+            })
         }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             (if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0)
@@ -99,14 +114,17 @@ class KeepAliveService : Service() {
 
     @Suppress("DEPRECATION")
     private fun hold() {
-        if (wake == null) {
+        // Re-acquire after the timed lock expires instead of trusting a
+        // stale non-null reference (long screen-off sessions went to
+        // sleep once the first six hours, or a release, had passed).
+        if (wake?.isHeld != true) {
             wake = (getSystemService(Context.POWER_SERVICE) as PowerManager)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AllInOne:ytmusic").apply {
                     setReferenceCounted(false)
                     acquire(6 * 60 * 60 * 1000L)
                 }
         }
-        if (wifi == null) {
+        if (wifi?.isHeld != true) {
             try {
                 val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
                            else WifiManager.WIFI_MODE_FULL_HIGH_PERF

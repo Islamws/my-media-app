@@ -92,6 +92,12 @@ const _nextJs = '''
 
 const _bg = MethodChannel('allinone/ytbg');
 
+/// True while a YouTube Music song is playing. The black-screen recovery
+/// in main.dart checks this before rebuilding the app tree: a rebuild
+/// disposes the WebView and stops the song, which is exactly the
+/// background/screen-off playback this section exists for.
+final ValueNotifier<bool> ytMusicPlaying = ValueNotifier<bool>(false);
+
 const _pauseJs =
     "document.querySelectorAll('video,audio').forEach(function(m){m.pause();});";
 
@@ -121,7 +127,8 @@ class YtMusicWebView extends StatefulWidget {
   State<YtMusicWebView> createState() => YtMusicWebViewState();
 }
 
-class YtMusicWebViewState extends State<YtMusicWebView> {
+class YtMusicWebViewState extends State<YtMusicWebView>
+    with WidgetsBindingObserver {
   WebViewController? _web;
   int _progress = 0;
   bool _canGoBack = false;
@@ -133,15 +140,25 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   String _nowArtist = '';
   bool _everLoaded = false;
   bool _pillOpen = false;
+  bool _foreground = true;
+  // The user paused on purpose (notification button, our own player
+  // starting): a pause that follows is theirs, not the site enforcing
+  // its background rules, and must not be auto-resumed.
+  bool _userPaused = false;
+  Timer? _bgWatch;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _bg.setMethodCallHandler((call) async {
       if (call.method == 'toggle') {
+        if (_ytPlaying) _userPaused = true;
         await _web?.runJavaScript(_toggleJs).catchError((_) {});
       } else if (call.method == 'stop') {
+        _userPaused = true;
         _ytPlaying = false;
+        ytMusicPlaying.value = false;
         _lastNote = '';
         await _web?.runJavaScript(_pauseJs).catchError((_) {});
       }
@@ -150,9 +167,11 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     // When our own player starts a song, pause YouTube Music.
     _playing = player.playingStream.listen((on) {
       if (!on) return;
+      _userPaused = true;
       _web?.runJavaScript(_pauseJs).catchError((_) {});
       if (_ytPlaying || _lastNote.isNotEmpty) {
         _ytPlaying = false;
+        ytMusicPlaying.value = false;
         _lastNote = '';
         _bg.invokeMethod('stop').catchError((_) => null);
       }
@@ -166,7 +185,50 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground && _ytPlaying && !_userPaused) {
+      // Left the app or locked the screen mid-song: the site may pause
+      // itself despite the visibility spoof. Watch and bring it back.
+      _armBgWatch();
+    }
+    if (_foreground) {
+      _bgWatch?.cancel();
+      _bgWatch = null;
+      // A fresh page context after a long background stay may have lost
+      // the spoof/guard injections; put them back.
+      _web?.runJavaScript(_visibleJs).catchError((_) {});
+      _web?.runJavaScript(ytAdGuardJs).catchError((_) {});
+    }
+  }
+
+  /// While backgrounded and playing, periodically make sure the song is
+  /// actually still going; the foreground service keeps the process (and
+  /// these timers) alive with the screen off.
+  void _armBgWatch() {
+    _bgWatch?.cancel();
+    var ticks = 0;
+    _bgWatch = Timer.periodic(const Duration(seconds: 10), (t) {
+      ticks++;
+      if (_foreground || !_ytPlaying || _userPaused || ticks > 360) {
+        t.cancel();
+        return;
+      }
+      _web?.runJavaScript(ytResumeJs).catchError((_) {});
+    });
+    // And one quick attempt, for the pause that lands right at lock time.
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!_foreground && _ytPlaying && !_userPaused) {
+        _web?.runJavaScript(ytResumeJs).catchError((_) {});
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _bgWatch?.cancel();
+    ytMusicPlaying.value = false;
     _playing?.cancel();
     _bg.setMethodCallHandler(null);
     _bg.invokeMethod('stop').catchError((_) => null);
@@ -184,6 +246,16 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
       artist = j['a'] as String? ?? '';
     } catch (_) {}
     final playing = state == 'play';
+    if (playing) _userPaused = false;
+    if (!playing && _ytPlaying && !_foreground && !_userPaused) {
+      // The site paused itself because the app was left or the screen
+      // locked — not the user. Do not tear down the background service
+      // (that chain is what killed screen-off playback); bring the song
+      // back instead and keep reporting it as playing.
+      _web?.runJavaScript(ytResumeJs).catchError((_) {});
+      _armBgWatch();
+      return;
+    }
     if (mounted && (title != _nowTitle || artist != _nowArtist || playing != _ytPlaying)) {
       setState(() {
         if (title.isNotEmpty) _nowTitle = title;
@@ -193,6 +265,7 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     if (playing && player.playing) player.pause();
     if (!playing && !_ytPlaying) return;
     _ytPlaying = playing;
+    ytMusicPlaying.value = playing;
     final note = '$playing|$title|$artist';
     if (note == _lastNote) return;
     _lastNote = note;
@@ -223,11 +296,13 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
         },
         onPageStarted: (_) {
           c.runJavaScript(_visibleJs).catchError((_) {});
+          c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
           if (mounted) setState(() => _failed = false);
         },
         onPageFinished: (_) {
           c.runJavaScript(_visibleJs).catchError((_) {});
+          c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
           if (mounted) setState(() => _everLoaded = true);

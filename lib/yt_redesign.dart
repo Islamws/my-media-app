@@ -92,6 +92,12 @@ ytmusic-mealbar-promo-renderer, yt-mealbar-promo-renderer,
 ytmusic-promo-banner-renderer {
   display: none !important;
 }
+ytmusic-ad-renderer, ytmusic-companion-ad-renderer,
+.ytp-ad-module, .ytp-ad-overlay-container, .ytp-ad-image-overlay,
+.ytp-ad-text-overlay, .video-ads, ytd-companion-slot-renderer,
+ytd-ad-slot-renderer, ytd-in-feed-ad-layout-renderer {
+  display: none !important;
+}
 ytmusic-player-bar {
   background: rgba(36,21,67,.88) !important;
   backdrop-filter: blur(16px) !important;
@@ -192,3 +198,97 @@ const ytHubSections = <(int, String, String)>[
   (2, 'yt.hubPodcasts', 'podcasts'),
   (3, 'yt.hubYouTube', 'youtube'),
 ];
+
+/// Keeps ads out of YouTube Music playback. The site never had an ad
+/// blocker in Mediora — for a long time the mobile site simply served no
+/// ads here; when YouTube started serving them, nothing stopped them.
+/// This guard (a) strips ad placements from player responses before the
+/// player reads them, and (b) as a fallback, clicks Skip the moment it
+/// appears, mutes an unskippable ad and speeds through it, then restores
+/// sound and speed for the song. Every step is guarded: if YouTube
+/// renames things, the guard quietly does nothing and playback is
+/// untouched.
+const ytAdGuardJs = r'''
+(function () {
+  if (window.__medioraAdGuard) return;
+  window.__medioraAdGuard = true;
+  function stripAds(obj) {
+    try {
+      if (obj && typeof obj === 'object') {
+        if (Array.isArray(obj.adPlacements)) obj.adPlacements = [];
+        if (Array.isArray(obj.playerAds)) obj.playerAds = [];
+        if (obj.adPlacement) delete obj.adPlacement;
+      }
+    } catch (e) {}
+    return obj;
+  }
+  try {
+    var origParse = JSON.parse;
+    JSON.parse = function (text) {
+      var out = origParse.apply(this, arguments);
+      try {
+        if (typeof text === 'string' &&
+            (text.indexOf('adPlacements') !== -1 ||
+             text.indexOf('playerAds') !== -1)) {
+          stripAds(out);
+          if (out && out.playerResponse) stripAds(out.playerResponse);
+        }
+      } catch (e) {}
+      return out;
+    };
+  } catch (e) {}
+  var wasMuted = null;
+  setInterval(function () {
+    try {
+      var skip = document.querySelector(
+        '.ytp-ad-skip-button, .ytp-skip-ad-button, ' +
+        '.ytp-ad-skip-button-modern, [class*="skip-ad"] button');
+      if (skip) { skip.click(); return; }
+      var close = document.querySelector(
+        '.ytp-ad-overlay-close-button, .ytp-ad-overlay-close-container');
+      if (close) close.click();
+      var player = document.querySelector(
+        '.html5-video-player, ytmusic-player, #movie_player');
+      var v = document.querySelector('video');
+      var adShowing = player &&
+        (player.classList.contains('ad-showing') ||
+         player.classList.contains('ad-interrupting'));
+      if (adShowing && v) {
+        if (wasMuted === null) wasMuted = v.muted;
+        v.muted = true;
+        try { v.playbackRate = 16; } catch (e) {}
+        if (v.paused) { try { v.play(); } catch (e) {} }
+      } else if (wasMuted !== null && v) {
+        v.muted = wasMuted;
+        wasMuted = null;
+        try { v.playbackRate = 1; } catch (e) {}
+      }
+    } catch (e) {}
+  }, 400);
+})();
+''';
+
+/// Brings the song back when the site pauses it just because the app was
+/// left or the screen locked. Only run when Mediora knows the user did
+/// not pause: it presses play on the media element and, if that is not
+/// enough, the site's own play button.
+const ytResumeJs = r'''
+(function () {
+  try {
+    var v = document.querySelector('video');
+    if (v && v.paused) {
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+    }
+    setTimeout(function () {
+      try {
+        var v2 = document.querySelector('video');
+        if (v2 && v2.paused) {
+          var b = document.querySelector('#play-pause-button');
+          if (b) b.click();
+        }
+      } catch (e) {}
+    }, 600);
+  } catch (e) {}
+})();
+''';
