@@ -304,7 +304,8 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
           opacity: anim,
           child: ScaleTransition(
             scale: Tween(begin: 0.92, end: 1.0).animate(anim),
-            alignment: AlignmentDirectional.topEnd,
+            alignment: AlignmentDirectional.topEnd
+                .resolve(Directionality.of(context)),
             child: child,
           ),
         ),
