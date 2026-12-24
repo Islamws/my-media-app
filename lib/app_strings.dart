@@ -134,6 +134,7 @@ class AppStrings {
     'yt.charts': 'Charts',
     'yt.library': 'Library',
     'yt.loading': 'Tuning your music…',
+    'yt.moods': 'Moods',
   };
 
   static const _arabic = {
@@ -217,5 +218,6 @@ class AppStrings {
     'yt.charts': 'الأكثر استماعًا',
     'yt.library': 'مكتبتي',
     'yt.loading': 'بنظبط لك المزيكا…',
+    'yt.moods': 'المزاج',
   };
 }

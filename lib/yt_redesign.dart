@@ -129,3 +129,20 @@ String get ytGlassCssJson {
   b.write('"');
   return b.toString();
 }
+
+/// What just happened to the floating pill over the site.
+enum YtPillAction { toggle, chipChosen, outsideTap, refresh }
+
+/// Whether the floating pill's panel is open after [action]. The pill is
+/// the only Mediora chrome over the full-screen site: tapping it opens or
+/// closes the panel, and choosing a mood/shortcut, tapping outside, or
+/// refreshing always collapses it back to the small pill so the site gets
+/// its full height again.
+bool ytPillOpenAfter({required bool open, required YtPillAction action}) =>
+    switch (action) {
+      YtPillAction.toggle => !open,
+      YtPillAction.chipChosen ||
+      YtPillAction.outsideTap ||
+      YtPillAction.refresh =>
+        false,
+    };

@@ -21,9 +21,11 @@ release they first shipped in, newest first.
   waveform ring), Editorial (warm paper, hero title typography), and
   Aurora (immersive gradient with the live synced lyric line). The
   original look remains as Classic. Liquid Glass is the default.
-- Redesigned YouTube Music section: a Mediora greeting header on a purple
-  gradient with mood chips (Arabic hits, mahraganat, chill, workout,
-  focus, party, oldies, sleep) and section shortcuts, a glass stylesheet
+- Redesigned YouTube Music section: the site now fills the screen, with
+  Mediora's greeting, mood chips (Arabic hits, mahraganat, chill,
+  workout, focus, party, oldies, sleep), section shortcuts and refresh
+  behind a small floating glass "Moods" pill that expands on tap and
+  collapses when a chip is chosen or you tap outside, a glass stylesheet
   restyling the site inside the WebView (rounded artwork, frosted nav and
   player bars), a branded loading screen instead of a blank page, and a
   floating mini-player with play/pause and next. Labels follow the

@@ -116,6 +116,7 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   String _nowTitle = '';
   String _nowArtist = '';
   bool _everLoaded = false;
+  bool _pillOpen = false;
 
   @override
   void initState() {
@@ -250,7 +251,15 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   AppStrings get _strings =>
       AppStrings.resolve(WidgetsBinding.instance.platformDispatcher.locale.languageCode);
 
-  void _open(Uri url) => _web?.loadRequest(url);
+  void _pill(YtPillAction action) {
+    final next = ytPillOpenAfter(open: _pillOpen, action: action);
+    if (next != _pillOpen) setState(() => _pillOpen = next);
+  }
+
+  void _open(Uri url) {
+    _pill(YtPillAction.chipChosen);
+    _web?.loadRequest(url);
+  }
 
   static IconData _icon(String name) => switch (name) {
         'music' => Icons.music_note_rounded,
@@ -272,119 +281,169 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   Widget build(BuildContext context) {
     final web = _web;
     if (web == null) return const _YtLoading();
-    return Column(
-      children: [
-        _header(context),
-        Expanded(child: _webArea(web)),
-      ],
+    // No header block: the site gets the full height, and Mediora's moods
+    // and shortcuts live behind a small floating glass pill.
+    return _webArea(web);
+  }
+
+  /// The floating glass pill, top corner below the site's own bar. Tapping
+  /// it expands a glass panel with the greeting, mood chips, section
+  /// shortcuts and refresh; choosing anything (or tapping outside)
+  /// collapses it back to the pill.
+  Widget _floatingPill(BuildContext context) {
+    final strings = _strings;
+    final width = MediaQuery.sizeOf(context).width;
+    return PositionedDirectional(
+      top: 64,
+      end: 12,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, anim) => FadeTransition(
+          opacity: anim,
+          child: ScaleTransition(
+            scale: Tween(begin: 0.92, end: 1.0).animate(anim),
+            alignment: AlignmentDirectional.topEnd
+                .resolve(Directionality.of(context)),
+            child: child,
+          ),
+        ),
+        child: _pillOpen
+            ? _pillPanel(context, strings, width)
+            : Material(
+                key: const ValueKey('pill'),
+                color: const Color(0xD9311B92),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                      color: Colors.white.withValues(alpha: 0.22)),
+                ),
+                elevation: 6,
+                shadowColor: Colors.black54,
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: () => _pill(YtPillAction.toggle),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.tune_rounded,
+                            size: 16, color: Colors.white),
+                        const SizedBox(width: 7),
+                        Text(strings.t('yt.moods'),
+                            style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+      ),
     );
   }
 
-  /// Mediora's own chrome above the site: a greeting on a purple gradient,
-  /// mood chips and section shortcuts, so the tab opens like a designed
-  /// music home instead of a bare web page.
-  Widget _header(BuildContext context) {
-    final strings = _strings;
-    final scheme = Theme.of(context).colorScheme;
+  Widget _pillPanel(BuildContext context, AppStrings strings, double width) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
+      key: const ValueKey('panel'),
+      width: width > 364 ? 340.0 : width - 24,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF311B92), Color(0xFF1A1030)],
+          colors: [Color(0xF2311B92), Color(0xF21A1030)],
         ),
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+        boxShadow: const [
+          BoxShadow(
+              color: Colors.black54, blurRadius: 24, offset: Offset(0, 10)),
+        ],
       ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 10, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
               Container(
-                width: 40,
-                height: 40,
+                width: 36,
+                height: 36,
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
                       colors: [Color(0xFFEF5350), Color(0xFFBA68C8)]),
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.play_arrow_rounded,
-                    color: Colors.white, size: 24),
+                    color: Colors.white, size: 22),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(strings.t(ytGreetingKey(DateTime.now().hour)),
                         style: const TextStyle(
-                            fontSize: 19,
+                            fontSize: 17,
                             fontWeight: FontWeight.w800,
                             color: Colors.white)),
                     Text(strings.t('yt.subtitle'),
                         style: TextStyle(
-                            fontSize: 12.5,
+                            fontSize: 12,
                             color: Colors.white.withValues(alpha: 0.72))),
                   ],
                 ),
               ),
               IconButton(
                 tooltip: strings.t('refresh'),
-                icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-                onPressed: _reload,
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.refresh_rounded,
+                    color: Colors.white70, size: 20),
+                onPressed: () {
+                  _pill(YtPillAction.refresh);
+                  _reload();
+                },
+              ),
+              IconButton(
+                tooltip: strings.t('close'),
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.close_rounded,
+                    color: Colors.white70, size: 20),
+                onPressed: () => _pill(YtPillAction.toggle),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 36,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final mood in ytMoods)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _glassChip(
-                      icon: _icon(mood.icon),
-                      label: strings.t(mood.labelKey),
-                      onTap: () => _open(mood.url),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 32,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final cut in ytShortcuts)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _glassChip(
-                      icon: _icon(cut.icon),
-                      label: strings.t(cut.labelKey),
-                      subtle: true,
-                      onTap: () => _open(cut.url),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          if (_progress < 100)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: _progress / 100,
-                  minHeight: 3,
-                  backgroundColor: Colors.white12,
-                  valueColor: AlwaysStoppedAnimation(scheme.primary),
+          const SizedBox(height: 14),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final mood in ytMoods)
+                _glassChip(
+                  icon: _icon(mood.icon),
+                  label: strings.t(mood.labelKey),
+                  onTap: () => _open(mood.url),
                 ),
-              ),
-            ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final cut in ytShortcuts)
+                _glassChip(
+                  icon: _icon(cut.icon),
+                  label: strings.t(cut.labelKey),
+                  subtle: true,
+                  onTap: () => _open(cut.url),
+                ),
+            ],
+          ),
         ],
       ),
     );
@@ -426,8 +485,30 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   Widget _webArea(WebViewController web) {
     return Stack(
       children: [
-        WebViewWidget(controller: web),
+        Positioned.fill(child: WebViewWidget(controller: web)),
+        if (_progress < 100)
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(
+              value: _progress / 100,
+              minHeight: 3,
+              backgroundColor: Colors.transparent,
+              valueColor: AlwaysStoppedAnimation(
+                  Theme.of(context).colorScheme.primary),
+            ),
+          ),
         if (!_everLoaded && !_failed) const Positioned.fill(child: _YtLoading()),
+        if (_pillOpen)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _pill(YtPillAction.outsideTap),
+              child: const ColoredBox(color: Colors.transparent),
+            ),
+          ),
+        _floatingPill(context),
         if (_nowTitle.isNotEmpty) _miniPlayer(),
         if (_failed)
           Positioned.fill(
