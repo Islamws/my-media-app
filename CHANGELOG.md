@@ -6,6 +6,15 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Fixed
+- YouTube Music ads and background/screen-off playback, which YouTube's
+  stricter serving had broken: an ad guard now strips ad placements from
+  player responses (and skips/mutes any ad that still appears), a pause
+  the site forces when the app is left or the screen locks is resumed
+  instead of tearing down the background service, the black-screen
+  recovery no longer rebuilds the app while a song is playing, and the
+  keep-alive service survives song changes with the screen off.
+
 ### Changed
 - YouTube Music now uses the full height: the music hub tab row
   (Library/Radio/Podcasts/YouTube) and the site's own top bar (logo,

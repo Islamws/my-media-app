@@ -17,6 +17,7 @@ import 'selection_bar.dart';
 import 'nav_bar.dart';
 import 'file_manager_page.dart';
 import 'music_hub_page.dart';
+import 'yt_music_page.dart' show ytMusicPlaying;
 import 'app_look.dart';
 import 'player_style.dart';
 import 'background_play.dart';
@@ -182,7 +183,12 @@ void _afterFirstFrame({required bool audioReady}) {
     await LaunchGuard.drawn();
     // From here on, a screen that stops drawing leaves a note in the saved log
     // for the next report.
-    FrameWatch.start(onRecover: () => appRestart.value++);
+    // Rebuilding the tree disposes the YouTube Music WebView and stops
+    // the song, so never do it while one is playing: a slow first frame
+    // back from the lock screen must not kill background playback.
+    FrameWatch.start(onRecover: () {
+      if (!ytMusicPlaying.value) appRestart.value++;
+    });
     await runStartupStep('activity profile', activityProfile.load);
     if (!audioReady) {
       // It was too slow to hold up the launch. Try once more now that the app

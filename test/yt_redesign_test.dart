@@ -100,6 +100,30 @@ void main() {
       expect(js.contains('60000'), isTrue);
     });
 
+    test('ad slots are hidden, player bar is not', () {
+      expect(ytGlassCss.contains('ytmusic-ad-renderer'), isTrue);
+      expect(ytGlassCss.contains('.ytp-ad-module'), isTrue);
+      final playerRule = ytGlassCss.split('ytmusic-player-bar {')[1]
+          .split('}')[0];
+      expect(playerRule.contains('display: none'), isFalse);
+    });
+
+    test('ad guard strips placements and skips/mutes fallback ads', () {
+      expect(ytAdGuardJs.contains('adPlacements'), isTrue);
+      expect(ytAdGuardJs.contains('playerAds'), isTrue);
+      expect(ytAdGuardJs.contains('ytp-ad-skip-button'), isTrue);
+      // Sound and speed are restored for the song after an ad.
+      expect(ytAdGuardJs.contains('wasMuted'), isTrue);
+      expect(ytAdGuardJs.contains('playbackRate = 1'), isTrue);
+      // Guarded so a YouTube markup change cannot break playback.
+      expect(ytAdGuardJs.contains('__medioraAdGuard'), isTrue);
+    });
+
+    test('resume script presses play on media and the site button', () {
+      expect(ytResumeJs.contains("querySelector('video')"), isTrue);
+      expect(ytResumeJs.contains('#play-pause-button'), isTrue);
+    });
+
     test('hub sections cover Library, Radio, Podcasts, YouTube', () {
       expect(ytHubSections.map((e) => e.$1), [0, 1, 2, 3]);
     });
