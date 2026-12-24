@@ -99,7 +99,23 @@ const _pauseJs =
 /// switch to other parts of the app.
 class YtMusicWebView extends StatefulWidget {
   final bool isActive;
-  const YtMusicWebView({super.key, required this.isActive});
+
+  /// Switches the music hub to another section (Library/Radio/Podcasts/
+  /// YouTube). The hub tab row is hidden while this section is showing so
+  /// the site gets the full height, so the floating pill offers the same
+  /// switching. Null when shown outside the hub.
+  final ValueChanged<int>? onSelectHubSection;
+
+  /// Opens the real YouTube Music app (the hub row's external button,
+  /// likewise moved into the pill panel).
+  final VoidCallback? onOpenExternalApp;
+
+  const YtMusicWebView({
+    super.key,
+    required this.isActive,
+    this.onSelectHubSection,
+    this.onOpenExternalApp,
+  });
 
   @override
   State<YtMusicWebView> createState() => YtMusicWebViewState();
@@ -261,6 +277,29 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     _web?.loadRequest(url);
   }
 
+  /// The site's top bar is hidden by the glass stylesheet; search and
+  /// account/sign-in live in it, so bring it back for a while and let it
+  /// hide itself again. Nothing is ever trapped behind the hidden bar.
+  void _revealSiteBar(int seconds) {
+    _web?.runJavaScript(ytRevealNavJs(seconds)).catchError((_) {});
+  }
+
+  void _openSearch() {
+    _pill(YtPillAction.chipChosen);
+    _web?.loadRequest(Uri.parse('https://music.youtube.com/search'));
+    // The search input lives in the site's top bar: show it long enough
+    // to type, on this page and after the SPA navigation settles.
+    _revealSiteBar(60);
+    Future.delayed(const Duration(milliseconds: 900), () {
+      if (mounted) _revealSiteBar(60);
+    });
+  }
+
+  void _openAccount() {
+    _pill(YtPillAction.chipChosen);
+    _revealSiteBar(60);
+  }
+
   static IconData _icon(String name) => switch (name) {
         'music' => Icons.music_note_rounded,
         'party' => Icons.celebration_rounded,
@@ -274,6 +313,12 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
         'new' => Icons.new_releases_rounded,
         'charts' => Icons.trending_up_rounded,
         'library' => Icons.library_music_rounded,
+        'radio' => Icons.radio_rounded,
+        'podcasts' => Icons.podcasts_rounded,
+        'youtube' => Icons.play_circle_outline_rounded,
+        'search' => Icons.search_rounded,
+        'account' => Icons.account_circle_rounded,
+        'external' => Icons.open_in_new_rounded,
         _ => Icons.play_arrow_rounded,
       };
 
@@ -286,7 +331,9 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     return _webArea(web);
   }
 
-  /// The floating glass pill, top corner below the site's own bar. Tapping
+  /// The floating glass pill, top corner — the only fixed chrome left,
+  /// now that both the hub tab row and the site's own top bar are hidden.
+  /// Tapping
   /// it expands a glass panel with the greeting, mood chips, section
   /// shortcuts and refresh; choosing anything (or tapping outside)
   /// collapses it back to the pill.
@@ -294,7 +341,7 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     final strings = _strings;
     final width = MediaQuery.sizeOf(context).width;
     return PositionedDirectional(
-      top: 64,
+      top: 12,
       end: 12,
       child: AnimatedSwitcher(
         duration: const Duration(milliseconds: 240),
@@ -364,7 +411,11 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
         ],
       ),
       padding: const EdgeInsets.fromLTRB(16, 14, 10, 16),
-      child: Column(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.78),
+        child: SingleChildScrollView(
+          child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -444,7 +495,59 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
                 ),
             ],
           ),
-        ],
+          const SizedBox(height: 10),
+          // Everything the hidden site top bar used to offer.
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _glassChip(
+                icon: _icon('search'),
+                label: strings.t('yt.search'),
+                onTap: _openSearch,
+              ),
+              _glassChip(
+                icon: _icon('account'),
+                label: strings.t('yt.account'),
+                onTap: _openAccount,
+              ),
+              if (widget.onOpenExternalApp != null)
+                _glassChip(
+                  icon: _icon('external'),
+                  label: strings.t('yt.openApp'),
+                  subtle: true,
+                  onTap: () {
+                    _pill(YtPillAction.chipChosen);
+                    widget.onOpenExternalApp!();
+                  },
+                ),
+            ],
+          ),
+          if (widget.onSelectHubSection != null) ...[
+            const SizedBox(height: 12),
+            Divider(color: Colors.white.withValues(alpha: 0.14), height: 1),
+            const SizedBox(height: 12),
+            // The hidden hub tab row, reachable from here.
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final section in ytHubSections)
+                  _glassChip(
+                    icon: _icon(section.$3),
+                    label: strings.t(section.$2),
+                    subtle: section.$1 != 3,
+                    onTap: () {
+                      _pill(YtPillAction.chipChosen);
+                      widget.onSelectHubSection!(section.$1);
+                    },
+                  ),
+              ],
+            ),
+          ],
+          ],
+          ),
+        ),
       ),
     );
   }
