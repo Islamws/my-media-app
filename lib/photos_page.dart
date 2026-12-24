@@ -290,6 +290,9 @@ class _Thumb extends StatelessWidget {
           // A small copy at the tile's own pixel size, made once and kept, so
           // the grid never decodes the full-resolution photo.
           future: thumbOf(path, px),
+          // A copy made before is drawn on the first frame, so a tile that is
+          // built again (coming back from the viewer) does not blink.
+          initialData: displayCopyNow(path, max: px, always: true).$2,
           builder: (context, snap) {
             final file = snap.data;
             if (file == null) {
@@ -812,11 +815,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   }
 
   /// Opens the viewer on [photo] inside [folder].
-  void _openPhotoInViewer(BuildContext context, PhotoFolder folder, PhotoFile photo) {
+  Future<void> _openPhotoInViewer(BuildContext context, PhotoFolder folder, PhotoFile photo) async {
     // The same order the grid is showing, so swiping on from the opened photo
     // walks the album the way he sees it.
     final shown = _ordered(folder);
     final index = shown.indexWhere((f) => f.path == photo.path);
+    await warmViewerPhoto(context, photo.path);
+    if (!context.mounted) return;
     Navigator.of(context).push(MaterialPageRoute(
       builder: (_) => PhotoViewerPage(
         photos: shown,
@@ -1161,11 +1166,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       setState(() => _pageLimit += _pageStep);
       return false;
     }
-    void open(int i) {
+    Future<void> open(int i) async {
       final target = viewerTargetFor(shown, i);
       if (_selecting) {
         _toggle(shown[i].path);
       } else {
+        await warmViewerPhoto(context, target.photos[target.index].path);
+        if (!context.mounted) return;
         Navigator.of(context).push(MaterialPageRoute(
           builder: (_) =>
               PhotoViewerPage(photos: target.photos, index: target.index),
@@ -1893,10 +1900,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                             fit: BoxFit.contain,
                             placeholder: Colors.transparent,
                             // Decode near screen size to keep memory reasonable.
-                            cacheWidth: (box.maxWidth *
-                                    MediaQuery.of(context).devicePixelRatio *
-                                    2)
-                                .round(),
+                            cacheWidth: viewerDecodeWidth(context),
                             onError: const Center(
                               child: Text("Can't open this photo",
                                   style: TextStyle(color: Colors.white70)),
