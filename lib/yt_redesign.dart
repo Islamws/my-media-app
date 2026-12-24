@@ -55,10 +55,13 @@ const ytShortcuts = <YtShortcut>[
 
 /// Restyles the site to match Mediora: deep-purple glass background,
 /// rounded artwork and cards, pill chips, a frosted player bar, and no
-/// visible scrollbar. Purely cosmetic and defensive — every rule targets
-/// broad elements, so a markup change on YouTube's side degrades to the
-/// stock look instead of breaking the page. Sign-in, navigation and the
-/// player controls are left untouched.
+/// visible scrollbar. The site's own top bar (logo, hamburger, "open app"
+/// button, search, avatar) is hidden so the content gets the full height;
+/// its functions stay reachable from Mediora's floating pill, and
+/// [ytRevealNavJs] brings the bar back temporarily for search/account.
+/// Defensive: if YouTube renames the bar element the rule simply stops
+/// matching and the stock bar reappears — the page keeps working. The
+/// player bar and playback elements are never hidden.
 const ytGlassCss = '''
 :root { --mediora-bg: #1a1030; }
 html, body, ytmusic-app, #layout, ytmusic-browse-response {
@@ -66,9 +69,28 @@ html, body, ytmusic-app, #layout, ytmusic-browse-response {
 }
 ::-webkit-scrollbar { width: 0 !important; height: 0 !important; }
 ytmusic-nav-bar {
+  display: none !important;
   background: rgba(26,16,48,.82) !important;
   backdrop-filter: blur(14px) !important;
   border-bottom: 1px solid rgba(255,255,255,.08) !important;
+}
+html.mediora-nav-visible ytmusic-nav-bar { display: flex !important; }
+ytmusic-app, ytmusic-app-layout, #layout {
+  --ytmusic-nav-bar-height: 0px !important;
+}
+html.mediora-nav-visible ytmusic-app,
+html.mediora-nav-visible ytmusic-app-layout,
+html.mediora-nav-visible #layout {
+  --ytmusic-nav-bar-height: 64px !important;
+}
+#layout, ytmusic-browse-response, ytmusic-search-page,
+ytmusic-section-list-renderer {
+  padding-top: 0 !important;
+  margin-top: 0 !important;
+}
+ytmusic-mealbar-promo-renderer, yt-mealbar-promo-renderer,
+ytmusic-promo-banner-renderer {
+  display: none !important;
 }
 ytmusic-player-bar {
   background: rgba(36,21,67,.88) !important;
@@ -146,3 +168,27 @@ bool ytPillOpenAfter({required bool open, required YtPillAction action}) =>
       YtPillAction.refresh =>
         false,
     };
+
+/// Temporarily brings the site's own top bar back (for search input and
+/// account/sign-in, which live in it), then hides it again after
+/// [seconds]. Re-tapping extends the time. Pure string so it is testable.
+String ytRevealNavJs(int seconds) => '''
+(function () {
+  var root = document.documentElement;
+  root.classList.add('mediora-nav-visible');
+  if (window.__medioraNavTimer) clearTimeout(window.__medioraNavTimer);
+  window.__medioraNavTimer = setTimeout(function () {
+    root.classList.remove('mediora-nav-visible');
+  }, ${seconds * 1000});
+})();
+''';
+
+/// The music-hub sections reachable from the floating pill while the hub
+/// tab row is hidden on the YouTube Music section: (section index, label
+/// key, icon name). Index 3 is YouTube Music itself.
+const ytHubSections = <(int, String, String)>[
+  (0, 'yt.hubLibrary', 'library'),
+  (1, 'yt.hubRadio', 'radio'),
+  (2, 'yt.hubPodcasts', 'podcasts'),
+  (3, 'yt.hubYouTube', 'youtube'),
+];

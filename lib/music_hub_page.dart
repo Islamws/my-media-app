@@ -85,11 +85,21 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
     final scheme = Theme.of(context).colorScheme;
+    // On the YouTube Music section the hub row hides entirely so the site
+    // gets the full height; switching sections (and opening the real app)
+    // lives in the floating pill panel there. Other sections keep the row.
+    final hideRow = _section == 3;
     return Padding(
       padding: EdgeInsets.only(top: top),
       child: Column(
         children: [
-          Padding(
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: hideRow
+                ? const SizedBox(width: double.infinity, height: 0)
+                : Padding(
             padding: const EdgeInsets.fromLTRB(8, 0, 4, 0),
             child: Row(
               children: [
@@ -121,6 +131,7 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                 ),
               ],
             ),
+                  ),
           ),
           Expanded(
             child: FadeTransition(
@@ -136,7 +147,11 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                     _LibrarySection(isActive: widget.isActive && _section == 0),
                     _RadioSection(isActive: widget.isActive && _section == 1),
                     _PodcastsSection(isActive: widget.isActive && _section == 2),
-                    YtMusicWebView(isActive: widget.isActive && _section == 3),
+                    YtMusicWebView(
+                      isActive: widget.isActive && _section == 3,
+                      onSelectHubSection: _go,
+                      onOpenExternalApp: () => openYouTubeMusic(),
+                    ),
                   ],
                 ),
               ),

@@ -43,6 +43,10 @@ void main() {
         'yt.subtitle',
         'yt.loading',
         'yt.moods',
+        'yt.search',
+        'yt.account',
+        'yt.openApp',
+        for (final section in ytHubSections) section.$2,
       ]) {
         expect(en, contains(key), reason: key);
         expect(ar, contains(key), reason: key);
@@ -71,10 +75,33 @@ void main() {
   });
 
   group('glass stylesheet', () {
-    test('is cosmetic only: no display none, no pointer tricks', () {
-      expect(ytGlassCss.contains('display: none'), isFalse);
+    test('hides only the site top bar and promo banners', () {
+      // The site top bar and "open app" promo are hidden so content gets
+      // the full height; the player bar is never hidden, and there are no
+      // pointer tricks that could trap taps.
+      expect(ytGlassCss.contains('ytmusic-nav-bar'), isTrue);
+      expect(ytGlassCss.contains('display: none'), isTrue);
       expect(ytGlassCss.contains('pointer-events'), isFalse);
       expect(ytGlassCss.contains('border-radius'), isTrue);
+      final playerRule = ytGlassCss.split('ytmusic-player-bar {')[1]
+          .split('}')[0];
+      expect(playerRule.contains('display: none'), isFalse);
+    });
+
+    test('the hidden bar can be revealed again for search/account', () {
+      expect(
+          ytGlassCss
+              .contains('html.mediora-nav-visible ytmusic-nav-bar'),
+          isTrue);
+      final js = ytRevealNavJs(60);
+      expect(js.contains("classList.add('mediora-nav-visible')"), isTrue);
+      expect(js.contains("classList.remove('mediora-nav-visible')"),
+          isTrue);
+      expect(js.contains('60000'), isTrue);
+    });
+
+    test('hub sections cover Library, Radio, Podcasts, YouTube', () {
+      expect(ytHubSections.map((e) => e.$1), [0, 1, 2, 3]);
     });
 
     test('JS embeds the CSS as a valid quoted literal', () {

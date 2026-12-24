@@ -6,6 +6,15 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Changed
+- YouTube Music now uses the full height: the music hub tab row
+  (Library/Radio/Podcasts/YouTube) and the site's own top bar (logo,
+  "open app" button, search, avatar) no longer stay fixed on screen.
+  Everything they offered lives in the floating "Moods" pill panel —
+  hub section switching, opening the real app, search, and account /
+  sign-in (the last two briefly bring the site's bar back, then it
+  hides itself again).
+
 ### Fixed
 - Intermittent black screen on opening the app: a visible loading screen
   is now drawn immediately while the bounded start-up steps run behind it

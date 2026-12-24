@@ -135,6 +135,13 @@ class AppStrings {
     'yt.library': 'Library',
     'yt.loading': 'Tuning your music…',
     'yt.moods': 'Moods',
+    'yt.search': 'Search',
+    'yt.account': 'Account / sign in',
+    'yt.openApp': 'Open YT Music app',
+    'yt.hubLibrary': 'Library',
+    'yt.hubRadio': 'Radio',
+    'yt.hubPodcasts': 'Podcasts',
+    'yt.hubYouTube': 'YouTube',
   };
 
   static const _arabic = {
@@ -219,5 +226,12 @@ class AppStrings {
     'yt.library': 'مكتبتي',
     'yt.loading': 'بنظبط لك المزيكا…',
     'yt.moods': 'المزاج',
+    'yt.search': 'بحث',
+    'yt.account': 'الحساب / تسجيل الدخول',
+    'yt.openApp': 'فتح تطبيق يوتيوب ميوزك',
+    'yt.hubLibrary': 'المكتبة',
+    'yt.hubRadio': 'راديو',
+    'yt.hubPodcasts': 'بودكاست',
+    'yt.hubYouTube': 'يوتيوب',
   };
 }
