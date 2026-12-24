@@ -6,6 +6,14 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Fixed
+- Intermittent black screen on opening the app: a visible loading screen
+  is now drawn immediately while the bounded start-up steps run behind it
+  (with a watchdog that shows the app regardless), tabs are built on first
+  visit instead of all on the first frame, MediaKit start-up failure can
+  no longer stop the app drawing, and returning to a surface that draws
+  nothing rebuilds the app tree instead of staying black until force-close.
+
 ### Added
 - Arabic bottom-bar labels on Arabic phones, backed by a new
   English/Arabic string catalog (`lib/app_strings.dart`) that the rest of

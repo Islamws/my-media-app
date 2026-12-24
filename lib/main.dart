@@ -45,43 +45,131 @@ import 'app_strings.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  MediaKit.ensureInitialized();
   // Keeps the last errors and steps for the Report sheet in the File Manager.
-  ErrorLog.install();
+  try {
+    ErrorLog.install();
+  } catch (_) {}
   // A build that throws leaves a grey box with nothing to tap; this makes it
   // say so and offers a way back.
-  installErrorScreen();
+  try {
+    installErrorScreen();
+  } catch (_) {}
   RecentActions.note('launch');
+  // The first thing drawn is a visible loading screen, drawn at once. The
+  // bounded start-up steps used to run before runApp, so on a slow cold
+  // start their timeouts added up to seconds of the system's black launch
+  // background - indistinguishable from a hang, and only escapable by
+  // closing the app. Now whatever is slow happens behind a screen that
+  // says the app is alive, and a watchdog shows the app anyway.
+  runApp(const _BootApp());
+}
 
-  await runStartupStep('launch mark', () async {
-    await LaunchGuard.locate();
-    await LaunchGuard.begin();
-  });
+/// Draws the loading screen immediately, runs the bounded start-up steps
+/// behind it, then swaps in the app. The swap cannot be prevented: every
+/// step is bounded, and the watchdog fires even if one misbehaves.
+class _BootApp extends StatefulWidget {
+  const _BootApp();
 
-  // A photo grid scrolls through more pictures than the default cache holds,
-  // and every evicted tile is decoded again on the way back.
-  PaintingBinding.instance.imageCache
-    ..maximumSize = 800
-    ..maximumSizeBytes = 256 << 20;
+  @override
+  State<_BootApp> createState() => _BootAppState();
+}
 
-  await runStartupStep('look', appLook.load);
-  await runStartupStep('report setting', loadReportPref);
-  // Music needs this before any player exists, so it stays ahead of the app,
-  // but on a leash: a cold start where the audio service is slow used to be a
-  // launch that never drew.
-  final audioReady = await runStartupStep('audio service', () => JustAudioBackground.init(
-        // Channel made in MainActivity: normal importance (Honor hides "low"
-        // ones from the status bar and lock screen) but silent.
-        androidNotificationChannelId: 'com.islamws.all_in_one.music',
-        androidNotificationChannelName: 'Music playback',
-        androidNotificationIcon: 'drawable/ic_stat_music',
-        androidNotificationOngoing: true,
-      ), timeout: const Duration(seconds: 3));
+class _BootAppState extends State<_BootApp> {
+  bool _ready = false;
+  bool _audioReady = false;
+  Timer? _watchdog;
 
-  // Whatever did not finish above is already recorded, and the app is drawn
-  // now rather than after it.
-  runApp(const AllInOneApp());
-  _afterFirstFrame(audioReady: audioReady);
+  @override
+  void initState() {
+    super.initState();
+    // No start-up step may keep him on the loading screen either: after
+    // this, the app is shown with whatever finished.
+    _watchdog = Timer(const Duration(seconds: 9), _showApp);
+    _boot();
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
+  }
+
+  void _showApp() {
+    if (_ready || !mounted) return;
+    _watchdog?.cancel();
+    setState(() => _ready = true);
+    _afterFirstFrame(audioReady: _audioReady);
+  }
+
+  Future<void> _boot() async {
+    // Native video engine: a failure here must not stop the app drawing.
+    try {
+      MediaKit.ensureInitialized();
+    } catch (e) {
+      ErrorLog.add('MediaKit failed to start: $e');
+    }
+    await runStartupStep('launch mark', () async {
+      await LaunchGuard.locate();
+      await LaunchGuard.begin();
+    });
+    // A photo grid scrolls through more pictures than the default cache
+    // holds, and every evicted tile is decoded again on the way back.
+    PaintingBinding.instance.imageCache
+      ..maximumSize = 800
+      ..maximumSizeBytes = 256 << 20;
+    await runStartupStep('look', appLook.load);
+    await runStartupStep('report setting', loadReportPref);
+    // Music needs this before any player exists, so it stays ahead of the
+    // home screen, but on a leash: a cold start where the audio service is
+    // slow used to be a launch that never drew.
+    _audioReady =
+        await runStartupStep('audio service', () => JustAudioBackground.init(
+              // Channel made in MainActivity: normal importance (Honor
+              // hides "low" ones from the status bar and lock screen) but
+              // silent.
+              androidNotificationChannelId: 'com.islamws.all_in_one.music',
+              androidNotificationChannelName: 'Music playback',
+              androidNotificationIcon: 'drawable/ic_stat_music',
+              androidNotificationOngoing: true,
+            ), timeout: const Duration(seconds: 3));
+    _showApp();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready) return const AllInOneApp();
+    // Deliberately plain and dependency-free: this screen must draw even
+    // when everything else is slow. It is never black and never blank, so
+    // a slow start reads as loading, not as a dead app.
+    return const MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: Color(0xFF1B1626),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.library_music_outlined,
+                  color: Color(0xFFD0BCFF), size: 56),
+              SizedBox(height: 16),
+              Text('Mediora',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600)),
+              SizedBox(height: 20),
+              SizedBox(
+                width: 26,
+                height: 26,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.5, color: Color(0xFFD0BCFF)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// The work that is not needed for the first frame. It runs after the app is
@@ -92,7 +180,7 @@ void _afterFirstFrame({required bool audioReady}) {
     await LaunchGuard.drawn();
     // From here on, a screen that stops drawing leaves a note in the saved log
     // for the next report.
-    FrameWatch.start();
+    FrameWatch.start(onRecover: () => appRestart.value++);
     await runStartupStep('activity profile', activityProfile.load);
     if (!audioReady) {
       // It was too slow to hold up the launch. Try once more now that the app
@@ -241,6 +329,11 @@ class _HomeShellState extends State<HomeShell> {
   List<String> _order = [for (final t in _allTabs) t.id];
   String _current = _allTabs.first.id;
   bool _restored = false;
+  // Tabs are built on first visit, not all on the first frame: building
+  // Video, Photos, Files and the YouTube WebView up front made the first
+  // frame heavy enough to look like a black hang on a slow start. Once
+  // visited a tab stays alive in the stack as before.
+  final Set<String> _visited = {'music'};
   bool _collapsed = false;
   final _follower = ScrollBarFollower();
   final _mediaRefresh = MediaRefresh();
@@ -428,16 +521,22 @@ class _HomeShellState extends State<HomeShell> {
     final cur = _current;
     final visibleOrder = [for (final id in _order) if (id != 'profile' || activityProfile.showTab) id];
     final ids = [for (final t in _allTabs) t.id]; // fixed page order in the stack
+    _visited.add(cur);
+    Widget page(String id) {
+      if (!_visited.contains(id)) return const SizedBox.shrink();
+      return switch (id) {
+        'music' => MusicPage(isActive: cur == 'music'),
+        'video' => VideoPage(isActive: cur == 'video'),
+        'photos' => PhotosPage(isActive: cur == 'photos'),
+        'files' => FileManagerPage(isActive: cur == 'files'),
+        'yt' => MusicHubPage(isActive: cur == 'yt'),
+        _ => const ActivityProfilePage(),
+      };
+    }
+
     final body = IndexedStack(
       index: ids.indexOf(cur),
-      children: [
-        MusicPage(isActive: cur == 'music'),
-        VideoPage(isActive: cur == 'video'),
-        PhotosPage(isActive: cur == 'photos'),
-        FileManagerPage(isActive: cur == 'files'),
-        MusicHubPage(isActive: cur == 'yt'),
-        const ActivityProfilePage(),
-      ],
+      children: [for (final id in ids) page(id)],
     );
     return Scaffold(
       // Only Music uses this bar; the other tabs draw their own.

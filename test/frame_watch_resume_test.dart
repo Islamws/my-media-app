@@ -16,4 +16,18 @@ void main() {
     expect(tester.binding.hasScheduledFrame, isTrue);
     w.dispose();
   });
+
+  testWidgets('no frame after coming back rebuilds instead of staying black',
+      (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    var recovered = 0;
+    final w = FrameWatch(onRecover: () => recovered++);
+    w.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    // Nothing draws: three seconds asks again, six seconds recovers once.
+    await tester.pump(const Duration(seconds: 7));
+    expect(recovered, 1);
+    await tester.pump(const Duration(seconds: 10));
+    expect(recovered, 1, reason: 'recovery fires once per return');
+    w.dispose();
+  });
 }

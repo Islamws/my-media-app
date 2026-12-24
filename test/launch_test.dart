@@ -41,16 +41,27 @@ void main() {
   });
 
   test('the launch path is bounded and the app is drawn whatever happens', () {
-    // Every awaited call before runApp goes through the bounded helper.
-    final beforeRunApp = main.substring(main.indexOf('Future<void> main'), main.indexOf('runApp(const AllInOneApp())'));
-    expect(beforeRunApp, isNot(contains('await loadReportPref()')));
-    expect(beforeRunApp, isNot(contains('await JustAudioBackground.init')));
-    expect(beforeRunApp, isNot(contains('await appLook.load()')));
-    expect(beforeRunApp, contains("runStartupStep('look'"));
-    expect(beforeRunApp, contains("runStartupStep('report setting'"));
-    expect(beforeRunApp, contains("runStartupStep('audio service'"));
-    expect(beforeRunApp, contains('timeout: const Duration(seconds: 3)'),
+    // A visible loading screen is drawn first; the bounded steps run
+    // behind it, so their timeouts can never add up to a black screen.
+    expect(main.indexOf('runApp(const _BootApp())'),
+        lessThan(main.indexOf("runStartupStep('audio service'")),
+        reason: 'something visible is drawn before anything slow');
+    expect(main, isNot(contains('await loadReportPref()')));
+    expect(main, isNot(contains('await appLook.load()')));
+    expect(main, contains("runStartupStep('look'"));
+    expect(main, contains("runStartupStep('report setting'"));
+    expect(main, contains("runStartupStep('audio service'"));
+    expect(main, contains('timeout: const Duration(seconds: 3)'),
         reason: 'the audio service is the slow one on a cold start');
+    expect(main, contains('Timer(const Duration(seconds: 9), _showApp)'),
+        reason: 'a watchdog shows the app even if a step misbehaves');
+    expect(main, contains("Text('Mediora'"),
+        reason: 'the loading screen says the app is alive, never blank');
+  });
+
+  test('tabs are built on first visit, not all on the first frame', () {
+    expect(main, contains('final Set<String> _visited'));
+    expect(main, contains('if (!_visited.contains(id))'));
   });
 
   test('the slow work runs after the first frame', () {
@@ -58,7 +69,7 @@ void main() {
     expect(main, contains("runStartupStep('activity profile'"));
     expect(main, contains("runStartupStep('audio service again'"),
         reason: 'the audio service gets a second, slower try once the app is up');
-    expect(main, contains('FrameWatch.start()'));
+    expect(main, contains('FrameWatch.start(onRecover:'));
     expect(main, contains('await LaunchGuard.drawn();'));
   });
 
