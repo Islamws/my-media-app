@@ -532,15 +532,15 @@ class _LiquidGlassBody extends StatelessWidget {
             const SizedBox(height: 20),
             const _TitleBlock(color: Colors.white, titleSize: 26),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 _chip(context, Icons.lyrics_outlined, 'Lyrics',
                     () => showLyricsSheet(context)),
-                const SizedBox(width: 8),
                 _chip(context, Icons.queue_music, 'Queue',
                     () => showQueueSheet(context)),
-                const SizedBox(width: 8),
                 _chip(context, Icons.bedtime_outlined, 'Sleep',
                     () => showSleepSheet(context)),
               ],
@@ -638,7 +638,7 @@ class _HaloBodyState extends State<_HaloBody>
                 ),
                 child: const Padding(
                   padding: EdgeInsets.all(34),
-                  child: ClipOval(child: _Art()),
+                  child: ClipOval(child: Column(children: [_Art()])),
                 ),
               );
             },
