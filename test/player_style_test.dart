@@ -15,10 +15,21 @@ void main() {
       expect(PlayerStyle.parse('neon'), PlayerStyle.liquidGlass);
     });
 
-    test('the four new designs plus classic are all offered', () {
-      expect(PlayerStyle.values, hasLength(5));
+    test('the colourful designs, classic and the five calm ones are offered', () {
+      expect(PlayerStyle.values, hasLength(10));
       expect(PlayerStyle.values.map((s) => s.label),
-          containsAll(['Liquid Glass', 'Halo', 'Editorial', 'Aurora', 'Classic']));
+          containsAll(['Liquid Glass', 'Halo', 'Editorial', 'Aurora', 'Classic',
+            'Pure white', 'Pure black', 'Quiet centre', 'Paper', 'Soft grey']));
+    });
+
+    test('only the five calm looks are pure', () {
+      expect(PlayerStyle.values.where((s) => s.isPure).map((s) => s.name),
+          ['pureWhite', 'pureBlack', 'quietCentre', 'paper', 'softGrey']);
+    });
+
+    test('a saved name from before still reads', () {
+      expect(PlayerStyle.parse('aurora'), PlayerStyle.aurora);
+      expect(PlayerStyle.parse('paper'), PlayerStyle.paper);
     });
   });
 

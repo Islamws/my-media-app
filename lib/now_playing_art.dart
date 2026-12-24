@@ -13,11 +13,25 @@ class ArtworkPanel extends StatelessWidget {
   final Track? track;
   final VoidCallback? onTapCover;
 
+  /// How round the corners are; [circle] makes it a disc instead.
+  final double radius;
+  final bool circle;
+  final double elevation;
+  final int flex;
+
+  /// Black and white, for the calm looks.
+  final bool grey;
+
   const ArtworkPanel({
     super.key,
     this.media,
     this.track,
     this.onTapCover,
+    this.radius = 24,
+    this.circle = false,
+    this.elevation = 6,
+    this.flex = 6,
+    this.grey = false,
   });
 
   @override
@@ -30,7 +44,13 @@ class ArtworkPanel extends StatelessWidget {
 
     final placeholder = Container(
       color: scheme.surfaceContainerHigh,
-      child: Column(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.all(12),
+      // A small disc in the calm looks shrinks the note instead of cutting it.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Icon(live
@@ -63,9 +83,10 @@ class ArtworkPanel extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
 
-    final Widget picture;
+    Widget picture;
     if (file != null) {
       picture = Image.file(
         File(file),
@@ -84,14 +105,28 @@ class ArtworkPanel extends StatelessWidget {
       picture = placeholder;
     }
 
+    if (grey) {
+      picture = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0.2126, 0.7152, 0.0722, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+        child: picture,
+      );
+    }
+
     return Flexible(
-      flex: 6,
+      flex: flex,
       child: AspectRatio(
         aspectRatio: 1,
         child: Material(
-          borderRadius: BorderRadius.circular(24),
+          shape: circle
+              ? const CircleBorder()
+              : RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
           clipBehavior: Clip.antiAlias,
-          elevation: 6,
+          elevation: elevation,
           child: InkWell(
             // Only a song on the phone can take a new cover.
             onTap: stream ? null : onTapCover,
