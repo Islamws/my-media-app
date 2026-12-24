@@ -95,7 +95,7 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
               children: [
                 Expanded(
                   child: SizedBox(
-                    height: 36,
+                    height: 40,
                     child: ListView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 4),

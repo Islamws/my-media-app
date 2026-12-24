@@ -348,7 +348,7 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   Widget _pillPanel(BuildContext context, AppStrings strings, double width) {
     return Container(
       key: const ValueKey('panel'),
-      width: width > 364 ? 340 : width - 24,
+      width: width > 364 ? 340.0 : width - 24,
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
