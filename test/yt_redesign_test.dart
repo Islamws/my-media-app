@@ -42,9 +42,30 @@ void main() {
         'yt.greetingEvening',
         'yt.subtitle',
         'yt.loading',
+        'yt.moods',
       ]) {
         expect(en, contains(key), reason: key);
         expect(ar, contains(key), reason: key);
+      }
+    });
+  });
+
+  group('floating pill panel', () {
+    test('tapping the pill toggles the panel', () {
+      expect(
+          ytPillOpenAfter(open: false, action: YtPillAction.toggle), isTrue);
+      expect(
+          ytPillOpenAfter(open: true, action: YtPillAction.toggle), isFalse);
+    });
+
+    test('choosing a chip, tapping outside or refreshing collapses it', () {
+      for (final action in [
+        YtPillAction.chipChosen,
+        YtPillAction.outsideTap,
+        YtPillAction.refresh,
+      ]) {
+        expect(ytPillOpenAfter(open: true, action: action), isFalse);
+        expect(ytPillOpenAfter(open: false, action: action), isFalse);
       }
     });
   });
