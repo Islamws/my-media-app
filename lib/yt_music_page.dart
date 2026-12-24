@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 
+import 'app_strings.dart';
 import 'library.dart' show player;
+import 'yt_redesign.dart';
 
 const _home = 'https://music.youtube.com/';
 
@@ -81,6 +83,13 @@ const _toggleJs = '''
 })();
 ''';
 
+const _nextJs = '''
+(function () {
+  var b = document.querySelector('.next-button, [aria-label="Next"]');
+  if (b) b.click();
+})();
+''';
+
 const _bg = MethodChannel('allinone/ytbg');
 
 const _pauseJs =
@@ -104,6 +113,9 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
   StreamSubscription<bool>? _playing;
   bool _ytPlaying = false;
   String _lastNote = '';
+  String _nowTitle = '';
+  String _nowArtist = '';
+  bool _everLoaded = false;
 
   @override
   void initState() {
@@ -155,6 +167,12 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
       artist = j['a'] as String? ?? '';
     } catch (_) {}
     final playing = state == 'play';
+    if (mounted && (title != _nowTitle || artist != _nowArtist || playing != _ytPlaying)) {
+      setState(() {
+        if (title.isNotEmpty) _nowTitle = title;
+        if (artist.isNotEmpty) _nowArtist = artist;
+      });
+    }
     if (playing && player.playing) player.pause();
     if (!playing && !_ytPlaying) return;
     _ytPlaying = playing;
@@ -180,7 +198,7 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     c
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setUserAgent(_userAgent)
-      ..setBackgroundColor(Colors.black)
+      ..setBackgroundColor(const Color(0xFF1A1030))
       ..addJavaScriptChannel('AllInOne', onMessageReceived: (m) => _onPage(m.message))
       ..setNavigationDelegate(NavigationDelegate(
         onProgress: (p) {
@@ -188,11 +206,14 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
         },
         onPageStarted: (_) {
           c.runJavaScript(_visibleJs).catchError((_) {});
+          c.runJavaScript(ytGlassJs).catchError((_) {});
           if (mounted) setState(() => _failed = false);
         },
         onPageFinished: (_) {
           c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
+          c.runJavaScript(ytGlassJs).catchError((_) {});
+          if (mounted) setState(() => _everLoaded = true);
           _updateBack();
         },
         onUrlChange: (_) => _updateBack(),
@@ -226,14 +247,179 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     _web?.reload();
   }
 
+  AppStrings get _strings =>
+      AppStrings.resolve(WidgetsBinding.instance.platformDispatcher.locale.languageCode);
+
+  void _open(Uri url) => _web?.loadRequest(url);
+
+  static IconData _icon(String name) => switch (name) {
+        'music' => Icons.music_note_rounded,
+        'party' => Icons.celebration_rounded,
+        'chill' => Icons.spa_rounded,
+        'workout' => Icons.fitness_center_rounded,
+        'focus' => Icons.center_focus_strong_rounded,
+        'oldies' => Icons.radio_rounded,
+        'sleep' => Icons.bedtime_rounded,
+        'home' => Icons.home_rounded,
+        'explore' => Icons.explore_rounded,
+        'new' => Icons.new_releases_rounded,
+        'charts' => Icons.trending_up_rounded,
+        'library' => Icons.library_music_rounded,
+        _ => Icons.play_arrow_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
     final web = _web;
-    if (web == null) return const SizedBox.shrink();
+    if (web == null) return const _YtLoading();
     return Column(
       children: [
+        _header(context),
         Expanded(child: _webArea(web)),
       ],
+    );
+  }
+
+  /// Mediora's own chrome above the site: a greeting on a purple gradient,
+  /// mood chips and section shortcuts, so the tab opens like a designed
+  /// music home instead of a bare web page.
+  Widget _header(BuildContext context) {
+    final strings = _strings;
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF311B92), Color(0xFF1A1030)],
+        ),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                      colors: [Color(0xFFEF5350), Color(0xFFBA68C8)]),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(Icons.play_arrow_rounded,
+                    color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(strings.t(ytGreetingKey(DateTime.now().hour)),
+                        style: const TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white)),
+                    Text(strings.t('yt.subtitle'),
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: Colors.white.withValues(alpha: 0.72))),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: strings.t('refresh'),
+                icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
+                onPressed: _reload,
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final mood in ytMoods)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _glassChip(
+                      icon: _icon(mood.icon),
+                      label: strings.t(mood.labelKey),
+                      onTap: () => _open(mood.url),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 32,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                for (final cut in ytShortcuts)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _glassChip(
+                      icon: _icon(cut.icon),
+                      label: strings.t(cut.labelKey),
+                      subtle: true,
+                      onTap: () => _open(cut.url),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (_progress < 100)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: _progress / 100,
+                  minHeight: 3,
+                  backgroundColor: Colors.white12,
+                  valueColor: AlwaysStoppedAnimation(scheme.primary),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _glassChip({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool subtle = false,
+  }) {
+    return Material(
+      color: Colors.white.withValues(alpha: subtle ? 0.06 : 0.13),
+      shape: StadiumBorder(
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: Colors.white),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -241,12 +427,12 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
     return Stack(
       children: [
         WebViewWidget(controller: web),
-        if (_progress < 100)
-          LinearProgressIndicator(value: _progress / 100, minHeight: 2),
+        if (!_everLoaded && !_failed) const Positioned.fill(child: _YtLoading()),
+        if (_nowTitle.isNotEmpty) _miniPlayer(),
         if (_failed)
           Positioned.fill(
             child: ColoredBox(
-              color: Colors.black,
+              color: const Color(0xFF1A1030),
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -268,6 +454,119 @@ class YtMusicWebViewState extends State<YtMusicWebView> {
             ),
           ),
       ],
+    );
+  }
+
+  /// Floating glass mini-player: what is playing, play/pause and next,
+  /// without scrolling to the site's own bar.
+  Widget _miniPlayer() {
+    return Positioned(
+      left: 14,
+      right: 14,
+      bottom: 14,
+      child: Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+              colors: [Color(0xE6311B92), Color(0xE61A1030)]),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+          boxShadow: const [
+            BoxShadow(color: Colors.black54, blurRadius: 18, offset: Offset(0, 6)),
+          ],
+        ),
+        padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+        child: Row(
+          children: [
+            const Icon(Icons.graphic_eq_rounded, color: Colors.white, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_nowTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5)),
+                  if (_nowArtist.isNotEmpty)
+                    Text(_nowArtist,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.7),
+                            fontSize: 11.5)),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: _strings.t(_ytPlaying ? 'pause' : 'play'),
+              icon: Icon(
+                  _ytPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                  color: Colors.white),
+              onPressed: () =>
+                  _web?.runJavaScript(_toggleJs).catchError((_) {}),
+            ),
+            IconButton(
+              tooltip: _strings.t('next'),
+              icon: const Icon(Icons.skip_next_rounded, color: Colors.white),
+              onPressed: () =>
+                  _web?.runJavaScript(_nextJs).catchError((_) {}),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Branded loading shimmer instead of a blank or black page while the site
+/// wakes up.
+class _YtLoading extends StatelessWidget {
+  const _YtLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = AppStrings.resolve(
+        WidgetsBinding.instance.platformDispatcher.locale.languageCode);
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF241543), Color(0xFF120B24)],
+        ),
+      ),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                    colors: [Color(0xFFEF5350), Color(0xFFBA68C8)]),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: const Icon(Icons.play_arrow_rounded,
+                  color: Colors.white, size: 36),
+            ),
+            const SizedBox(height: 18),
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2.5, color: Colors.white70),
+            ),
+            const SizedBox(height: 14),
+            Text(strings.t('yt.loading'),
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.8))),
+          ],
+        ),
+      ),
     );
   }
 }

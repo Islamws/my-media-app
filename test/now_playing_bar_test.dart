@@ -15,10 +15,11 @@ void main() {
     expect(source, contains('scrolledUnderElevation: 0'));
   });
 
-  test('the transport row sits lower, with nothing else moved', () {
-    final volume = source.indexOf('const VolumeBar(),');
+  test('the classic look keeps the transport row low, below the volume', () {
+    final classic = source.indexOf('class _ClassicBody');
+    final volume = source.indexOf('const VolumeBar(),', classic);
     final gap = source.indexOf('const SizedBox(height: 20),', volume);
-    final row = source.indexOf('mainAxisAlignment: MainAxisAlignment.spaceEvenly', gap);
+    final row = source.indexOf('_Transport(', gap);
     expect(volume, greaterThan(-1));
     expect(gap, greaterThan(volume), reason: 'the extra air is above the row');
     expect(row, greaterThan(gap));
@@ -34,7 +35,7 @@ void main() {
     ]) {
       expect(source, contains(icon), reason: '$icon must stay');
     }
-    expect(source, contains('const _SkipButton(forward: false)'));
-    expect(source, contains('const _SkipButton(forward: true)'));
+    expect(source, contains('_SkipButton(forward: false'));
+    expect(source, contains('_SkipButton(forward: true'));
   });
 }
