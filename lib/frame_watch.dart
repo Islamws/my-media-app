@@ -25,18 +25,26 @@ class FrameWatch with WidgetsBindingObserver {
   bool _foreground = true;
   DateTime? _resumedAt;
   Timer? _resumeCheck;
+  Timer? _recoverCheck;
+  bool _recovered = false;
+
+  /// Last resort when no frame arrives after coming back: rebuild the app
+  /// tree (wired to the same restart the error screen offers), so a black
+  /// surface is escaped without closing the app.
+  final void Function()? onRecover;
 
   FrameWatch({
     this.quiet = const Duration(seconds: 10),
     this.tick = const Duration(seconds: 15),
+    this.onRecover,
   });
 
   static FrameWatch? _instance;
 
   /// Starts watching. Calling it twice does nothing.
-  static void start() {
+  static void start({void Function()? onRecover}) {
     if (_instance != null) return;
-    final w = _instance = FrameWatch();
+    final w = _instance = FrameWatch(onRecover: onRecover);
     WidgetsBinding.instance.addObserver(w);
     SchedulerBinding.instance.addPersistentFrameCallback((_) => w._drew());
     w._timer = Timer.periodic(w.tick, (_) => w._check());
@@ -51,6 +59,8 @@ class FrameWatch with WidgetsBindingObserver {
       _stuck = false;
       _stuckAt = null;
       _asked = null;
+      _resumeCheck?.cancel();
+      _recoverCheck?.cancel();
     }
   }
 
@@ -59,6 +69,7 @@ class FrameWatch with WidgetsBindingObserver {
   /// after three seconds it is asked for again, and the log says so.
   void _cameBack() {
     _resumedAt = DateTime.now();
+    _recovered = false;
     SchedulerBinding.instance.scheduleForcedFrame();
     _resumeCheck?.cancel();
     _resumeCheck = Timer(const Duration(seconds: 3), () {
@@ -67,12 +78,25 @@ class FrameWatch with WidgetsBindingObserver {
           '(${_clock(_resumedAt!)}), asking again');
       SchedulerBinding.instance.scheduleForcedFrame();
     });
+    // Still nothing after six seconds is the black screen he could only
+    // escape by closing the app. Rebuild the tree once instead: the same
+    // fresh start the error screen's Try again gives, without the close.
+    _recoverCheck?.cancel();
+    _recoverCheck = Timer(const Duration(seconds: 6), () {
+      if (_resumedAt == null || !_foreground || _recovered) return;
+      _recovered = true;
+      DebugLog.add('screen: nothing drawn 6s after coming back, '
+          'rebuilding the app instead of staying black');
+      SchedulerBinding.instance.scheduleForcedFrame();
+      onRecover?.call();
+    });
   }
 
   void _drew() {
     if (_resumedAt != null) {
       _resumedAt = null;
       _resumeCheck?.cancel();
+      _recoverCheck?.cancel();
     }
     final asked = _asked;
     if (asked == null) return;
@@ -95,6 +119,7 @@ class FrameWatch with WidgetsBindingObserver {
         _stuckAt = DateTime.now();
         DebugLog.add('screen: nothing drawn for ${waited.inSeconds}s - the '
             'screen is frozen (${_clock(_stuckAt!)})');
+        SchedulerBinding.instance.scheduleForcedFrame();
       }
     }
     if (_stuck) return; // still frozen; keep the first note only
@@ -108,6 +133,7 @@ class FrameWatch with WidgetsBindingObserver {
   void dispose() {
     _timer?.cancel();
     _resumeCheck?.cancel();
+    _recoverCheck?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     if (identical(_instance, this)) _instance = null;
   }
