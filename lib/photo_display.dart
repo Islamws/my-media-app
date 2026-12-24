@@ -49,6 +49,42 @@ String thumbName(String path, int modified, int max) {
   return '${name}_${modified}_$max';
 }
 
+/// The file to draw for [path] when it is already known, without waiting a
+/// frame: an ordinary photo is itself, and a copy made before is remembered.
+/// The first value says whether the answer is known yet.
+(bool, String?) displayCopyNow(String path,
+    {int max = 0, bool always = false}) {
+  if (!always && !needsDisplayCopy(path)) return (true, path);
+  final key = '$path#$max';
+  if (_done.containsKey(key)) return (true, _done[key]);
+  return (false, null);
+}
+
+/// How wide the full-screen viewer decodes a photo: twice the screen, so a
+/// zoom stays sharp without decoding the whole picture.
+int viewerDecodeWidth(BuildContext context) =>
+    (MediaQuery.sizeOf(context).width *
+            MediaQuery.devicePixelRatioOf(context) *
+            2)
+        .round();
+
+/// Decodes [path] the way the viewer will draw it, before the viewer opens,
+/// so the picture is ready on its first frame instead of popping in during
+/// the opening animation. Gives up quietly after a short wait.
+Future<void> warmViewerPhoto(BuildContext context, String path) async {
+  final width = viewerDecodeWidth(context);
+  try {
+    await Future<void>(() async {
+      final shown = await displayCopyOf(path, max: width);
+      if (shown == null || !context.mounted) return;
+      await precacheImage(
+          ResizeImage(FileImage(File(shown)), width: width), context);
+    }).timeout(const Duration(milliseconds: 300));
+  } catch (_) {
+    // A slow or unreadable photo just opens the usual way.
+  }
+}
+
 /// A small persisted copy of [path] for the grids, decoded at [max] pixels on
 /// its long side once and reused after that, so a tile never decodes a
 /// full-resolution photo.
@@ -60,7 +96,8 @@ Future<String?> thumbOf(String path, int max) =>
 /// and that copy is reused, so scrolling does not convert them again.
 ///
 /// Returns null when this phone has no HEIC support at all.
-Future<String?> displayCopyOf(String path, {int max = 0, bool always = false}) async {
+Future<String?> displayCopyOf(String path,
+    {int max = 0, bool always = false}) async {
   if (!always && !needsDisplayCopy(path)) return path;
   final key = '$path#$max';
   if (_done.containsKey(key)) {
@@ -97,8 +134,8 @@ Future<String?> _convert(String path, int max) async {
   final out = '${dir.path}/$name.jpg';
   if (await File(out).exists()) return out;
   try {
-    final result = await _photo.invokeMethod<String>(
-        'display', {'in': path, 'out': out, 'max': max});
+    final result = await _photo
+        .invokeMethod<String>('display', {'in': path, 'out': out, 'max': max});
     if (result == 'ok') return out;
   } catch (_) {}
   try {
@@ -143,7 +180,18 @@ class _SmartPhotoState extends State<SmartPhoto> {
   @override
   void initState() {
     super.initState();
-    _resolve();
+    // When the file to draw is already known, the picture is there on the
+    // very first frame. Waiting even one frame left a gap each time a new
+    // copy of the photo was built, which is how an opening photo seemed to
+    // show twice: once during the opening animation, then again after it.
+    final (known, shown) =
+        displayCopyNow(widget.path, max: widget.cacheWidth ?? 0);
+    if (known) {
+      _shown = shown;
+      _failed = shown == null;
+    } else {
+      _resolve();
+    }
   }
 
   @override
@@ -178,8 +226,8 @@ class _SmartPhotoState extends State<SmartPhoto> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final placeholder = Container(
-        color: widget.placeholder ?? scheme.surfaceContainerHighest);
+    final placeholder =
+        Container(color: widget.placeholder ?? scheme.surfaceContainerHighest);
     if (_failed) {
       return widget.onError ??
           Container(
