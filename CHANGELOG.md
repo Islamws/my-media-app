@@ -15,6 +15,13 @@ release they first shipped in, newest first.
   nothing rebuilds the app tree instead of staying black until force-close.
 
 ### Added
+- Redesigned YouTube Music section: a Mediora greeting header on a purple
+  gradient with mood chips (Arabic hits, mahraganat, chill, workout,
+  focus, party, oldies, sleep) and section shortcuts, a glass stylesheet
+  restyling the site inside the WebView (rounded artwork, frosted nav and
+  player bars), a branded loading screen instead of a blank page, and a
+  floating mini-player with play/pause and next. Labels follow the
+  English/Arabic string catalog.
 - Arabic bottom-bar labels on Arabic phones, backed by a new
   English/Arabic string catalog (`lib/app_strings.dart`) that the rest of
   the interface will migrate to screen by screen. Layout direction is
