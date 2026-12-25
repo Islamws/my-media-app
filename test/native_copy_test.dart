@@ -96,10 +96,20 @@ void main() {
     expect(kt, contains('READ_RETRIES'), reason: 'a dropped read is tried again');
     expect(kt, contains('input.skip('), reason: 'from the byte it stopped at');
     // A flash drive gets its bytes as the count goes, not all at the end.
-    // No sync in the middle of a file: on a flash drive each one held the
-    // copy up for half a minute. The count follows the drive through
-    // Android's own Dirty + Writeback figures instead.
+    // No fdatasync in the middle of a file: on a flash drive each one held
+    // the copy up for half a minute. But unpaced writes race into page
+    // cache (764 MB in under a second) and then freeze at 0 B/s while the
+    // kernel drains dirty pages to the slow drive, so the writer is paced
+    // every 32 MB with fadvise(DONTNEED) — data write-out only, no file
+    // table — and the count follows the drive through Android's own
+    // Dirty + Writeback figures.
     expect(kt, isNot(contains('SYNC_EVERY')));
+    expect(kt, contains('PACE_EVERY = 32L * 1024 * 1024'));
+    expect(kt, contains('Os.posix_fadvise('));
+    expect(kt, contains('POSIX_FADV_DONTNEED'));
+    expect(kt, contains('paceWrites(id, output, pacedUpTo, total)'));
+    expect(kt, contains('removable && total - pacedUpTo >= PACE_EVERY'),
+        reason: 'only drives are paced; the phone itself stays fast');
     expect(kt, contains('"progress" -> result.success(honest(id))'));
     expect(kt, contains('parsePending('));
     // Pending write-out is capped: subtracting the phone's whole page

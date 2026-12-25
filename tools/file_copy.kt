@@ -1,7 +1,10 @@
 package com.islamws.all_in_one
 
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.system.Os
+import android.system.OsConstants
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -41,12 +44,33 @@ class FileCopier {
         const val READ_RETRIES = 4
 
         /**
-         * Never sync in the middle of a file. A sync every 64 MB held the copy
-         * up for half a minute each time on a flash drive (it rewrites the
-         * drive's file table and empties the drive's own cache), so a move
-         * crawled at about 1.5 MB/s. Android writes to the drive on its own
-         * while the copy goes on; the count follows it with [pendingBytes].
+         * Never fdatasync in the middle of a file. A sync every 64 MB held
+         * the copy up for half a minute each time on a flash drive (it
+         * rewrites the drive's file table and empties the drive's own
+         * cache), so a move crawled at about 1.5 MB/s.
+         *
+         * But writing unpaced is the opposite failure: the writer races
+         * into page cache at RAM speed (764 MB "moved" in under a second),
+         * dirty pages balloon, and then the kernel throttles the writer
+         * while the slow drive drains them — the bar freezes at 52% and
+         * 0 B/s for minutes. So the writer is paced every [PACE_EVERY]
+         * bytes with posix_fadvise(DONTNEED) on the range just written:
+         * the kernel writes that range out to the drive and drops it from
+         * cache, without touching the file table. Dirty cache stays
+         * bounded near one pace interval, the count follows the drive,
+         * and the drive stays busy the whole time, so total time is the
+         * drive's own speed rather than burst-then-freeze.
          */
+        const val PACE_EVERY = 32L * 1024 * 1024
+
+        /**
+         * Pending write-out (above this copy's baseline) the writer waits
+         * to drain when fadvise could not pace it (the FUSE layer may
+         * ignore it). The wait is capped: other apps' dirty pages must
+         * not hold this copy hostage.
+         */
+        const val PACE_PENDING_MAX = 64L * 1024 * 1024
+        const val PACE_WAIT_MAX_MS = 5000L
 
         /** Bytes read or written at a time. */
         const val BUFFER = 4 * 1024 * 1024
@@ -118,7 +142,7 @@ class FileCopier {
                 cancelled = if (size <= BUFFER) {
                     copySmall(id, src, output)
                 } else {
-                    copyPiped(id, src, output)
+                    copyPiped(id, src, output, removable)
                 }
                 // A small file on a drive is left to the one sync at the end of
                 // the job (see scheduleDriveSync): a sync after every photo made
@@ -186,7 +210,7 @@ class FileCopier {
      * A big file: one thread reads from the source while this one writes, so
      * the drive is never left waiting for a read, nor a read for a write.
      */
-    private fun copyPiped(id: String, src: File, output: FileOutputStream): Boolean {
+    private fun copyPiped(id: String, src: File, output: FileOutputStream, removable: Boolean): Boolean {
         val free = ArrayBlockingQueue<ByteArray>(PIPE_BUFFERS)
         repeat(PIPE_BUFFERS) { free.add(ByteArray(BUFFER)) }
         val full = ArrayBlockingQueue<Chunk>(PIPE_BUFFERS + 1)
@@ -221,6 +245,7 @@ class FileCopier {
             }
         })
         var total = 0L
+        var pacedUpTo = 0L
         try {
             while (true) {
                 val chunk = full.take()
@@ -229,6 +254,10 @@ class FileCopier {
                 free.offer(chunk.buf)
                 total += chunk.n
                 copied[id] = total
+                if (removable && total - pacedUpTo >= PACE_EVERY) {
+                    paceWrites(id, output, pacedUpTo, total)
+                    pacedUpTo = total
+                }
             }
         } catch (e: Throwable) {
             abort.set(true)
@@ -237,6 +266,32 @@ class FileCopier {
         }
         failed.get()?.let { throw it }
         return stopped.contains(id)
+    }
+
+    /**
+     * Holds the writer to the drive's pace for the range [from, to) just
+     * written: fadvise(DONTNEED) makes the kernel write that range out and
+     * drop it from cache (data only, no file-table sync), which takes
+     * exactly as long as the drive needs for those bytes. If that is
+     * unavailable or ignored (FUSE), fall back to waiting — briefly — for
+     * pending write-out to drain below [PACE_PENDING_MAX]. Never throws:
+     * pacing must not fail a copy that would otherwise work, and the
+     * final sync in [copy] still puts every byte on the drive before a
+     * move deletes the original.
+     */
+    private fun paceWrites(id: String, output: FileOutputStream, from: Long, to: Long) {
+        if (Build.VERSION.SDK_INT >= 21) {
+            try {
+                Os.posix_fadvise(output.fd, from, to - from, OsConstants.POSIX_FADV_DONTNEED)
+            } catch (_: Throwable) {}
+        }
+        val base = baseline[id] ?: 0L
+        val deadline = System.currentTimeMillis() + PACE_WAIT_MAX_MS
+        while (!stopped.contains(id) && System.currentTimeMillis() < deadline) {
+            val pending = pendingBytes() ?: return
+            if (pending - base <= PACE_PENDING_MAX) return
+            try { Thread.sleep(50) } catch (_: InterruptedException) { return }
+        }
     }
 
     /**
