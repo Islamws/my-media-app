@@ -7,6 +7,14 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Fixed
+- Flash-drive copies bursting then freezing (764 MB "moved" in under a
+  second, then stuck at 52% and 0 B/s): the writer raced into page cache
+  at RAM speed and the kernel then throttled it while the slow drive
+  drained hundreds of megabytes of dirty pages. Writes to a drive are
+  now paced: every 32 MB pending write-out is checked, and only if the
+  kernel is holding over 96 MB and not draining does one sync flush it,
+  so progress and speed follow the drive steadily and total time is the
+  drive's own speed.
 - Flash-drive copies crawling (171 KB/s, hours left for a 2 GB file): the
   direct-to-drive path created files as "application/octet-stream", so
   Android renamed them with a ".bin" suffix, the name check failed, and

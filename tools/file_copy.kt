@@ -41,12 +41,32 @@ class FileCopier {
         const val READ_RETRIES = 4
 
         /**
-         * Never sync in the middle of a file. A sync every 64 MB held the copy
-         * up for half a minute each time on a flash drive (it rewrites the
-         * drive's file table and empties the drive's own cache), so a move
-         * crawled at about 1.5 MB/s. Android writes to the drive on its own
-         * while the copy goes on; the count follows it with [pendingBytes].
+         * Never fdatasync in the middle of a file. A sync every 64 MB held
+         * the copy up for half a minute each time on a flash drive (it
+         * rewrites the drive's file table and empties the drive's own
+         * cache), so a move crawled at about 1.5 MB/s.
+         *
+         * But writing unpaced is the opposite failure: the writer races
+         * into page cache at RAM speed (764 MB "moved" in under a second),
+         * dirty pages balloon past the kernel's background-writeback
+         * threshold, and then the kernel throttles the writer while the
+         * slow drive drains them — the bar freezes at 52% and 0 B/s for
+         * minutes. So every [PACE_EVERY] bytes the writer checks pending
+         * write-out: while the kernel is draining it on its own, nothing
+         * happens; if pending stays above [PACE_PENDING_MAX], one sync
+         * flushes what is held (at most one per ~[PACE_PENDING_MAX] of
+         * undrained data, not one per interval). Dirty cache stays
+         * bounded, the count follows the drive, and the drive stays busy
+         * the whole time, so total time is the drive's own speed rather
+         * than burst-then-freeze.
          */
+        const val PACE_EVERY = 32L * 1024 * 1024
+
+        /** Pending write-out above baseline that triggers pacing. */
+        const val PACE_PENDING_MAX = 96L * 1024 * 1024
+
+        /** How long to let the kernel drain on its own before syncing. */
+        const val PACE_WAIT_MAX_MS = 3000L
 
         /** Bytes read or written at a time. */
         const val BUFFER = 4 * 1024 * 1024
@@ -118,7 +138,7 @@ class FileCopier {
                 cancelled = if (size <= BUFFER) {
                     copySmall(id, src, output)
                 } else {
-                    copyPiped(id, src, output)
+                    copyPiped(id, src, output, removable)
                 }
                 // A small file on a drive is left to the one sync at the end of
                 // the job (see scheduleDriveSync): a sync after every photo made
@@ -186,7 +206,7 @@ class FileCopier {
      * A big file: one thread reads from the source while this one writes, so
      * the drive is never left waiting for a read, nor a read for a write.
      */
-    private fun copyPiped(id: String, src: File, output: FileOutputStream): Boolean {
+    private fun copyPiped(id: String, src: File, output: FileOutputStream, removable: Boolean): Boolean {
         val free = ArrayBlockingQueue<ByteArray>(PIPE_BUFFERS)
         repeat(PIPE_BUFFERS) { free.add(ByteArray(BUFFER)) }
         val full = ArrayBlockingQueue<Chunk>(PIPE_BUFFERS + 1)
@@ -221,6 +241,7 @@ class FileCopier {
             }
         })
         var total = 0L
+        var pacedUpTo = 0L
         try {
             while (true) {
                 val chunk = full.take()
@@ -229,6 +250,10 @@ class FileCopier {
                 free.offer(chunk.buf)
                 total += chunk.n
                 copied[id] = total
+                if (removable && total - pacedUpTo >= PACE_EVERY) {
+                    paceWrites(id, output, pacedUpTo, total)
+                    pacedUpTo = total
+                }
             }
         } catch (e: Throwable) {
             abort.set(true)
@@ -237,6 +262,32 @@ class FileCopier {
         }
         failed.get()?.let { throw it }
         return stopped.contains(id)
+    }
+
+    /**
+     * Holds the writer to the drive's pace. While pending write-out is
+     * under [PACE_PENDING_MAX], or draining toward it, this does nothing
+     * but wait briefly; only if the kernel is holding more than that and
+     * not draining does one sync flush it — that sync takes as long as
+     * the drive needs for the held bytes, which is the pacing. Never
+     * throws: pacing must not fail a copy that would otherwise work, and
+     * the final sync in [copy] still puts every byte on the drive before
+     * a move deletes the original.
+     */
+    private fun paceWrites(id: String, output: FileOutputStream, from: Long, to: Long) {
+        val base = baseline[id] ?: 0L
+        fun held(): Long? = pendingBytes()?.let { it - base }
+        if ((held() ?: return) <= PACE_PENDING_MAX) return
+        // Give background writeback a chance to drain it unaided.
+        val deadline = System.currentTimeMillis() + PACE_WAIT_MAX_MS
+        while (!stopped.contains(id) && System.currentTimeMillis() < deadline) {
+            if ((held() ?: return) <= PACE_PENDING_MAX * 2 / 3) return
+            try { Thread.sleep(50) } catch (_: InterruptedException) { return }
+        }
+        if (stopped.contains(id)) return
+        if ((held() ?: return) > PACE_PENDING_MAX) {
+            try { output.fd.sync() } catch (_: Throwable) {}
+        }
     }
 
     /**
