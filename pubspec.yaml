@@ -28,6 +28,7 @@ dependencies:
   url_launcher: ^6.3.0
   package_info_plus: ^10.0.0
   printing: ^6.0.0
+  wakelock_plus: ^1.2.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

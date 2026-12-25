@@ -43,6 +43,7 @@ import 'video_player_page.dart';
 import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
+import 'wifi_transfer.dart';
 import 'video_page.dart' show videoLibrary;
 
 part 'files_look.dart';
@@ -1071,6 +1072,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 openAppearance(context);
               case 'fileslook':
                 showFilesLookPicker(context);
+              case 'wifi':
+                openWifiTransfer(context).then((_) => _load(keepScroll: true));
               case 'about':
                 openAbout(context);
               case 'search':
@@ -1094,6 +1097,12 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             const PopupMenuItem(
                 value: 'search',
                 child: ListTile(leading: Icon(Icons.search), title: Text('Search'))),
+            const PopupMenuItem(
+                value: 'wifi',
+                child: ListTile(
+                    leading: Icon(Icons.wifi_tethering),
+                    title: Text('Wi-Fi transfer'),
+                    subtitle: Text('Send files to and from a computer'))),
             PopupMenuItem(
                 value: 'sort',
                 child: ListTile(
