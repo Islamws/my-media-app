@@ -221,6 +221,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    storageRootsChanged.addListener(_drivesChanged);
     if (widget.root == null) _findRoots();
     _load();
     _loadViews();
@@ -294,6 +295,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   void dispose() {
     tabHome.removeListener(_home);
     filesLookStore.removeListener(_lookChanged);
+    storageRootsChanged.removeListener(_drivesChanged);
     WidgetsBinding.instance.removeObserver(this);
     _sc.dispose();
     super.dispose();
@@ -317,6 +319,24 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _findRoots();
+  }
+
+  /// A drive was plugged in or pulled out while the app was open.
+  Future<void> _drivesChanged() async {
+    if (widget.root != null) return;
+    final before = _roots.toSet();
+    final inside = _dir;
+    await _findRoots();
+    if (!mounted) return;
+    final added = _roots.where((r) => !before.contains(r)).toList();
+    final gone = before.where((r) => !_roots.contains(r)).toList();
+    if (added.isNotEmpty) {
+      _snack('${_rootName(added.first)} connected');
+    } else if (gone.isNotEmpty) {
+      _snack('${_rootName(gone.first)} removed');
+    }
+    // Back to the phone's storage if the open folder was on the drive.
+    if (_dir != inside || isStorageRoot(_dir) || _dir == _internal) _load(keepScroll: true);
   }
 
   String _rootName(String r) {

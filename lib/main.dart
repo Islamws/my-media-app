@@ -25,6 +25,7 @@ import 'open_with.dart';
 import 'share_target.dart';
 import 'tab_request.dart';
 import 'media_refresh.dart';
+import 'storage_roots.dart' show volumeWatcher;
 import 'storage_migration.dart';
 import 'perf_panel.dart';
 import 'activity_profile.dart';
@@ -390,6 +391,8 @@ class _HomeShellState extends State<HomeShell> {
     // after the app's old name are merged into their Mediora names once.
     StorageMigration.runOnce();
     _mediaRefresh.start();
+    // A flash drive plugged in while the app is open shows up at once.
+    volumeWatcher.start();
     recentMedia.load();
     listenHomeWidget((path) => openRecentMedia(context, path));
     _playing = player.playingStream.listen((on) {
@@ -428,6 +431,7 @@ class _HomeShellState extends State<HomeShell> {
     _listenTimer?.cancel();
     _updateTimer?.cancel();
     _mediaRefresh.dispose();
+    volumeWatcher.dispose();
     musicNav.removeListener(_refresh);
     musicSelection.removeListener(_refresh);
     super.dispose();
