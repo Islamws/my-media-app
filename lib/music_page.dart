@@ -461,6 +461,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         enabled: musicSelection.selecting,
         onEnter: (path) => musicSelection.toggle(path),
         child: GridView.builder(
+        // Each folder keeps its own place: a folder opens at its top, and
+        // going back finds the parent where it was left.
+        key: PageStorageKey('music-folder:${node.path}'),
         controller: _gridScroll,
         padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
         gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
@@ -475,6 +478,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       );
     }
     return ListView.builder(
+      // Without its own key the new folder reused the old one's scroll
+      // position, so a long folder opened in the middle or at its end.
+      key: PageStorageKey('music-folder:${node.path}'),
       padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
       itemCount: entries.length,
       itemBuilder: (context, i) => entry(i),
@@ -796,6 +802,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           child: songs.isEmpty
               ? const Center(child: Text('No songs'))
               : ListView.builder(
+                  key: PageStorageKey('music-detail:$title:$subtitle'),
                   padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
                   itemCount: songs.length,
                   itemExtent: musicView.listCover + 16,
@@ -995,6 +1002,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                   ),
                 )
               : ListView.builder(
+                  key: PageStorageKey('music-playlist:$name'),
                   padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
                   itemCount: songs.length,
                   itemExtent: musicView.listCover + 16,
