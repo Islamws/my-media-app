@@ -99,14 +99,13 @@ void main() {
     // No fdatasync in the middle of a file: on a flash drive each one held
     // the copy up for half a minute. But unpaced writes race into page
     // cache (764 MB in under a second) and then freeze at 0 B/s while the
-    // kernel drains dirty pages to the slow drive, so the writer is paced
-    // every 32 MB with fadvise(DONTNEED) — data write-out only, no file
-    // table — and the count follows the drive through Android's own
-    // Dirty + Writeback figures.
+    // kernel drains dirty pages to the slow drive, so every 32 MB the
+    // writer checks pending write-out and, only if the kernel is holding
+    // over 96 MB and not draining, syncs once to flush it. The count
+    // follows the drive through Android's own Dirty + Writeback figures.
     expect(kt, isNot(contains('SYNC_EVERY')));
     expect(kt, contains('PACE_EVERY = 32L * 1024 * 1024'));
-    expect(kt, contains('Os.posix_fadvise('));
-    expect(kt, contains('POSIX_FADV_DONTNEED'));
+    expect(kt, contains('PACE_PENDING_MAX = 96L * 1024 * 1024'));
     expect(kt, contains('paceWrites(id, output, pacedUpTo, total)'));
     expect(kt, contains('removable && total - pacedUpTo >= PACE_EVERY'),
         reason: 'only drives are paced; the phone itself stays fast');
