@@ -28,6 +28,14 @@ class FileCopier {
     private companion object {
         /** Times a failed read is tried again before the copy gives up. */
         const val READ_RETRIES = 4
+
+        /**
+         * On a USB drive or memory card the written bytes are pushed out to the
+         * drive every this many bytes. Without it Android keeps them in memory,
+         * the count reached 100% long before the drive had them, and the last
+         * step sat at "0 B/s" for a minute while a whole gigabyte was written.
+         */
+        const val SYNC_EVERY = 32L * 1024 * 1024
     }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -59,6 +67,8 @@ class FileCopier {
         try {
             FileOutputStream(dst).use { output ->
                 val buffer = ByteArray(1024 * 1024)
+                val removable = !dst.absolutePath.startsWith("/storage/emulated/")
+                var sinceSync = 0L
                 var total = 0L
                 var failures = 0
                 // A USB drive that drops for a moment answers a read with EIO.
@@ -82,6 +92,13 @@ class FileCopier {
                                 if (n < 0) return@use
                                 if (n == 0) continue
                                 output.write(buffer, 0, n)
+                                if (removable) {
+                                    sinceSync += n
+                                    if (sinceSync >= SYNC_EVERY) {
+                                        try { output.fd.sync() } catch (_: Throwable) {}
+                                        sinceSync = 0
+                                    }
+                                }
                                 total += n
                                 copied[id] = total
                                 failures = 0

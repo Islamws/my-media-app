@@ -47,6 +47,9 @@ class TransferProgress extends ChangeNotifier {
       DateTime.now().difference(_lastGrowth) > const Duration(seconds: 8);
   Duration get elapsed => _clock.elapsed;
 
+  /// Every byte is sent and the drive is writing out what it still holds.
+  bool get finishing => totalBytes > 0 && doneBytes >= totalBytes;
+
   /// 0..1, or null while nothing is known about the size.
   double? get fraction =>
       totalBytes <= 0 ? null : (doneBytes / totalBytes).clamp(0.0, 1.0);

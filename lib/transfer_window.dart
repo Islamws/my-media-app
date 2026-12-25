@@ -229,7 +229,9 @@ class _TransferWindowState extends State<TransferWindow>
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
-                                        'Waiting for the drive to answer… Cancel stops it safely.',
+                                        p.finishing
+                                            ? 'Writing the last part to the drive… keep it plugged in.'
+                                            : 'Waiting for the drive to answer… Cancel stops it safely.',
                                         style: small.copyWith(color: scheme.tertiary),
                                       ),
                                     ),
