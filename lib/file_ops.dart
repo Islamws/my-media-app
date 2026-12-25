@@ -187,11 +187,11 @@ Future<String> copyInto(String src, String destDir,
 /// Copies and, if the copy stops or fails halfway, removes the half copy and
 /// takes its bytes back off the count, so nothing half-written is left.
 Future<void> _copyCounted(
-    String src, String target, TransferProgress? progress) async {
+    String src, String target, TransferProgress? progress, {bool durable = false}) async {
   final bytes0 = progress?.doneBytes ?? 0;
   final files0 = progress?.doneFiles ?? 0;
   try {
-    await _copy(src, target, progress);
+    await _copy(src, target, progress, durable);
   } catch (_) {
     if (progress != null) {
       progress.undo(progress.doneBytes - bytes0, progress.doneFiles - files0);
@@ -206,21 +206,29 @@ Future<void> _copyCounted(
   }
 }
 
-Future<void> _copy(String src, String target, [TransferProgress? progress]) async {
+Future<void> _copy(String src, String target, [TransferProgress? progress, bool durable = false]) async {
   progress?.check();
   if (await FileSystemEntity.isDirectory(src)) {
     await Directory(target).create(recursive: true);
     await for (final e in Directory(src).list(followLinks: false)) {
-      await _copy(e.path, '$target/${baseName(e.path)}', progress);
+      await _copy(e.path, '$target/${baseName(e.path)}', progress, durable);
     }
   } else if (progress == null) {
     await File(src).copy(target);
   } else {
-    await _copyFileWatched(src, target, progress);
+    await _copyFileWatched(src, target, progress, durable: durable);
   }
 }
 
 const _nativeCopy = MethodChannel('allinone/file-copy');
+
+/// Writes out whatever the phone still holds for a USB drive or card, so the
+/// files are really on it when the transfer window closes.
+Future<void> flushDrives() async {
+  try {
+    await _nativeCopy.invokeMethod<bool>('flush');
+  } catch (_) {}
+}
 int _copyIds = 0;
 
 /// Copies one file and counts its bytes for the transfer window.
@@ -233,7 +241,7 @@ int _copyIds = 0;
 /// Cancel leaves at once: the copy is told to stop, its half file is
 /// removed, and the original is untouched.
 Future<void> _copyFileWatched(
-    String src, String target, TransferProgress progress) async {
+    String src, String target, TransferProgress progress, {bool durable = false}) async {
   progress.beginFile(src);
   final id = 'c${++_copyIds}';
   var counted = 0;
@@ -261,7 +269,10 @@ Future<void> _copyFileWatched(
 
   Future<void> run() async {
     try {
-      await _nativeCopy.invokeMethod<bool>('copy', {'id': id, 'src': src, 'dst': target});
+      // durable: a move deletes the original next, so each file must be on
+      // the drive first; a copy leaves small files to one sync at the end.
+      await _nativeCopy.invokeMethod<bool>(
+          'copy', {'id': id, 'src': src, 'dst': target, 'durable': durable});
     } on MissingPluginException {
       native = false;
       await File(src).copy(target);
@@ -335,7 +346,7 @@ Future<String> moveInto(String src, String destDir,
     // Rename can't cross storage volumes (e.g. from a USB drive or to an SD
     // card): copy, then delete the original only once the copy has fully
     // succeeded. A stop halfway leaves the original as it was.
-    await _copyCounted(src, target, progress);
+    await _copyCounted(src, target, progress, durable: true);
     await _delete(src);
   }
   return target;
