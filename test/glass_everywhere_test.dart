@@ -32,7 +32,12 @@ void main() {
           RegExp(r'showGlassMenu<').allMatches(src).length;
       if (n == 0) continue;
       sheets += n;
-      expect(src, contains("glass_sheet.dart'"),
+      // A part file has no imports of its own: its library's must have it.
+      final part = RegExp(r"^part of '([^']+)';", multiLine: true).firstMatch(src);
+      final owner = part == null
+          ? src
+          : File('${f.parent.path}/${part.group(1)}').readAsStringSync();
+      expect(owner, contains("glass_sheet.dart'"),
           reason: '${f.path} must import the shared glass sheet');
     }
     // 40 sheets until the album menu stopped being two steps: the three-dot
