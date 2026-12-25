@@ -8,16 +8,21 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Copies one file with plain Java streams, the way a file manager does.
  *
  * Reading a USB drive from Dart stalled after the first megabyte, and Dart's
  * File.copy failed outright ("Cannot copy file to ..."): both go round the
- * plain read and write that the drive's own file system answers. Here it is a
- * 1 MB read and a write, over and over, with the count kept for the transfer
- * window and a stop that is looked at between every read.
+ * plain read and write that the drive's own file system answers. Here it is
+ * plain 4 MB reads and writes, a reading thread and a writing thread for a
+ * big file, with the count kept for the transfer window and a stop that is
+ * looked at between every read.
  */
 class FileCopier {
     private val main = Handler(Looper.getMainLooper())
@@ -28,6 +33,20 @@ class FileCopier {
     private companion object {
         /** Times a failed read is tried again before the copy gives up. */
         const val READ_RETRIES = 4
+
+        /**
+         * On a USB drive or memory card the written bytes are pushed out to the
+         * drive every this many bytes, from the writing thread so reading goes on. Without it Android keeps them in memory,
+         * the count reached 100% long before the drive had them, and the last
+         * step sat at "0 B/s" for a minute while a whole gigabyte was written.
+         */
+        const val SYNC_EVERY = 64L * 1024 * 1024
+
+        /** Bytes read or written at a time. */
+        const val BUFFER = 4 * 1024 * 1024
+
+        /** Buffers in flight between the reader and the writer of a big file. */
+        const val PIPE_BUFFERS = 4
     }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -42,9 +61,14 @@ class FileCopier {
                 }
                 copied[id] = 0L
                 stopped.remove(id)
-                pool.execute { copy(id, File(src), File(dst), result) }
+                val durable = call.argument<Boolean>("durable") ?: false
+                pool.execute { copy(id, File(src), File(dst), durable, result) }
             }
             "progress" -> result.success(copied[id] ?: 0L)
+            "flush" -> pool.execute {
+                syncDrives()
+                main.post { result.success(true) }
+            }
             "cancel" -> {
                 stopped.add(id)
                 result.success(true)
@@ -53,57 +77,31 @@ class FileCopier {
         }
     }
 
-    private fun copy(id: String, src: File, dst: File, result: MethodChannel.Result) {
+    /** One full buffer from the reader, or the end (n < 0). */
+    private class Chunk(val buf: ByteArray, val n: Int)
+
+    /** Small files are copied in one go with this thread's own buffer. */
+    private val smallBuffer = object : ThreadLocal<ByteArray>() {
+        override fun initialValue() = ByteArray(BUFFER)
+    }
+
+    private fun copy(id: String, src: File, dst: File, durable: Boolean, result: MethodChannel.Result) {
         var problem: String? = null
         var cancelled = false
+        val removable = !dst.absolutePath.startsWith("/storage/emulated/")
         try {
             FileOutputStream(dst).use { output ->
-                val buffer = ByteArray(1024 * 1024)
-                var total = 0L
-                var failures = 0
-                // A USB drive that drops for a moment answers a read with EIO.
-                // The file is opened again at the byte it stopped at, a few
-                // times with a pause, before the copy is given up.
-                outer@ while (true) {
-                    try {
-                        FileInputStream(src).use { input ->
-                            var skip = total
-                            while (skip > 0) {
-                                val s = input.skip(skip)
-                                if (s <= 0) throw java.io.IOException("could not get back to byte $total")
-                                skip -= s
-                            }
-                            while (true) {
-                                if (stopped.contains(id)) {
-                                    cancelled = true
-                                    return@use
-                                }
-                                val n = input.read(buffer)
-                                if (n < 0) return@use
-                                if (n == 0) continue
-                                output.write(buffer, 0, n)
-                                total += n
-                                copied[id] = total
-                                failures = 0
-                            }
-                        }
-                        break@outer
-                    } catch (e: java.io.IOException) {
-                        if (stopped.contains(id)) {
-                            cancelled = true
-                            break@outer
-                        }
-                        failures++
-                        if (failures > READ_RETRIES || !src.exists()) {
-                            throw java.io.IOException(
-                                (e.message ?: "read failed") +
-                                    " - the drive stopped answering after " + (total / (1024 * 1024)) + " MB"
-                            )
-                        }
-                        Thread.sleep(1000L * failures)
-                    }
+                val size = src.length()
+                cancelled = if (size <= BUFFER) {
+                    copySmall(id, src, output)
+                } else {
+                    copyPiped(id, src, output, removable)
                 }
-                if (!cancelled) {
+                // A small file on a drive is left to the one sync at the end of
+                // the job (see scheduleDriveSync): a sync after every photo made
+                // the drive rewrite its file table for each one. A move syncs
+                // every file, because the original is deleted right after.
+                if (!cancelled && (durable || !removable || size > BUFFER)) {
                     output.flush()
                     try { output.fd.sync() } catch (_: Throwable) {}
                 }
@@ -120,6 +118,7 @@ class FileCopier {
         if (cancelled || problem != null) {
             try { dst.delete() } catch (_: Throwable) {}
         }
+        if (removable && !cancelled && problem == null) scheduleDriveSync()
         copied.remove(id)
         stopped.remove(id)
         main.post {
@@ -128,6 +127,145 @@ class FileCopier {
                 problem != null -> result.error("copy", problem, null)
                 else -> result.success(true)
             }
+        }
+    }
+
+    /** Returns true when it was stopped. */
+    private fun copySmall(id: String, src: File, output: FileOutputStream): Boolean {
+        val buffer = smallBuffer.get()!!
+        var total = 0L
+        readWithRetries(id, src, { total }) { input ->
+            while (true) {
+                if (stopped.contains(id)) return@readWithRetries true
+                val n = input.read(buffer)
+                if (n < 0) return@readWithRetries false
+                if (n == 0) continue
+                output.write(buffer, 0, n)
+                total += n
+                copied[id] = total
+            }
+            @Suppress("UNREACHABLE_CODE") false
+        }.let { return it }
+    }
+
+    /**
+     * A big file: one thread reads from the source while this one writes, so
+     * the drive is never left waiting for a read, nor a read for a write. On a
+     * drive or card the bytes are synced every SYNC_EVERY as they go.
+     */
+    private fun copyPiped(id: String, src: File, output: FileOutputStream, removable: Boolean): Boolean {
+        val free = ArrayBlockingQueue<ByteArray>(PIPE_BUFFERS)
+        repeat(PIPE_BUFFERS) { free.add(ByteArray(BUFFER)) }
+        val full = ArrayBlockingQueue<Chunk>(PIPE_BUFFERS + 1)
+        val failed = AtomicReference<Throwable?>(null)
+        val abort = AtomicBoolean(false)
+        var readTotal = 0L
+        val reader = pool.submit(Runnable {
+            try {
+                readWithRetries(id, src, { readTotal }) { input ->
+                    while (true) {
+                        if (stopped.contains(id) || abort.get()) return@readWithRetries true
+                        val buf = free.poll(200, TimeUnit.MILLISECONDS) ?: continue
+                        // Fill the buffer: fewer, larger writes suit a drive.
+                        var filled = 0
+                        while (filled < buf.size) {
+                            val n = input.read(buf, filled, buf.size - filled)
+                            if (n < 0) break
+                            filled += n
+                        }
+                        if (filled > 0) {
+                            full.put(Chunk(buf, filled))
+                            readTotal += filled
+                        }
+                        if (filled < buf.size) return@readWithRetries false
+                    }
+                    @Suppress("UNREACHABLE_CODE") false
+                }
+            } catch (e: Throwable) {
+                failed.set(e)
+            } finally {
+                full.put(Chunk(ByteArray(0), -1))
+            }
+        })
+        var total = 0L
+        var sinceSync = 0L
+        try {
+            while (true) {
+                val chunk = full.take()
+                if (chunk.n < 0) break
+                output.write(chunk.buf, 0, chunk.n)
+                free.offer(chunk.buf)
+                total += chunk.n
+                copied[id] = total
+                if (removable) {
+                    sinceSync += chunk.n
+                    if (sinceSync >= SYNC_EVERY) {
+                        try { output.fd.sync() } catch (_: Throwable) {}
+                        sinceSync = 0
+                    }
+                }
+            }
+        } catch (e: Throwable) {
+            abort.set(true)
+            reader.cancel(true)
+            throw e
+        }
+        failed.get()?.let { throw it }
+        return stopped.contains(id)
+    }
+
+    /**
+     * Opens [src] and hands it to [body]. A USB drive that drops for a moment
+     * answers a read with EIO: the file is opened again at the byte it stopped
+     * at ([done]), a few times with a pause, before the copy is given up.
+     * [body] returns true when it was stopped.
+     */
+    private fun readWithRetries(id: String, src: File, done: () -> Long, body: (FileInputStream) -> Boolean): Boolean {
+        var failures = 0
+        while (true) {
+            try {
+                return FileInputStream(src).use { input ->
+                    var skip = done()
+                    while (skip > 0) {
+                        val s = input.skip(skip)
+                        if (s <= 0) throw java.io.IOException("could not get back to byte ${done()}")
+                        skip -= s
+                    }
+                    body(input)
+                }
+            } catch (e: java.io.IOException) {
+                if (stopped.contains(id)) return true
+                failures++
+                if (failures > READ_RETRIES || !src.exists()) {
+                    throw java.io.IOException(
+                        (e.message ?: "read failed") +
+                            " - the drive stopped answering after " + (done() / (1024 * 1024)) + " MB"
+                    )
+                }
+                Thread.sleep(1000L * failures)
+            }
+        }
+    }
+
+    private val syncLock = Object()
+    @Volatile private var syncDue = 0L
+
+    /**
+     * Small files written to a drive reach it with one sync a moment after the
+     * last copy, instead of one sync each.
+     */
+    private fun scheduleDriveSync() {
+        syncDue = System.currentTimeMillis() + 1500
+        pool.execute {
+            Thread.sleep(1600)
+            if (System.currentTimeMillis() >= syncDue) syncDrives()
+        }
+    }
+
+    /** Writes out everything the phone still holds for any drive. */
+    private fun syncDrives() {
+        synchronized(syncLock) {
+            try { Runtime.getRuntime().exec(arrayOf("sync")).waitFor() } catch (_: Throwable) {}
         }
     }
 }

@@ -95,5 +95,35 @@ void main() {
     expect(kt, contains('dst.delete()'));
     expect(kt, contains('READ_RETRIES'), reason: 'a dropped read is tried again');
     expect(kt, contains('input.skip('), reason: 'from the byte it stopped at');
+    // A flash drive gets its bytes as the count goes, not all at the end.
+    expect(kt, contains('SYNC_EVERY = 64L * 1024 * 1024'));
+    // Faster: 4 MB at a time, a reading and a writing thread for big files,
+    // and no sync after every small file on a drive (one at the end instead).
+    expect(kt, contains('BUFFER = 4 * 1024 * 1024'));
+    expect(kt, contains('copyPiped('));
+    expect(kt, contains('ArrayBlockingQueue'));
+    expect(kt, contains('durable || !removable || size > BUFFER'),
+        reason: 'a move still puts every file on the drive before the original goes');
+    expect(kt, contains('scheduleDriveSync()'));
+    expect(kt, contains('"flush" ->'));
+    final ops = File('lib/file_ops.dart').readAsStringSync();
+    expect(ops, contains('await _copyCounted(src, target, progress, durable: true);\n    await _delete(src);'));
+    expect(ops, contains("'durable': durable"));
+    final paste = File('lib/file_clipboard.dart').readAsStringSync();
+    expect(paste, contains('await flushDrives();'));
+    expect(kt, contains('!dst.absolutePath.startsWith("/storage/emulated/")'),
+        reason: 'only drives and cards; the phone itself stays fast');
+    expect(RegExp(r'sinceSync >= SYNC_EVERY\)\s*\{\s*try \{ output\.fd\.sync\(\) \}').hasMatch(kt), isTrue);
+  });
+
+  test('a copy at 100% waiting on the drive says it is writing, not stuck', () {
+    final p = TransferProgress(move: false)
+      ..totalBytes = 100
+      ..doneBytes = 40;
+    expect(p.finishing, isFalse);
+    p.doneBytes = 100;
+    expect(p.finishing, isTrue);
+    final window = File('lib/transfer_window.dart').readAsStringSync();
+    expect(window, contains('Writing the last part to the drive'));
   });
 }

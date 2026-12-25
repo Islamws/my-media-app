@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import 'file_ops.dart'
-    show TransferCancelled, TransferProgress, copyInto, isInside, moveInto, sizeOf, uniquePath;
+    show TransferCancelled, TransferProgress, copyInto, flushDrives, isInside, moveInto, sizeOf, uniquePath;
 import 'library.dart' show baseName;
 import 'transfer_window.dart';
 
@@ -121,6 +121,10 @@ Future<PasteReport> pasteClipboardInto(
   }
 
   if (clip.cut) clearClipboard();
+  // Onto a flash drive or card: the window stays until every byte is on it.
+  if (!destDir.startsWith('/storage/emulated/') && report.pasted.isNotEmpty) {
+    await flushDrives();
+  }
   return report;
 }
 
