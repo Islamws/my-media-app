@@ -43,6 +43,7 @@ import 'video_player_page.dart';
 import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
+import 'drive_access.dart' show showDriveSpeedTest;
 import 'wifi_transfer.dart';
 import 'video_page.dart' show videoLibrary;
 
@@ -1092,6 +1093,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 openAppearance(context);
               case 'fileslook':
                 showFilesLookPicker(context);
+              case 'speedtest':
+                showDriveSpeedTest(context, sdRoots);
               case 'wifi':
                 openWifiTransfer(context).then((_) => _load(keepScroll: true));
               case 'about':
@@ -1117,6 +1120,12 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             const PopupMenuItem(
                 value: 'search',
                 child: ListTile(leading: Icon(Icons.search), title: Text('Search'))),
+            const PopupMenuItem(
+                value: 'speedtest',
+                child: ListTile(
+                    leading: Icon(Icons.speed),
+                    title: Text('Test drive speed'),
+                    subtitle: Text('How fast a USB drive really writes'))),
             const PopupMenuItem(
                 value: 'wifi',
                 child: ListTile(
