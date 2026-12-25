@@ -66,3 +66,130 @@ Future<void> offerDirectDriveAccess(BuildContext context, Iterable<String> paths
     }
   }
 }
+
+/// Files ⋮ › Test drive speed: what the drive really takes, the usual way
+/// and the direct way, so a slow copy can be put down to the drive or to
+/// the phone with numbers instead of guesses.
+Future<void> showDriveSpeedTest(BuildContext context, List<String> drives) async {
+  if (drives.isEmpty) {
+    ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Plug in a USB drive or memory card first')));
+    return;
+  }
+  final root = drives.length == 1
+      ? drives.first
+      : await showDialog<String>(
+          context: context,
+          builder: (ctx) => SimpleDialog(
+            title: const Text('Which drive?'),
+            children: [
+              for (final d in drives)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(ctx, d),
+                  child: Text(d.substring(d.lastIndexOf('/') + 1)),
+                ),
+            ],
+          ),
+        );
+  if (root == null || !context.mounted) return;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _SpeedTestDialog(root: root),
+  );
+}
+
+class _SpeedTestDialog extends StatefulWidget {
+  final String root;
+  const _SpeedTestDialog({required this.root});
+
+  @override
+  State<_SpeedTestDialog> createState() => _SpeedTestDialogState();
+}
+
+class _SpeedTestDialogState extends State<_SpeedTestDialog> {
+  Map<String, double>? _result;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _run();
+  }
+
+  Future<void> _run() async {
+    setState(() {
+      _result = null;
+      _error = null;
+    });
+    try {
+      final r = await const MethodChannel('allinone/file-copy')
+          .invokeMapMethod<String, double>('speedTest', {'root': widget.root});
+      if (mounted) setState(() => _result = r ?? const {});
+    } catch (e) {
+      if (mounted) setState(() => _error = '$e');
+    }
+  }
+
+  String _line(double? v) {
+    if (v == null || v == -2) return 'Failed';
+    if (v == -1) return 'Not allowed yet';
+    return '${v.toStringAsFixed(1)} MB/s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = _result;
+    final direct = r?['direct'];
+    return AlertDialog(
+      icon: const Icon(Icons.speed),
+      title: const Text('Drive speed'),
+      content: r == null && _error == null
+          ? const Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(height: 8),
+              CircularProgressIndicator(),
+              SizedBox(height: 16),
+              Text('Writing a 64 MB test file to the drive, twice. '
+                  'On a slow drive this takes up to a minute.',
+                  textAlign: TextAlign.center),
+            ])
+          : _error != null
+              ? Text(_error!)
+              : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Usual way'),
+                    trailing: Text(_line(r!['standard']),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Direct way'),
+                    trailing: Text(_line(direct),
+                        style: Theme.of(context).textTheme.titleMedium),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                      'This is what the drive itself takes when writing. '
+                      'Copies to it cannot go faster than the higher number.',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ]),
+      actions: [
+        if (direct == -1)
+          TextButton(
+            onPressed: () async {
+              try {
+                await _channel.invokeMethod<bool>('ask', {'path': widget.root});
+              } catch (_) {}
+              if (mounted) _run();
+            },
+            child: const Text('Allow direct'),
+          ),
+        if (r != null || _error != null)
+          TextButton(onPressed: _run, child: const Text('Again')),
+        if (r != null || _error != null)
+          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+      ],
+    );
+  }
+}

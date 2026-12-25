@@ -220,7 +220,9 @@ class _TransferWindowState extends State<TransferWindow>
                       ),
                       AnimatedSize(
                         duration: const Duration(milliseconds: 250),
-                        child: p.stalled
+                        // Only the calm note at the very end; no "waiting for the
+                        // drive" message while a slow drive is simply busy.
+                        child: p.stalled && p.finishing
                             ? Padding(
                                 padding: const EdgeInsets.only(top: 10),
                                 child: Row(
@@ -229,9 +231,7 @@ class _TransferWindowState extends State<TransferWindow>
                                     const SizedBox(width: 6),
                                     Expanded(
                                       child: Text(
-                                        p.finishing
-                                            ? 'Writing the last part to the drive… keep it plugged in.'
-                                            : 'Waiting for the drive to answer… Cancel stops it safely.',
+                                        'Writing the last part to the drive… keep it plugged in.',
                                         style: small.copyWith(color: scheme.tertiary),
                                       ),
                                     ),

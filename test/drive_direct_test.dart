@@ -40,4 +40,20 @@ void main() {
     final paste = File('lib/file_clipboard.dart').readAsStringSync();
     expect(paste, contains('await offerDirectDriveAccess(context, [destDir, ...?clip?.paths]);'));
   });
+
+  test('Files ⋮ › Test drive speed measures the drive, both ways', () {
+    final kt = File('tools/file_copy.kt').readAsStringSync();
+    expect(kt, contains('"speedTest" ->'));
+    expect(kt, contains('it.fd.sync()'), reason: 'the figure includes the drive really taking it');
+    expect(kt, contains('file.delete()'), reason: 'the test file is removed');
+    final files = File('lib/file_manager_page.dart').readAsStringSync();
+    expect(files, contains("case 'speedtest':"));
+    expect(files, contains('showDriveSpeedTest(context, sdRoots)'));
+  });
+
+  test('no "waiting for the drive" note while a slow drive is busy', () {
+    final window = File('lib/transfer_window.dart').readAsStringSync();
+    expect(window, isNot(contains('Waiting for the drive')));
+    expect(window, contains('p.stalled && p.finishing'));
+  });
 }

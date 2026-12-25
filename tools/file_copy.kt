@@ -100,6 +100,13 @@ class FileCopier {
                 pool.execute { copy(id, File(src), File(dst), durable, result) }
             }
             "progress" -> result.success(honest(id))
+            "speedTest" -> {
+                val root = call.argument<String>("root") ?: ""
+                pool.execute {
+                    val out = speedTest(File(root))
+                    main.post { result.success(out) }
+                }
+            }
             "flush" -> pool.execute {
                 syncDrives()
                 main.post { result.success(true) }
@@ -361,6 +368,43 @@ class FileCopier {
             null
         }
         return pendingLast
+    }
+
+    /**
+     * Writes a 64 MB file on the drive the usual way and the direct way
+     * (DriveAccess, when he allowed it), each ending in one sync so the
+     * figure is what the drive really took, and removes both. MB/s for
+     * each, -1 for a way not allowed, -2 for one that failed.
+     */
+    fun speedTest(root: File, megabytes: Int = 64): Map<String, Double> {
+        val block = ByteArray(BUFFER).also { java.util.Random(7).nextBytes(it) }
+        fun run(name: String, open: (File) -> FileOutputStream?): Double {
+            val file = File(root, name)
+            return try {
+                val out = open(file) ?: return -1.0
+                val start = System.nanoTime()
+                out.use {
+                    var left = megabytes.toLong() * 1024 * 1024
+                    while (left > 0) {
+                        val n = minOf(left, block.size.toLong()).toInt()
+                        it.write(block, 0, n)
+                        left -= n
+                    }
+                    it.flush()
+                    it.fd.sync()
+                }
+                val seconds = (System.nanoTime() - start) / 1e9
+                megabytes / seconds
+            } catch (_: Throwable) {
+                -2.0
+            } finally {
+                try { file.delete() } catch (_: Throwable) {}
+            }
+        }
+        return mapOf(
+            "standard" to run(".mediora-speed-test-1.tmp") { FileOutputStream(it) },
+            "direct" to run(".mediora-speed-test-2.tmp") { outputFor(it) }
+        )
     }
 
     private val syncLock = Object()
