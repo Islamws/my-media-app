@@ -403,6 +403,14 @@ class MainActivity : AudioServiceActivity() {
     private val mediaWorker = Executors.newSingleThreadExecutor()
 
     private var volumeReceiver: android.content.BroadcastReceiver? = null
+    private var driveAccess: DriveAccess? = null
+
+    @Deprecated("Android's own folder picker answers here")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (driveAccess?.onResult(requestCode, resultCode, data) == true) return
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+    }
 
     /// Tells the app the moment a flash drive or memory card is plugged in,
     /// ejected or pulled out, so it shows up without restarting the app.
@@ -1130,6 +1138,12 @@ __OPEN_WITH_MIMES__
 
         // Files: copying a file with plain streams (a USB drive answers these).
         val fileCopier = FileCopier()
+        val drive = DriveAccess(this)
+        driveAccess = drive
+        fileCopier.outputFor = { drive.openOutput(it) }
+        fileCopier.inputFor = { drive.openInput(it) }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/drive-access")
+            .setMethodCallHandler { call, result -> drive.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/file-copy")
             .setMethodCallHandler { call, result -> fileCopier.handle(call, result) }
 
@@ -1581,6 +1595,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'file_copy.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'FileCopier.kt'), 'w', encoding='utf-8').write(src)
     print('added FileCopier.kt')
+    src = open(os.path.join(here, 'drive_access.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'DriveAccess.kt'), 'w', encoding='utf-8').write(src)
+    print('added DriveAccess.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'
