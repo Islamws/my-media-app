@@ -102,6 +102,11 @@ void main() {
     expect(kt, isNot(contains('SYNC_EVERY')));
     expect(kt, contains('"progress" -> result.success(honest(id))'));
     expect(kt, contains('parsePending('));
+    // Pending write-out is capped: subtracting the phone's whole page
+    // cache pinned the count near zero (171 KB/s, hours left) mid-copy.
+    expect(kt, contains('MAX_PENDING_SHOWN'));
+    expect(kt, contains('FAT32 limit'),
+        reason: 'a file over 4 GB on a FAT32 drive says why');
     // Faster: 4 MB at a time, a reading and a writing thread for big files,
     // and no sync after every small file on a drive (one at the end instead).
     expect(kt, contains('BUFFER = 4 * 1024 * 1024'));
@@ -114,6 +119,9 @@ void main() {
     final ops = File('lib/file_ops.dart').readAsStringSync();
     expect(ops, contains('await _copyCounted(src, target, progress, durable: true);\n    await _delete(src);'));
     expect(ops, contains("'durable': durable"));
+    // Screens without a progress window use Android's copier too, never
+    // Dart's File.copy, which stalls on a flash drive.
+    expect(ops, contains('await _copyFileNative(src, target, durable: durable);'));
     final paste = File('lib/file_clipboard.dart').readAsStringSync();
     expect(paste, contains('await flushDrives();'));
     expect(kt, contains('!dst.absolutePath.startsWith("/storage/emulated/")'),
