@@ -183,6 +183,8 @@ jobs:
         run: flutter test test/files_look_test.dart
       - name: A music folder opens at its top
         run: flutter test test/music_folder_top_test.dart
+      - name: Edit with opens at its size
+        run: flutter test test/edit_with_steady_test.dart
       - name: Duplicate grouping
         run: flutter test test/duplicate_finder_test.dart
       - name: Duplicate files are found by their contents

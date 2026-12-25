@@ -77,13 +77,21 @@ const _ownEditor = 'this-app';
 /// editor, then the editors installed on the phone. The viewer's floating bar,
 /// its ⋮ sheet and the album's peek menu all open this same list.
 Future<void> editWith(BuildContext context, String path) async {
+  // The editors are read before the sheet opens, so it opens at its final
+  // size. Fetching them inside the sheet made it open small, jump tall with a
+  // spinner and shrink again as the apps arrived.
+  List<EditorApp>? apps;
+  try {
+    apps = await photoEditors().timeout(const Duration(milliseconds: 900));
+  } catch (_) {}
+  if (!context.mounted) return;
   final choice = await showGlassSheet<String>(
     context: context,
     backgroundColor: Colors.transparent,
     elevation: 0,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (ctx) => const _EditWithSheet(),
+    builder: (ctx) => _EditWithSheet(apps: apps),
   );
   if (choice == null || !context.mounted) return;
   if (choice == _ownEditor) {
@@ -96,8 +104,29 @@ Future<void> editWith(BuildContext context, String path) async {
 /// The "Edit with" sheet: glass, the app's own editor first and marked as the
 /// one to pick, then the phone's editors on a strict four-across grid, then
 /// "Other apps..." pinned at the bottom.
-class _EditWithSheet extends StatelessWidget {
-  const _EditWithSheet();
+class _EditWithSheet extends StatefulWidget {
+  /// The phone's editors when they were ready before the sheet opened.
+  final List<EditorApp>? apps;
+  const _EditWithSheet({this.apps});
+
+  @override
+  State<_EditWithSheet> createState() => _EditWithSheetState();
+}
+
+class _EditWithSheetState extends State<_EditWithSheet> {
+  late List<EditorApp>? _apps = widget.apps;
+
+  @override
+  void initState() {
+    super.initState();
+    // Asked once, never again on a rebuild: a fresh request on every frame
+    // of the opening animation is what made the sheet jump.
+    if (_apps == null) {
+      photoEditors().then((list) {
+        if (mounted) setState(() => _apps = list);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -109,10 +138,9 @@ class _EditWithSheet extends StatelessWidget {
         child: ConstrainedBox(
           constraints:
               BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.72),
-          child: FutureBuilder<List<EditorApp>>(
-            future: photoEditors(),
-            builder: (ctx, snap) {
-              final list = snap.data;
+          child: Builder(
+            builder: (ctx) {
+              final list = _apps;
               final tiles = [
                 for (final a in list ?? const <EditorApp>[])
                   IconTile(
@@ -1542,6 +1570,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
       }
     });
     if (_photos.isNotEmpty) activityProfile.record('Photos', baseName(_photos[_index].path), opened: true);
+    // Read the phone's editors now, so "Edit with" opens at once.
+    photoEditors();
   }
 
   TransformationController _zoomFor(String path) =>
