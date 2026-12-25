@@ -35,12 +35,12 @@ class FileCopier {
         const val READ_RETRIES = 4
 
         /**
-         * On a USB drive or memory card the written bytes are pushed out to the
-         * drive every this many bytes, from the writing thread so reading goes on. Without it Android keeps them in memory,
-         * the count reached 100% long before the drive had them, and the last
-         * step sat at "0 B/s" for a minute while a whole gigabyte was written.
+         * Never sync in the middle of a file. A sync every 64 MB held the copy
+         * up for half a minute each time on a flash drive (it rewrites the
+         * drive's file table and empties the drive's own cache), so a move
+         * crawled at about 1.5 MB/s. Android writes to the drive on its own
+         * while the copy goes on; the count follows it with [pendingBytes].
          */
-        const val SYNC_EVERY = 64L * 1024 * 1024
 
         /** Bytes read or written at a time. */
         const val BUFFER = 4 * 1024 * 1024
@@ -64,7 +64,7 @@ class FileCopier {
                 val durable = call.argument<Boolean>("durable") ?: false
                 pool.execute { copy(id, File(src), File(dst), durable, result) }
             }
-            "progress" -> result.success(copied[id] ?: 0L)
+            "progress" -> result.success(honest(id))
             "flush" -> pool.execute {
                 syncDrives()
                 main.post { result.success(true) }
@@ -89,13 +89,20 @@ class FileCopier {
         var problem: String? = null
         var cancelled = false
         val removable = !dst.absolutePath.startsWith("/storage/emulated/")
+        if (removable) {
+            toDrive.add(id)
+            // What was already waiting to be written before this copy (other
+            // apps, the last file) is not this copy's.
+            pendingAt = 0L
+            baseline[id] = pendingBytes() ?: 0L
+        }
         try {
             FileOutputStream(dst).use { output ->
                 val size = src.length()
                 cancelled = if (size <= BUFFER) {
                     copySmall(id, src, output)
                 } else {
-                    copyPiped(id, src, output, removable)
+                    copyPiped(id, src, output)
                 }
                 // A small file on a drive is left to the one sync at the end of
                 // the job (see scheduleDriveSync): a sync after every photo made
@@ -120,6 +127,9 @@ class FileCopier {
         }
         if (removable && !cancelled && problem == null) scheduleDriveSync()
         copied.remove(id)
+        shown.remove(id)
+        baseline.remove(id)
+        toDrive.remove(id)
         stopped.remove(id)
         main.post {
             when {
@@ -150,10 +160,9 @@ class FileCopier {
 
     /**
      * A big file: one thread reads from the source while this one writes, so
-     * the drive is never left waiting for a read, nor a read for a write. On a
-     * drive or card the bytes are synced every SYNC_EVERY as they go.
+     * the drive is never left waiting for a read, nor a read for a write.
      */
-    private fun copyPiped(id: String, src: File, output: FileOutputStream, removable: Boolean): Boolean {
+    private fun copyPiped(id: String, src: File, output: FileOutputStream): Boolean {
         val free = ArrayBlockingQueue<ByteArray>(PIPE_BUFFERS)
         repeat(PIPE_BUFFERS) { free.add(ByteArray(BUFFER)) }
         val full = ArrayBlockingQueue<Chunk>(PIPE_BUFFERS + 1)
@@ -188,7 +197,6 @@ class FileCopier {
             }
         })
         var total = 0L
-        var sinceSync = 0L
         try {
             while (true) {
                 val chunk = full.take()
@@ -197,13 +205,6 @@ class FileCopier {
                 free.offer(chunk.buf)
                 total += chunk.n
                 copied[id] = total
-                if (removable) {
-                    sinceSync += chunk.n
-                    if (sinceSync >= SYNC_EVERY) {
-                        try { output.fd.sync() } catch (_: Throwable) {}
-                        sinceSync = 0
-                    }
-                }
             }
         } catch (e: Throwable) {
             abort.set(true)
@@ -247,6 +248,46 @@ class FileCopier {
         }
     }
 
+    /** Copies going to a USB drive or card. */
+    private val toDrive = ConcurrentHashMap.newKeySet<String>()
+
+    /** Bytes waiting to be written when each copy to a drive began. */
+    private val baseline = ConcurrentHashMap<String, Long>()
+
+    /** The count last shown for each copy, so it never goes back. */
+    private val shown = ConcurrentHashMap<String, Long>()
+
+    /**
+     * Bytes really on the drive, as near as can be told: what was written,
+     * less what Android still holds in memory to write out. The bar and the
+     * speed then follow the drive, even during the last sync, instead of
+     * running to 100% and waiting there.
+     */
+    private fun honest(id: String): Long {
+        val written = copied[id] ?: return shown[id] ?: 0L
+        if (!toDrive.contains(id)) return written
+        val pending = maxOf(0L, (pendingBytes() ?: return written) - (baseline[id] ?: 0L))
+        val value = maxOf(shown[id] ?: 0L, minOf(written, written - pending))
+        shown[id] = value
+        return value
+    }
+
+    @Volatile private var pendingAt = 0L
+    @Volatile private var pendingLast: Long? = null
+
+    /** Dirty + Writeback from /proc/meminfo, in bytes; read at most every 200 ms. */
+    private fun pendingBytes(): Long? {
+        val now = System.currentTimeMillis()
+        if (now - pendingAt < 200) return pendingLast
+        pendingAt = now
+        pendingLast = try {
+            parsePending(File("/proc/meminfo").readText())
+        } catch (_: Throwable) {
+            null
+        }
+        return pendingLast
+    }
+
     private val syncLock = Object()
     @Volatile private var syncDue = 0L
 
@@ -268,4 +309,19 @@ class FileCopier {
             try { Runtime.getRuntime().exec(arrayOf("sync")).waitFor() } catch (_: Throwable) {}
         }
     }
+
+}
+
+/** Dirty + Writeback from the text of /proc/meminfo, in bytes, or null. */
+fun parsePending(meminfo: String): Long? {
+    var total = 0L
+    var found = false
+    for (line in meminfo.lineSequence()) {
+        val key = line.substringBefore(':').trim()
+        if (key != "Dirty" && key != "Writeback") continue
+        val kb = line.substringAfter(':').trim().substringBefore(' ').toLongOrNull() ?: continue
+        total += kb * 1024
+        found = true
+    }
+    return if (found) total else null
 }

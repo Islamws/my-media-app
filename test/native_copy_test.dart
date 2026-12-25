@@ -96,7 +96,12 @@ void main() {
     expect(kt, contains('READ_RETRIES'), reason: 'a dropped read is tried again');
     expect(kt, contains('input.skip('), reason: 'from the byte it stopped at');
     // A flash drive gets its bytes as the count goes, not all at the end.
-    expect(kt, contains('SYNC_EVERY = 64L * 1024 * 1024'));
+    // No sync in the middle of a file: on a flash drive each one held the
+    // copy up for half a minute. The count follows the drive through
+    // Android's own Dirty + Writeback figures instead.
+    expect(kt, isNot(contains('SYNC_EVERY')));
+    expect(kt, contains('"progress" -> result.success(honest(id))'));
+    expect(kt, contains('parsePending('));
     // Faster: 4 MB at a time, a reading and a writing thread for big files,
     // and no sync after every small file on a drive (one at the end instead).
     expect(kt, contains('BUFFER = 4 * 1024 * 1024'));
@@ -113,7 +118,6 @@ void main() {
     expect(paste, contains('await flushDrives();'));
     expect(kt, contains('!dst.absolutePath.startsWith("/storage/emulated/")'),
         reason: 'only drives and cards; the phone itself stays fast');
-    expect(RegExp(r'sinceSync >= SYNC_EVERY\)\s*\{\s*try \{ output\.fd\.sync\(\) \}').hasMatch(kt), isTrue);
   });
 
   test('a copy at 100% waiting on the drive says it is writing, not stuck', () {

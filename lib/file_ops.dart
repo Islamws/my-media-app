@@ -44,7 +44,9 @@ class TransferProgress extends ChangeNotifier {
   bool get stalled =>
       _clock.isRunning &&
       !_cancelled &&
-      DateTime.now().difference(_lastGrowth) > const Duration(seconds: 8);
+      // A flash drive can pause for some seconds while it tidies itself;
+      // only a long silence is worth a note.
+      DateTime.now().difference(_lastGrowth) > const Duration(seconds: 20);
   Duration get elapsed => _clock.elapsed;
 
   /// Every byte is sent and the drive is writing out what it still holds.
