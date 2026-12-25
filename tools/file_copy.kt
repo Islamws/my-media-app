@@ -53,6 +53,15 @@ class FileCopier {
 
         /** Buffers in flight between the reader and the writer of a big file. */
         const val PIPE_BUFFERS = 4
+
+        /**
+         * Most of Android's pending write-out subtracted from the count.
+         * Dirty + Writeback is for the whole phone and can grow to gigabytes
+         * of page cache while a copy races ahead into memory; subtracting
+         * all of it pinned the count near zero and showed speeds like
+         * 171 KB/s with hours left for a copy that was moving fine.
+         */
+        const val MAX_PENDING_SHOWN = 128L * 1024 * 1024
     }
 
     fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -131,6 +140,11 @@ class FileCopier {
             }
         } catch (e: Throwable) {
             problem = e.message ?: e.javaClass.simpleName
+            if (removable && src.length() >= 4L * 1024 * 1024 * 1024 &&
+                (problem!!.contains("No space", true) || problem!!.contains("File too large", true))) {
+                problem = "This drive cannot hold a file over 4 GB (FAT32 limit). " +
+                    "Reformat it as exFAT, or split the file."
+            }
         }
         if (cancelled || problem != null) {
             try { dst.delete() } catch (_: Throwable) {}
@@ -276,7 +290,7 @@ class FileCopier {
     private fun honest(id: String): Long {
         val written = copied[id] ?: return shown[id] ?: 0L
         if (!toDrive.contains(id)) return written
-        val pending = maxOf(0L, (pendingBytes() ?: return written) - (baseline[id] ?: 0L))
+        val pending = minOf(MAX_PENDING_SHOWN, maxOf(0L, (pendingBytes() ?: return written) - (baseline[id] ?: 0L)))
         val value = maxOf(shown[id] ?: 0L, minOf(written, written - pending))
         shown[id] = value
         return value

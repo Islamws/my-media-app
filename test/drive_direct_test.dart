@@ -22,6 +22,12 @@ void main() {
     expect(kt, contains('if (direct != null) (copied[id] ?: 0L) else dst.length()'));
     final drive = File('tools/drive_access.kt').readAsStringSync();
     expect(drive, contains('DocumentsContract.createDocument('));
+    // The mime must match the name, or the provider appends ".bin", the
+    // name check fails, and the copy silently goes the slow way.
+    expect(drive, contains('mimeFor(file.name)'));
+    expect(drive, contains('getMimeTypeFromExtension'));
+    expect(drive, contains('DocumentsContract.renameDocument('),
+        reason: 'a provider-renamed file gets its name put back');
     expect(drive, contains('takePersistableUriPermission('));
     expect(drive, contains('createOpenDocumentTreeIntent()'));
     expect(drive, contains(r'''DocumentsContract.getDocumentId(uri) != "$uuid:$rel"'''),

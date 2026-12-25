@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.storage.StorageManager
 import android.provider.DocumentsContract
+import android.webkit.MimeTypeMap
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -125,8 +126,18 @@ class DriveAccess(private val activity: Activity) {
         return try {
             val parentRel = rel.substringBeforeLast('/', "")
             val parent = DocumentsContract.buildDocumentUriUsingTree(tree, "$uuid:$parentRel")
-            val uri = DocumentsContract.createDocument(cr, parent, "application/octet-stream", file.name)
+            // The mime must match the name: with "application/octet-stream"
+            // Android's provider appends ".bin" (94.mp4 becomes 94.mp4.bin),
+            // the name check below then failed and every copy silently fell
+            // back to the slow layer this path exists to skip.
+            var uri = DocumentsContract.createDocument(cr, parent, mimeFor(file.name), file.name)
                 ?: return null
+            if (DocumentsContract.getDocumentId(uri) != "$uuid:$rel") {
+                // Renamed by the provider: try to put the name back.
+                try {
+                    DocumentsContract.renameDocument(cr, uri, file.name)?.let { uri = it }
+                } catch (_: Exception) {}
+            }
             // The provider renames a name that is taken; the copy chose a free
             // one, so anything else means it is not the file meant.
             if (DocumentsContract.getDocumentId(uri) != "$uuid:$rel") {
@@ -138,6 +149,13 @@ class DriveAccess(private val activity: Activity) {
         } catch (_: Exception) {
             null
         }
+    }
+
+    /** The mime for a file name, so the provider keeps the name as it is. */
+    private fun mimeFor(name: String): String {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+            ?: "application/octet-stream"
     }
 
     /** [file] opened straight on the drive for reading; null to go the old way. */

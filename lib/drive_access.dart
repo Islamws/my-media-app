@@ -51,9 +51,18 @@ Future<void> offerDirectDriveAccess(BuildContext context, Iterable<String> paths
         ],
       ),
     );
-    if (yes != true) continue;
+    if (yes != true) {
+      // Declined for now, not forever: offer again on the next paste
+      // instead of silently copying the slow way for the rest of the run.
+      _askedThisRun.remove(id);
+      continue;
+    }
     try {
-      await _channel.invokeMethod<bool>('ask', {'path': root});
-    } catch (_) {}
+      final granted =
+          await _channel.invokeMethod<bool>('ask', {'path': root}) ?? false;
+      if (!granted) _askedThisRun.remove(id);
+    } catch (_) {
+      _askedThisRun.remove(id);
+    }
   }
 }

@@ -7,6 +7,16 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Fixed
+- Flash-drive copies crawling (171 KB/s, hours left for a 2 GB file): the
+  direct-to-drive path created files as "application/octet-stream", so
+  Android renamed them with a ".bin" suffix, the name check failed, and
+  every copy silently fell back to the slow layer. It now creates with the
+  file's real type and puts a provider-renamed name back. The progress
+  count also subtracted the phone's whole pending write-out, pinning the
+  speed near zero mid-copy; that is capped now. Copies from screens
+  without a progress window (photos, videos, songs) use Android's copier
+  instead of Dart's, which stalls on a drive, and a file over 4 GB on a
+  FAT32 drive now says why it failed.
 - YouTube Music ads and background/screen-off playback, which YouTube's
   stricter serving had broken: an ad guard now strips ad placements from
   player responses (and skips/mutes any ad that still appears), a pause

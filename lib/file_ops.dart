@@ -216,13 +216,32 @@ Future<void> _copy(String src, String target, [TransferProgress? progress, bool 
       await _copy(e.path, '$target/${baseName(e.path)}', progress, durable);
     }
   } else if (progress == null) {
-    await File(src).copy(target);
+    // Still Android's copier, never Dart's File.copy: on a flash drive the
+    // Dart copy stalls or fails outright, and screens that copy without a
+    // progress window (photos, videos, songs) were stuck with it.
+    await _copyFileNative(src, target, durable: durable);
   } else {
     await _copyFileWatched(src, target, progress, durable: durable);
   }
 }
 
 const _nativeCopy = MethodChannel('allinone/file-copy');
+
+/// One file through Android's copier with no progress window. Falls back to
+/// Dart's copy only where there is no Android side (tests).
+Future<void> _copyFileNative(String src, String target,
+    {bool durable = false}) async {
+  final id = 'c${++_copyIds}';
+  try {
+    await _nativeCopy.invokeMethod<bool>(
+        'copy', {'id': id, 'src': src, 'dst': target, 'durable': durable});
+  } on MissingPluginException {
+    await File(src).copy(target);
+  } on PlatformException catch (e) {
+    if (e.code == 'cancelled') throw const TransferCancelled();
+    throw FileSystemException(e.message ?? 'The copy failed', src);
+  }
+}
 
 /// Writes out whatever the phone still holds for a USB drive or card, so the
 /// files are really on it when the transfer window closes.
