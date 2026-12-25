@@ -402,6 +402,40 @@ class MainActivity : AudioServiceActivity() {
     private var mediaObserver: ContentObserver? = null
     private val mediaWorker = Executors.newSingleThreadExecutor()
 
+    private var volumeReceiver: android.content.BroadcastReceiver? = null
+
+    /// Tells the app the moment a flash drive or memory card is plugged in,
+    /// ejected or pulled out, so it shows up without restarting the app.
+    private fun watchVolumes(engine: FlutterEngine) {
+        val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "allinone/volumes")
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                // Android sends this as soon as the drive is mounted; the path
+                // can take a moment to be readable, so the app looks again.
+                channel.invokeMethod("changed", intent?.action)
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_MEDIA_MOUNTED)
+            addAction(Intent.ACTION_MEDIA_UNMOUNTED)
+            addAction(Intent.ACTION_MEDIA_EJECT)
+            addAction(Intent.ACTION_MEDIA_REMOVED)
+            addAction(Intent.ACTION_MEDIA_BAD_REMOVAL)
+            addDataScheme("file")
+        }
+        try {
+            volumeReceiver?.let { unregisterReceiver(it) }
+        } catch (_: Exception) {}
+        volumeReceiver = receiver
+        try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                registerReceiver(receiver, filter)
+            }
+        } catch (_: Exception) {}
+    }
+
     private fun watchMedia(engine: FlutterEngine) {
         val channel = MethodChannel(engine.dartExecutor.binaryMessenger, "allinone/media-changes")
         mediaChanges = channel
@@ -470,6 +504,8 @@ class MainActivity : AudioServiceActivity() {
     override fun onDestroy() {
         worker.execute { musicEq?.release(); musicEq = null; eqSession = 0 }
         mediaWorker.shutdown()
+        try { volumeReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) {}
+        volumeReceiver = null
         super.onDestroy()
     }
 
@@ -789,6 +825,7 @@ __OPEN_WITH_MIMES__
         super.configureFlutterEngine(flutterEngine)
         createMusicChannel()
         watchMedia(flutterEngine)
+        watchVolumes(flutterEngine)
         openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/open-with")
         openChannel?.setMethodCallHandler { call, result ->
             if (call.method == "openChooser") {

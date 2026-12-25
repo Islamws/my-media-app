@@ -183,6 +183,8 @@ jobs:
         run: flutter test test/files_look_test.dart
       - name: Wi-Fi transfer
         run: flutter test test/wifi_transfer_test.dart
+      - name: A flash drive shows up at once
+        run: flutter test test/usb_live_test.dart
       - name: A music folder opens at its top
         run: flutter test test/music_folder_top_test.dart
       - name: Edit with opens at its size

@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 /// The phone's own storage.
@@ -110,3 +113,71 @@ String folderLabel(String path) {
   final name = path.substring(path.lastIndexOf('/') + 1);
   return sdRootOf(path) == null ? name : '$name (SD)';
 }
+
+/// Goes up by one every time a flash drive or memory card comes or goes, so
+/// screens showing the drives can look again.
+final ValueNotifier<int> storageRootsChanged = ValueNotifier(0);
+
+/// Watches for drives while the app is open: Android's "mounted / removed"
+/// message, plus a light look at /storage every few seconds as a fallback
+/// (some phones mount a flash drive without sending the message to apps).
+class VolumeWatcher with WidgetsBindingObserver {
+  static const _channel = MethodChannel('allinone/volumes');
+  Timer? _poll;
+  String _seen = '';
+  bool _resumed = true;
+
+  void start() {
+    WidgetsBinding.instance.addObserver(this);
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'changed') {
+        // The path is readable a moment after the message, so look twice.
+        await check(force: true);
+        Future<void>.delayed(const Duration(milliseconds: 1500), () => check(force: true));
+      }
+    });
+    _seen = storageListing();
+    _poll = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (_resumed) check();
+    });
+  }
+
+  void dispose() {
+    _poll?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _channel.setMethodCallHandler(null);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _resumed = state == AppLifecycleState.resumed;
+  }
+
+  /// Looks again when /storage changed (or always, with [force]) and tells
+  /// the screens when the list of drives is not what it was.
+  Future<void> check({bool force = false}) async {
+    final now = storageListing();
+    if (!force && now == _seen) return;
+    _seen = now;
+    final before = sdRoots.join('|');
+    await refreshStorageRoots();
+    if (sdRoots.join('|') != before) storageRootsChanged.value++;
+  }
+}
+
+/// The folders under /storage, as one string to compare: cheap enough to
+/// read every few seconds.
+@visibleForTesting
+String storageListing([String dir = '/storage']) {
+  try {
+    final names = [
+      for (final e in Directory(dir).listSync(followLinks: false))
+        if (Directory(e.path).existsSync()) e.path,
+    ]..sort();
+    return names.join('|');
+  } catch (_) {
+    return '';
+  }
+}
+
+final volumeWatcher = VolumeWatcher();
