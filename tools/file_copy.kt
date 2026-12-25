@@ -30,6 +30,12 @@ class FileCopier {
     private val copied = ConcurrentHashMap<String, Long>()
     private val stopped = ConcurrentHashMap.newKeySet<String>()
 
+    /** Opens a new file straight on a drive (see DriveAccess); null for the usual way. */
+    var outputFor: (File) -> FileOutputStream? = { null }
+
+    /** Opens a file on a drive straight for reading; null for the usual way. */
+    var inputFor: (File) -> FileInputStream? = { null }
+
     private companion object {
         /** Times a failed read is tried again before the copy gives up. */
         const val READ_RETRIES = 4
@@ -97,7 +103,8 @@ class FileCopier {
             baseline[id] = pendingBytes() ?: 0L
         }
         try {
-            FileOutputStream(dst).use { output ->
+            val direct = outputFor(dst)
+            (direct ?: FileOutputStream(dst)).use { output ->
                 val size = src.length()
                 cancelled = if (size <= BUFFER) {
                     copySmall(id, src, output)
@@ -115,8 +122,11 @@ class FileCopier {
             }
             if (!cancelled) {
                 try { dst.setLastModified(src.lastModified()) } catch (_: Throwable) {}
-                if (src.length() > 0 && dst.length() != src.length()) {
-                    problem = "only ${dst.length()} of ${src.length()} bytes arrived"
+                // Counted as written: a file made the direct way may not show
+                // its size through the usual path for a moment.
+                val arrived = if (direct != null) (copied[id] ?: 0L) else dst.length()
+                if (src.length() > 0 && arrived != src.length()) {
+                    problem = "only $arrived of ${src.length()} bytes arrived"
                 }
             }
         } catch (e: Throwable) {
@@ -225,7 +235,7 @@ class FileCopier {
         var failures = 0
         while (true) {
             try {
-                return FileInputStream(src).use { input ->
+                return (inputFor(src) ?: FileInputStream(src)).use { input ->
                     var skip = done()
                     while (skip > 0) {
                         val s = input.skip(skip)

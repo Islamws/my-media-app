@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 
+import 'drive_access.dart';
 import 'file_ops.dart'
     show TransferCancelled, TransferProgress, copyInto, flushDrives, isInside, moveInto, sizeOf, uniquePath;
 import 'library.dart' show baseName;
@@ -129,8 +130,12 @@ Future<PasteReport> pasteClipboardInto(
 }
 
 /// Pastes behind the transfer window: size, percent, speed, time left, Stop.
-Future<PasteReport> pasteWithProgress(BuildContext context, String destDir) {
+Future<PasteReport> pasteWithProgress(BuildContext context, String destDir) async {
   final clip = fileClipboard.value;
+  // A copy to or from a USB drive goes faster once Mediora may open the
+  // drive directly; offered once per drive.
+  await offerDirectDriveAccess(context, [destDir, ...?clip?.paths]);
+  if (!context.mounted) return PasteReport();
   final progress = TransferProgress(move: clip?.cut ?? false);
   return TransferWindow.run(
     context,

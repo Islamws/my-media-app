@@ -1,0 +1,37 @@
+import 'dart:io';
+
+import 'package:all_in_one/drive_access.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Copies to and from a USB drive open the drive's files directly once he
+/// allowed it, skipping the slow layer Android puts in between.
+void main() {
+  test('a path on a drive is told from one on the phone', () {
+    expect(driveOf('/storage/1A2B-3C4D/Movies/a.mp4'), '1A2B-3C4D');
+    expect(driveOf('/storage/1A2B-3C4D'), '1A2B-3C4D');
+    expect(driveOf('/storage/emulated/0/Movies'), isNull);
+    expect(driveOf('/storage/self/primary'), isNull);
+    expect(driveOf('/data/x'), isNull);
+  });
+
+  test('the copier opens drive files the direct way, and the old way otherwise', () {
+    final kt = File('tools/file_copy.kt').readAsStringSync();
+    expect(kt, contains('val direct = outputFor(dst)'));
+    expect(kt, contains('(direct ?: FileOutputStream(dst)).use'));
+    expect(kt, contains('(inputFor(src) ?: FileInputStream(src)).use'));
+    expect(kt, contains('if (direct != null) (copied[id] ?: 0L) else dst.length()'));
+    final drive = File('tools/drive_access.kt').readAsStringSync();
+    expect(drive, contains('DocumentsContract.createDocument('));
+    expect(drive, contains('takePersistableUriPermission('));
+    expect(drive, contains('createOpenDocumentTreeIntent()'));
+    expect(drive, contains(r'''DocumentsContract.getDocumentId(uri) != "$uuid:$rel"'''),
+        reason: 'a renamed file is not the one meant; it falls back');
+    final patch = File('tools/patch_android.py').readAsStringSync();
+    expect(patch, contains("'drive_access.kt'"));
+    expect(patch, contains('fileCopier.outputFor = { drive.openOutput(it) }'));
+    expect(patch, contains('"allinone/drive-access"'));
+    expect(patch, contains('driveAccess?.onResult(requestCode, resultCode, data)'));
+    final paste = File('lib/file_clipboard.dart').readAsStringSync();
+    expect(paste, contains('await offerDirectDriveAccess(context, [destDir, ...?clip?.paths]);'));
+  });
+}
