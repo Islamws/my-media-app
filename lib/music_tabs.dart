@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// One section of the Music screen. The user picks which ones appear from the
 /// ⋮ menu in the top bar; one alone means no tab bar at all.
@@ -244,13 +245,12 @@ void showMusicTabsSheet(BuildContext context) {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Text('Music tabs', style: t.titleLarge),
+                  child: Text(tr('Music tabs'), style: t.titleLarge),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(
-                    'Pick what shows inside Music. With one tab only, the bar '
-                    'stays hidden and the screen looks as it does now.',
+                  child: Text(tr('Pick what shows inside Music. With one tab only, the bar '
+                    'stays hidden and the screen looks as it does now.'),
                     style: t.bodySmall,
                   ),
                 ),
@@ -264,7 +264,7 @@ void showMusicTabsSheet(BuildContext context) {
                     secondary: Icon(tab.icon),
                     title: Text(tab.label),
                     subtitle: only && musicTabs.isOn(tab)
-                        ? const Text('At least one tab stays on')
+                        ? Text(tr('At least one tab stays on'))
                         : null,
                     controlAffinity: ListTileControlAffinity.trailing,
                   ),

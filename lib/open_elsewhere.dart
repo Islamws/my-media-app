@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'app_language.dart' show tr;
 
 /// The result of handing a file to another app, in the shape the app already
 /// uses so a screen does not care which route did the work.
@@ -54,8 +55,8 @@ Future<OpenOutcome> openAnyFile(String path) async {
         'openChooser', {'path': path, 'mime': mimeForPath(path)});
     return OpenOutcome.ok;
   } on MissingPluginException {
-    return const OpenOutcome(
-        done: false, message: 'This build cannot hand files to another app');
+    return OpenOutcome(
+        done: false, message: tr('This build cannot hand files to another app'));
   } on PlatformException catch (e) {
     if (e.code == 'missing') return OpenOutcome.nothingToOpen;
     return OpenOutcome(done: false, message: e.message ?? "Couldn't open it");

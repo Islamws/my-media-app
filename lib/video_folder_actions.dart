@@ -19,6 +19,7 @@ import 'video_page.dart' show videoLibrary;
 import 'video_player_page.dart';
 import 'video_watch_store.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -158,7 +159,7 @@ Future<void> _rename(BuildContext context, String dir, void Function(String?)? o
 Future<void> _copyOrMove(BuildContext context, String src,
     {required bool move, void Function(String?)? onChanged}) async {
   final dest = await Navigator.of(context).push<String>(MaterialPageRoute(
-    builder: (_) => FolderPickerPage(start: _parent(src), action: 'Paste here'),
+    builder: (_) => FolderPickerPage(start: _parent(src), action: tr('Paste here')),
   ));
   if (dest == null || !context.mounted) return;
   if (isInside(dest, src)) {
@@ -209,16 +210,16 @@ Future<void> _details(BuildContext context, String dir, int count, Future<(int, 
       content: FutureBuilder<(int, int)>(
         future: sizeF,
         builder: (_, s) => Column(mainAxisSize: MainAxisSize.min, children: [
-          row('Size', s.hasData ? '${niceSize(s.data!.$1)}  (${s.data!.$1} bytes)' : 'Measuring…'),
-          row('Videos', '$count'),
-          row('All files', s.hasData ? '${s.data!.$2}' : '…'),
+          row(tr('Size'), s.hasData ? '${niceSize(s.data!.$1)}  (${s.data!.$1} bytes)' : 'Measuring…'),
+          row(tr('Videos'), '$count'),
+          row(tr('All files'), s.hasData ? '${s.data!.$2}' : '…'),
           if (newest != null)
-            row('Newest',
+            row(tr('Newest'),
                 '${newest.year}-${two(newest.month)}-${two(newest.day)} ${two(newest.hour)}:${two(newest.minute)}'),
-          row('Location', dir),
+          row(tr('Location'), dir),
         ]),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
 }
@@ -505,24 +506,24 @@ Future<void> videoDetails(BuildContext context, List<String> paths) async {
       title: Text(one ? baseName(paths.first) : '${paths.length} videos',
           maxLines: 2, overflow: TextOverflow.ellipsis),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
-        row('Size', '${niceSize(total)}  ($total bytes)'),
+        row(tr('Size'), '${niceSize(total)}  ($total bytes)'),
         if (one)
           FutureBuilder<MediaInfo>(
             future: infoF,
             builder: (_, s) {
               final i = s.data;
-              if (i == null) return row('Length', '…');
+              if (i == null) return row(tr('Length'), '…');
               return Column(children: [
-                row('Length', fmtMs(i.durationMs)),
-                if (i.width > 0) row('Resolution', '${i.width} × ${i.height}'),
+                row(tr('Length'), fmtMs(i.durationMs)),
+                if (i.width > 0) row(tr('Resolution'), '${i.width} × ${i.height}'),
               ]);
             },
           ),
         if (one && date != null)
-          row('Modified', '${date.year}-${two(date.month)}-${two(date.day)} ${two(date.hour)}:${two(date.minute)}'),
-        if (one) row('Location', paths.first),
+          row(tr('Modified'), '${date.year}-${two(date.month)}-${two(date.day)} ${two(date.hour)}:${two(date.minute)}'),
+        if (one) row(tr('Location'), paths.first),
       ]),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
 }

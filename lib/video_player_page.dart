@@ -14,6 +14,7 @@ import 'video_bookmarks.dart';
 import 'activity_profile.dart';
 import 'diagnostics.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -467,13 +468,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     setState(() {
       if (_fit == BoxFit.contain) {
         _fit = BoxFit.cover;
-        _flash('Fill');
+        _flash(tr('Fill'));
       } else if (_fit == BoxFit.cover) {
         _fit = BoxFit.fill;
-        _flash('Stretch');
+        _flash(tr('Stretch'));
       } else {
         _fit = BoxFit.contain;
-        _flash('Fit');
+        _flash(tr('Fit'));
       }
     });
   }
@@ -546,10 +547,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         }
         return SafeArea(child: ListView(shrinkWrap: true, 
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
-            Text('Subtitles', style: Theme.of(ctx).textTheme.titleLarge),
+            Text(tr('Subtitles'), style: Theme.of(ctx).textTheme.titleLarge),
             DropdownButtonFormField<String>(
               initialValue: available.any((t) => t.id == primary) ? primary : null,
-              decoration: const InputDecoration(labelText: 'Primary track'),
+              decoration: InputDecoration(labelText: tr('Primary track')),
               items: [for (final t in available) DropdownMenuItem(value: t.id, child: Text(_label(t.id,t.title,t.language)))],
               onChanged: (id) async {
                 if (id == null || generation != _openGen) return;
@@ -560,8 +561,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
             DropdownButtonFormField<String>(key: ValueKey('secondary $_secondary'),
               initialValue: extra.any((t) => t.id == _secondary) ? _secondary : 'no',
-              decoration: const InputDecoration(labelText: 'Second track'),
-              items: [const DropdownMenuItem(value: 'no', child: Text('Off')),
+              decoration: InputDecoration(labelText: tr('Second track')),
+              items: [DropdownMenuItem(value: 'no', child: Text(tr('Off'))),
                 for (final t in extra) DropdownMenuItem(value: t.id, child: Text(_label(t.id,t.title,t.language)))],
               onChanged: (id) async {
                 if (id == null || generation != _openGen) return;
@@ -570,15 +571,15 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               },
             ),
             const SizedBox(height: 12),
-            Text('Text size (${_subSize.round()})'),
+            Text(tr('Text size (${_subSize.round()})')),
             Slider(min: 12, max: 42, value: _subSize, onChanged: (x) => apply(() => _subSize = x)),
-            const Text('Primary vertical position'),
+            Text(tr('Primary vertical position')),
             Slider(min: 0.08, max: 0.91, value: _primaryY, onChanged: (x) => apply(() => _primaryY = x)),
             if (_secondary != 'no') ...[
-              const Text('Second track vertical position'),
+              Text(tr('Second track vertical position')),
               Slider(min: 0.08, max: 0.91, value: _secondaryY, onChanged: (x) => apply(() => _secondaryY = x)),
             ],
-            Text('Subtitle delay (${_subDelay.toStringAsFixed(1)} s)'),
+            Text(tr('Subtitle delay (${_subDelay.toStringAsFixed(1)} s)')),
             Slider(min: -5, max: 5, divisions: 100, value: _subDelay, onChanged: (x) {
               apply(() => _subDelay = x);
               final native = _vp.platform;
@@ -587,16 +588,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 native.setProperty('secondary-sub-delay', x.toStringAsFixed(1));
               }
             }),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Dark background'),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Dark background')),
               value: _subBackground, onChanged: (x) => apply(() => _subBackground = x)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Bold text'),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: Text(tr('Bold text')),
               value: _subBold, onChanged: (x) => apply(() => _subBold = x)),
             Wrap(spacing: 8, children: [
               for (final (label,color) in [('White',Colors.white),('Yellow',Colors.yellowAccent),('Cyan',Colors.cyanAccent)])
                 ChoiceChip(label: Text(label), selected: _subColor == color, onSelected: (_) => apply(() => _subColor = color)),
             ]),
             const SizedBox(height: 8),
-            const Text('These style controls apply to text subtitles. Image-based tracks may not display.'),
+            Text(tr('These style controls apply to text subtitles. Image-based tracks may not display.')),
           ],
         ));
       }),
@@ -668,24 +669,24 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         ListTile point(VideoPoint p, {bool user = false}) => ListTile(
           leading: Icon(user ? Icons.bookmark : Icons.list_alt), title: Text(p.name),
           subtitle: Text(_fmt(Duration(milliseconds: p.ms))),
-          trailing: user ? IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Remove bookmark',
+          trailing: user ? IconButton(icon: const Icon(Icons.delete_outline), tooltip: tr('Remove bookmark'),
             onPressed: () { videoBookmarks.remove(key,p); update(() {}); }) : null,
           onTap: () { if (generation == _openGen) _userSeek(Duration(milliseconds: p.ms)); Navigator.pop(ctx); },
         );
         return SafeArea(child: ListView(shrinkWrap: true, children: [
-          const ListTile(title: Text('Chapters & bookmarks')),
-          ListTile(leading: const Icon(Icons.bookmark_add_outlined), title: const Text('Bookmark current position'),
+          ListTile(title: Text(tr('Chapters & bookmarks'))),
+          ListTile(leading: const Icon(Icons.bookmark_add_outlined), title: Text(tr('Bookmark current position')),
             onTap: () async {
               final ms = _vp.state.position.inMilliseconds;
               final title = await showDialog<String>(context: ctx, builder: (context) => _BookmarkNameDialog(ms: ms));
               if (!ctx.mounted || title == null || generation != _openGen) return;
               videoBookmarks.add(key, (name: title, ms: ms)); update(() {});
             }),
-          const ListTile(title: Text('Chapters')),
-          if (chapters.isEmpty) const ListTile(title: Text('This video has no embedded chapters.')),
+          ListTile(title: Text(tr('Chapters'))),
+          if (chapters.isEmpty) ListTile(title: Text(tr('This video has no embedded chapters.'))),
           for (final p in chapters) point(p),
-          const ListTile(title: Text('Saved bookmarks')),
-          if (videoBookmarks.of(key).isEmpty) const ListTile(title: Text('No bookmarks yet.')),
+          ListTile(title: Text(tr('Saved bookmarks'))),
+          if (videoBookmarks.of(key).isEmpty) ListTile(title: Text(tr('No bookmarks yet.'))),
           for (final p in videoBookmarks.of(key)) point(p, user: true),
         ]));
       }));
@@ -1019,7 +1020,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_back, color: white, size: 30),
-                  tooltip: 'Back',
+                  tooltip: tr('Back'),
                   onPressed: () => Navigator.of(context).pop(),
                 ),
                 // The four icons and the menu need their room. On a narrow
@@ -1044,7 +1045,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 _barIcon(Icons.aspect_ratio, 'Fit to screen', _cycleFit),
                 _barIcon(Icons.subtitles, 'Subtitles', _pickSubtitle),
                 GlassMenuButton<String>(
-                  tooltip: 'More',
+                  tooltip: tr('More'),
                   icon: const Icon(Icons.more_vert, color: white),
                   onSelected: (v) {
                     switch (v) {
@@ -1071,17 +1072,17 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         value: 'points',
                         child: ListTile(
                             leading: Icon(Icons.bookmarks_outlined),
-                            title: Text('Chapters & bookmarks'))),
+                            title: Text(tr('Chapters & bookmarks')))),
                     PopupMenuItem(
                         value: 'audio',
                         child: ListTile(
                             leading: Icon(Icons.audiotrack),
-                            title: Text('Audio track'))),
+                            title: Text(tr('Audio track')))),
                     PopupMenuItem(
                         value: 'speed',
                         child: ListTile(
                             leading: Icon(Icons.speed),
-                            title: Text('Playback speed'))),
+                            title: Text(tr('Playback speed')))),
                   ],
                 ),
               ],
@@ -1211,10 +1212,10 @@ class _BookmarkNameDialogState extends State<_BookmarkNameDialog> {
   void dispose() { _name.dispose(); super.dispose(); }
   void _save() { final name = _name.text.trim(); if (name.isNotEmpty) Navigator.pop(context,name); }
   @override
-  Widget build(BuildContext context) => AlertDialog(title: const Text('Name bookmark'),
+  Widget build(BuildContext context) => AlertDialog(title: Text(tr('Name bookmark')),
     content: TextField(controller: _name, autofocus: true, maxLength: 80, onSubmitted: (_) => _save()),
-    actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _save, child: const Text('Save'))]);
+    actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
+      FilledButton(onPressed: _save, child: Text(tr('Save')))]);
 }
 
 /// What a double tap does. A zoomed picture resets; everywhere else the

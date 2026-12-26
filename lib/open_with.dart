@@ -13,6 +13,7 @@ import 'pdf_reader_page.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage;
 import 'storage_roots.dart' show internalRoot;
 import 'video_player_page.dart';
+import 'app_language.dart' show tr;
 
 /// Serializes incoming opens and keeps temporary files alive while in use.
 class OpenWith extends StatefulWidget {
@@ -123,22 +124,22 @@ class _OpenWithState extends State<OpenWith> {
 
   Future<void> _extract(String path) async {
     if (!canExtract(path)) {
-      _message('This archive format is not supported');
+      _message(tr('This archive format is not supported'));
       return;
     }
     final stem = archiveStem(baseName(path));
     final accept = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.unarchive_outlined),
-      title: const Text('Extract'),
-      content: Text('Extract "${baseName(path)}" to Downloads/$stem?'),
+      title: Text(tr('Extract')),
+      content: Text(tr('Extract "${baseName(path)}" to Downloads/$stem?')),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Extract')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Extract'))),
       ],
     ));
     if (accept != true || !mounted) return;
     if (await Permission.manageExternalStorage.request() != PermissionStatus.granted) {
-      if (mounted) _message('Allow access to all files to extract to Downloads');
+      if (mounted) _message(tr('Allow access to all files to extract to Downloads'));
       return;
     }
     if (!mounted) return;
@@ -167,8 +168,8 @@ class _OpenWithState extends State<OpenWith> {
           content: TextField(controller: controller, autofocus: true, obscureText: true,
             onSubmitted: (value) => Navigator.pop(ctx, value)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Extract')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: Text(tr('Extract'))),
           ],
         ));
       } finally {

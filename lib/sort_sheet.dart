@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'sort_order.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// The one sort question, asked the same way in every grid. [asMenu] asks it as
 /// a menu gathered in the middle of the screen, the way Photos asks it.
@@ -22,7 +23,7 @@ Future<SortOrder?> showSortSheet(
   if (asMenu) {
     return showGlassMenu<SortOrder>(
       context: context,
-      title: 'Sort',
+      title: tr('Sort'),
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -49,7 +50,7 @@ Future<SortOrder?> showSortSheet(
               child: Row(children: [
                 Icon(Icons.sort, size: 20, color: scheme.primary),
                 const SizedBox(width: 10),
-                const Text('Sort by',
+                Text(tr('Sort by'),
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               ]),
             ),

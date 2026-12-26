@@ -9,6 +9,7 @@ import 'library.dart' show baseName;
 import 'pdf_images.dart';
 import 'pdf_positions.dart';
 import 'photos_model.dart' show photoLibrary;
+import 'app_language.dart' show tr;
 
 /// Reading a PDF inside Mediora: pages drawn sharp, pinch to zoom, swipe
 /// between pages, a page count he can jump from, night mode, and the place he
@@ -176,20 +177,20 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
     final page = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Go to page (1 - $_count)'),
+        title: Text(tr('Go to page (1 - $_count)')),
         content: TextField(
           controller: controller,
           autofocus: true,
           keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Page'),
+          decoration: InputDecoration(labelText: tr('Page')),
           onSubmitted: (v) => Navigator.pop(ctx, int.tryParse(v)),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, int.tryParse(controller.text)),
-            child: const Text('Go'),
+            child: Text(tr('Go')),
           ),
         ],
       ),
@@ -207,14 +208,14 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
             leading: const Icon(Icons.image_outlined),
-            title: const Text('This page'),
-            subtitle: Text('Page $_page as a picture'),
+            title: Text(tr('This page')),
+            subtitle: Text(tr('Page $_page as a picture')),
             onTap: () => Navigator.pop(ctx, false),
           ),
           ListTile(
             leading: const Icon(Icons.collections_outlined),
-            title: Text('All pages ($_count)'),
-            subtitle: const Text('Every page, in order'),
+            title: Text(tr('All pages ($_count)')),
+            subtitle: Text(tr('Every page, in order')),
             onTap: () => Navigator.pop(ctx, true),
           ),
           const SizedBox(height: 8),
@@ -256,9 +257,9 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
       }
       if (!mounted) return;
       if (files.isEmpty) {
-        _say('Nothing was saved');
+        _say(tr('Nothing was saved'));
       } else if (files.length == 1) {
-        _say('Saved to Photos ▸ Mediora PDFs');
+        _say(tr('Saved to Photos ▸ Mediora PDFs'));
       } else {
         _say('Saved ${files.length} pages to Photos ▸ Mediora PDFs');
       }
@@ -295,7 +296,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
           children: [
             Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
             if (_count > 0)
-              Text('Page $_page of $_count', style: textTheme.bodySmall),
+              Text(tr('Page $_page of $_count'), style: textTheme.bodySmall),
           ],
         ),
         actions: [
@@ -314,7 +315,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
             },
           ),
           IconButton(
-            tooltip: 'Save as pictures',
+            tooltip: tr('Save as pictures'),
             icon: const Icon(Icons.image_outlined),
             onPressed: _count == 0 ? null : _askSaveAsImages,
           ),
@@ -337,7 +338,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
             const Icon(Icons.picture_as_pdf_outlined,
                 size: 44, color: Colors.white70),
             const SizedBox(height: 12),
-            const Text("This PDF won't open",
+            Text(tr("This PDF won't open"),
                 style: TextStyle(color: Colors.white, fontSize: 16)),
             const SizedBox(height: 6),
             Text(name,
@@ -346,7 +347,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: const Text('Close'),
+              child: Text(tr('Close')),
             ),
           ]),
         ),
@@ -400,7 +401,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
             child: CircularProgressIndicator(strokeWidth: 2),
           ),
           const SizedBox(height: 10),
-          Text('Page $page',
+          Text(tr('Page $page'),
               style: const TextStyle(color: Colors.white54, fontSize: 12)),
         ]),
       );
@@ -438,7 +439,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
               job.cancelled = true;
               setState(() {});
             },
-            child: const Text('Stop'),
+            child: Text(tr('Stop')),
           ),
         ]),
       ),

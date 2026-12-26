@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'library.dart';
 import 'photos_page.dart' show photoLibrary, PhotoFolder, albumPrefs;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -36,18 +37,18 @@ Future<(Uint8List?, bool remove)> pickCover(BuildContext context,
           const Divider(height: 8),
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose from the phone'),
+            title: Text(tr('Choose from the phone')),
             onTap: () => Navigator.pop(ctx, 'phone'),
           ),
           ListTile(
             leading: const Icon(Icons.travel_explore),
-            title: const Text('Search the internet'),
+            title: Text(tr('Search the internet')),
             onTap: () => Navigator.pop(ctx, 'web'),
           ),
           if (canRemove)
             ListTile(
               leading: const Icon(Icons.hide_image_outlined),
-              title: const Text('Remove the cover I added'),
+              title: Text(tr('Remove the cover I added')),
               onTap: () => Navigator.pop(ctx, 'remove'),
             ),
         ],
@@ -109,7 +110,7 @@ Future<void> changeFolderCover(BuildContext context, String name, List<Track> so
   ].join(' ');
   final (bytes, remove) = await pickCover(
     context,
-    title: 'Cover for the whole folder',
+    title: tr('Cover for the whole folder'),
     subtitle: '$name · ${songs.length} songs',
     cover: songs.first.cover,
     query: query,
@@ -134,7 +135,7 @@ Future<void> changeFolderCover(BuildContext context, String name, List<Track> so
           builder: (_, n, __) => Row(children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 20),
-            Expanded(child: Text('Adding the cover… $n / ${songs.length}')),
+            Expanded(child: Text(tr('Adding the cover… $n / ${songs.length}'))),
           ]),
         ),
       ),
@@ -234,7 +235,7 @@ class _PhonePhotoPickerState extends State<PhonePhotoPicker> {
               return Center(
                 child: photoLibrary.scanning
                     ? const CircularProgressIndicator()
-                    : const Text('No photos found on the phone'),
+                    : Text(tr('No photos found on the phone')),
               );
             }
             final a = _album;
@@ -394,7 +395,7 @@ class _WebCoverSearchState extends State<WebCoverSearch> {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Cover from the internet')),
+        ],title: Text(tr('Cover from the internet'))),
       body: Column(
         children: [
           Padding(
@@ -404,7 +405,7 @@ class _WebCoverSearchState extends State<WebCoverSearch> {
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _search(),
               decoration: InputDecoration(
-                hintText: 'Song or artist name',
+                hintText: tr('Song or artist name'),
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(icon: const Icon(Icons.arrow_forward), onPressed: _search),
                 filled: true,

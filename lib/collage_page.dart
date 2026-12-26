@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'library.dart' show baseName;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 const _convert = MethodChannel('allinone/convert');
 
@@ -482,7 +483,7 @@ class _CollagePageState extends State<CollagePage> {
         _picked.remove(path);
       } else {
         if (_picked.length >= 9) {
-          _snack('A collage holds up to 9 photos');
+          _snack(tr('A collage holds up to 9 photos'));
           return;
         }
         _picked.add(path);
@@ -513,18 +514,18 @@ class _CollagePageState extends State<CollagePage> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Collage'),
+        title: Text(tr('Collage')),
         actions: [
 const ReportAction(),
           if (_picked.length >= 2)
             TextButton(
               onPressed: () => setState(() => _picking = false),
-              child: const Text('Next'),
+              child: Text(tr('Next')),
             ),
         ],
       ),
       body: widget.photos.isEmpty
-          ? const Center(child: Text('No photos on this phone yet'))
+          ? Center(child: Text(tr('No photos on this phone yet')))
           : GridView.builder(
               padding: EdgeInsets.only(
                   bottom: 90 + MediaQuery.of(context).padding.bottom),
@@ -581,13 +582,13 @@ const ReportAction(),
                     _crops.clear();
                     _load();
                   }),
-                  child: const Text('Clear'),
+                  child: Text(tr('Clear')),
                 ),
               const SizedBox(width: 8),
               FilledButton(
                 onPressed:
                     _picked.length >= 2 ? () => setState(() => _picking = false) : null,
-                child: const Text('Next'),
+                child: Text(tr('Next')),
               ),
             ],
           ),
@@ -618,12 +619,12 @@ const ReportAction(),
     final templates = _templates;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Collage'),
+        title: Text(tr('Collage')),
         actions: [
 const ReportAction(),
           IconButton(
             icon: const Icon(Icons.add_photo_alternate_outlined),
-            tooltip: 'Change photos',
+            tooltip: tr('Change photos'),
             onPressed: () => setState(() => _picking = true),
           ),
         ],
@@ -636,15 +637,15 @@ const ReportAction(),
           const SizedBox(height: 8),
           if (width > 0 && spec != null)
             SizedBox(width: width, height: width / ratio, child: _preview(spec)),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('Pinch to zoom, drag to move'),
+            child: Text(tr('Pinch to zoom, drag to move')),
           ),
           Expanded(child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             children: [
               _section(
-                'Layout',
+                tr('Layout'),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -685,7 +686,7 @@ const ReportAction(),
                 ),
               ),
               _section(
-                'Shape',
+                tr('Shape'),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -700,7 +701,7 @@ const ReportAction(),
                 ),
               ),
               _section(
-                'Size',
+                tr('Size'),
                 SegmentedButton<CollageAspect>(
                   segments: [
                     for (final a in CollageAspect.values)
@@ -715,18 +716,18 @@ const ReportAction(),
                 ),
               ),
               _section(
-                'Spacing',
+                tr('Spacing'),
                 _slider(_spacing, (v) => setState(() => _spacing = v)),
               ),
               _section(
-                'Border',
+                tr('Border'),
                 _slider(_border, (v) => setState(() => _border = v)),
               ),
               _section(
-                'Corners',
+                tr('Corners'),
                 _slider(_corner, (v) => setState(() => _corner = v)),
               ),
-              _section('Background', _backgroundRow(scheme)),
+              _section(tr('Background'), _backgroundRow(scheme)),
             ],
           )),
         ]);
@@ -825,7 +826,7 @@ const ReportAction(),
           ),
         ActionChip(
           avatar: const Icon(Icons.image_outlined, size: 18),
-          label: const Text('Photo'),
+          label: Text(tr('Photo')),
           onPressed: _pickBackgroundPhoto,
         ),
       ],

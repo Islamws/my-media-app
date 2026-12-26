@@ -10,6 +10,7 @@ import 'crop_overlay.dart';
 import 'library.dart' show baseName;
 import 'photo_editor.dart';
 import 'photo_filters.dart';
+import 'app_language.dart' show tr;
 
 const _accent = Color(0xFF00E5CC);
 
@@ -279,11 +280,11 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
     final keep = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discard your edits?'),
-        content: const Text('The original photo is unchanged.'),
+        title: Text(tr('Discard your edits?')),
+        content: Text(tr('The original photo is unchanged.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Keep editing')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Discard')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep editing'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Discard'))),
         ],
       ),
     );
@@ -336,7 +337,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               color: Colors.black.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(20),
               child: IconButton(
-                tooltip: 'Fit the picture',
+                tooltip: tr('Fit the picture'),
                 icon: const Icon(Icons.fit_screen, size: 20, color: Colors.white),
                 onPressed: () => setState(() {
                   _zoom = 1.0;
@@ -630,7 +631,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         return [
           Row(children: [
             IconButton(
-              tooltip: 'Turn left',
+              tooltip: tr('Turn left'),
               icon: const Icon(Icons.rotate_left),
               onPressed: () => setState(() {
                 _pushUndo();
@@ -638,7 +639,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               }),
             ),
             IconButton(
-              tooltip: 'Turn right',
+              tooltip: tr('Turn right'),
               icon: const Icon(Icons.rotate_right),
               onPressed: () => setState(() {
                 _pushUndo();
@@ -646,7 +647,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               }),
             ),
             IconButton(
-              tooltip: 'Flip across',
+              tooltip: tr('Flip across'),
               icon: const Icon(Icons.flip),
               onPressed: () => setState(() {
                 _pushUndo();
@@ -654,7 +655,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               }),
             ),
             IconButton(
-              tooltip: 'Flip down',
+              tooltip: tr('Flip down'),
               icon: const Icon(Icons.flip_camera_android),
               onPressed: () => setState(() {
                 _pushUndo();
@@ -668,7 +669,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _edit.crop = CropBox.full;
                 _crop = CropGesture(Rect.fromLTWH(0, 0, 1, 1));
               }),
-              child: const Text('Whole photo'),
+              child: Text(tr('Whole photo')),
             ),
           ]),
           SizedBox(
@@ -704,8 +705,8 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 ),
             ]),
           ),
-          const Text('Pull the corners for any shape. Drag inside to move it, or'
-              ' across the photo to draw a new area.',
+          Text(tr('Pull the corners for any shape. Drag inside to move it, or'
+              ' across the photo to draw a new area.'),
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.filter:
@@ -730,13 +731,13 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         ];
       case _Tool.adjust:
         return [
-          _slider('Brightness', _edit.brightness, -1, 1,
+          _slider(tr('Brightness'), _edit.brightness, -1, 1,
               (v) => setState(() => _edit.brightness = v)),
-          _slider('Contrast', _edit.contrast, -1, 1,
+          _slider(tr('Contrast'), _edit.contrast, -1, 1,
               (v) => setState(() => _edit.contrast = v)),
-          _slider('Saturation', _edit.saturation, -1, 1,
+          _slider(tr('Saturation'), _edit.saturation, -1, 1,
               (v) => setState(() => _edit.saturation = v)),
-          _slider('Warmth', _edit.warmth, -1, 1,
+          _slider(tr('Warmth'), _edit.warmth, -1, 1,
               (v) => setState(() => _edit.warmth = v)),
           Align(
             alignment: Alignment.centerRight,
@@ -745,7 +746,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _pushUndo();
                 _edit.resetLook();
               }),
-              child: const Text('Reset'),
+              child: Text(tr('Reset')),
             ),
           ),
         ];
@@ -773,12 +774,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               ),
             if (_selShape >= 0) ...[
               IconButton(
-                tooltip: 'Copy this shape',
+                tooltip: tr('Copy this shape'),
                 icon: const Icon(Icons.copy_all_outlined),
                 onPressed: _duplicateShape,
               ),
               IconButton(
-                tooltip: 'Delete this shape',
+                tooltip: tr('Delete this shape'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -797,9 +798,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               onPressed: () => setState(() => _eraser = !_eraser),
             ),
           ]),
-          _slider('Thickness', _penWidth, 0.002, 0.05,
+          _slider(tr('Thickness'), _penWidth, 0.002, 0.05,
               (v) => setState(() => _penWidth = v)),
-          const Text('Draw over the photo to point at something.',
+          Text(tr('Draw over the photo to point at something.'),
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.text:
@@ -808,12 +809,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
             FilledButton.tonalIcon(
               onPressed: _addText,
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add text'),
+              label: Text(tr('Add text')),
             ),
             const SizedBox(width: 8),
             if (_selText >= 0)
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -825,7 +826,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
             if (_selText >= 0) _sizeButton(),
           ]),
           if (_selText >= 0) ...[
-            _slider('Size', _edit.texts[_selText].size, 0.02, 0.4,
+            _slider(tr('Size'), _edit.texts[_selText].size, 0.02, 0.4,
                 (v) => setState(() => _edit.texts[_selText].size = v)),
             _colors((c) => setState(() => _edit.texts[_selText].color = c),
                 _edit.texts[_selText].color),
@@ -854,7 +855,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
             const Spacer(),
             if (_selText >= 0)
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -864,7 +865,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               ),
           ]),
           if (_selText >= 0)
-            _slider('Size', _edit.texts[_selText].size, 0.02, 0.4,
+            _slider(tr('Size'), _edit.texts[_selText].size, 0.02, 0.4,
                 (v) => setState(() => _edit.texts[_selText].size = v)),
         ];
       case _Tool.blur:
@@ -878,12 +879,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _selBlur = _edit.blurs.length - 1;
               }),
               icon: const Icon(Icons.blur_on, size: 18),
-              label: const Text('Add blur'),
+              label: Text(tr('Add blur')),
             ),
             const Spacer(),
             if (_selBlur >= 0)
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -893,9 +894,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               ),
           ]),
           if (_selBlur >= 0)
-            _slider('Strength', _edit.blurs[_selBlur].radius, 0.004, 0.08,
+            _slider(tr('Strength'), _edit.blurs[_selBlur].radius, 0.004, 0.08,
                 (v) => setState(() => _edit.blurs[_selBlur].radius = v)),
-          const Text('Drag the patch over what should be hidden.',
+          Text(tr('Drag the patch over what should be hidden.'),
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.mosaic:
@@ -909,12 +910,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _selMosaic = _edit.mosaics.length - 1;
               }),
               icon: const Icon(Icons.grid_on, size: 18),
-              label: const Text('Add mosaic'),
+              label: Text(tr('Add mosaic')),
             ),
             const Spacer(),
             if (_selMosaic >= 0)
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -925,9 +926,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
           ]),
           if (_selMosaic >= 0)
             Row(children: [
-              const SizedBox(
+              SizedBox(
                   width: 74,
-                  child: Text('Squares',
+                  child: Text(tr('Squares'),
                       style: TextStyle(fontSize: 12, color: Colors.white70))),
               Expanded(
                 child: Slider(
@@ -942,7 +943,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 ),
               ),
             ]),
-          const Text('Drag the squares over what should be hidden.',
+          Text(tr('Drag the squares over what should be hidden.'),
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.retouch:
@@ -958,12 +959,12 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _tool = _Tool.retouch;
               }),
               icon: const Icon(Icons.face_retouching_natural, size: 18),
-              label: const Text('Soften patch'),
+              label: Text(tr('Soften patch')),
             ),
             const Spacer(),
             if (_selBlur >= 0)
               IconButton(
-                tooltip: 'Remove',
+                tooltip: tr('Remove'),
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () => setState(() {
                   _pushUndo();
@@ -973,9 +974,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               ),
           ]),
           if (_selBlur >= 0)
-            _slider('Strength', _edit.blurs[_selBlur].radius, 0.004, 0.05,
+            _slider(tr('Strength'), _edit.blurs[_selBlur].radius, 0.004, 0.05,
                 (v) => setState(() => _edit.blurs[_selBlur].radius = v)),
-          const Text('Drag the soft patch over skin or a blemish.',
+          Text(tr('Drag the soft patch over skin or a blemish.'),
               style: TextStyle(fontSize: 11, color: Colors.white54)),
         ];
       case _Tool.frame:
@@ -986,9 +987,9 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 if (_edit.frameWidth == 0) _edit.frameWidth = 0.03;
               }), _edit.frameColor),
           Row(children: [
-            const SizedBox(
+            SizedBox(
                 width: 74,
-                child: Text('Border',
+                child: Text(tr('Border'),
                     style: TextStyle(fontSize: 12, color: Colors.white70))),
             Expanded(
               child: Slider(
@@ -1009,7 +1010,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 _pushUndo();
                 _edit.frameWidth = 0;
               }),
-              child: const Text('No frame'),
+              child: Text(tr('No frame')),
             ),
           ),
         ];
@@ -1077,19 +1078,19 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
     final text = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Add text'),
+        title: Text(tr('Add text')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 60,
-          decoration: const InputDecoration(hintText: 'Type something'),
+          decoration: InputDecoration(hintText: tr('Type something')),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, controller.text),
-              child: const Text('Add')),
+              child: Text(tr('Add'))),
         ],
       ),
     );
@@ -1131,16 +1132,16 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
               if (await _confirmLeave() && mounted) Navigator.pop(context);
             },
           ),
-          title: const Text('Edit photo', style: TextStyle(fontSize: 16)),
+          title: Text(tr('Edit photo'), style: TextStyle(fontSize: 16)),
           actions: [
 const ReportAction(),
             IconButton(
-              tooltip: 'Undo',
+              tooltip: tr('Undo'),
               icon: const Icon(Icons.undo),
               onPressed: _undo.isEmpty ? null : _undoStep,
             ),
             IconButton(
-              tooltip: 'Redo',
+              tooltip: tr('Redo'),
               icon: const Icon(Icons.redo),
               onPressed: _redo.isEmpty ? null : _redoStep,
             ),
@@ -1151,7 +1152,7 @@ const ReportAction(),
                 child: _saving
                     ? const SizedBox(
                         width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Save'),
+                    : Text(tr('Save')),
               ),
             ),
           ],

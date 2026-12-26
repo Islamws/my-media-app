@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show player;
+import 'app_language.dart' show tr;
 
 const _ch = MethodChannel('allinone/audio');
 
@@ -124,11 +125,11 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
     }
     if (!mounted) return;
     if (r == 'details') {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Open "Battery" here and allow the app to run in the background')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(tr('Open "Battery" here and allow the app to run in the background'))));
     } else if (r == 'none') {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Couldn't open the settings on this phone")));
+          .showSnackBar(SnackBar(content: Text(tr("Couldn't open the settings on this phone"))));
     }
   }
 
@@ -150,8 +151,8 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: Text('Check (play a song first)', style: t.titleMedium)),
-            IconButton(icon: const Icon(Icons.refresh), tooltip: 'Check again', onPressed: _refresh),
+            Expanded(child: Text(tr('Check (play a song first)'), style: t.titleMedium)),
+            IconButton(icon: const Icon(Icons.refresh), tooltip: tr('Check again'), onPressed: _refresh),
           ]),
           const SizedBox(height: 4),
           line(d['appNotifications'] != false, 'Notifications for Mediora are ${d['appNotifications'] == false ? 'OFF' : 'on'}'),
@@ -183,7 +184,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
               setState(() => _test = r);
             },
             icon: const Icon(Icons.notifications_outlined),
-            label: const Text('Send a test notification'),
+            label: Text(tr('Send a test notification')),
           ),
           if (_test != null)
             Padding(
@@ -237,7 +238,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Keep music playing')),
+        ],title: Text(tr('Keep music playing'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -271,7 +272,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
                       _refresh();
                     },
                     icon: const Icon(Icons.notifications_active_outlined),
-                    label: const Text('Turn on notifications'),
+                    label: Text(tr('Turn on notifications')),
                   ),
             done: _notif,
           ),
@@ -289,7 +290,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
                       _refresh();
                     },
                     icon: const Icon(Icons.battery_charging_full),
-                    label: const Text('Allow'),
+                    label: Text(tr('Allow')),
                   ),
             done: _battery,
           ),

@@ -8,7 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'glass_sheet.dart';
+import 'language_picker.dart';
 import 'updater.dart';
+import 'app_language.dart' show tr;
 
 const _devName = 'إسلام وجيه عبدالحفيظ';
 const _devNameEn = 'Islam Wageeh Abdelhafiz';
@@ -43,7 +45,7 @@ class _AboutPageState extends State<AboutPage> {
         .catchError((_) => false);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text("Couldn't open it on this phone")));
+          .showSnackBar(SnackBar(content: Text(tr("Couldn't open it on this phone"))));
     }
   }
 
@@ -56,17 +58,17 @@ class _AboutPageState extends State<AboutPage> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text('Report a problem', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+            child: Text(tr('Report a problem'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           ),
           ListTile(
               leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              title: const Text('By WhatsApp'),
+              title: Text(tr('By WhatsApp')),
               onTap: () => Navigator.pop(ctx, 'wa')),
           ListTile(
               leading: const Icon(Icons.email_outlined),
-              title: const Text('By email'),
+              title: Text(tr('By email')),
               onTap: () => Navigator.pop(ctx, 'mail')),
         ]),
       ),
@@ -96,7 +98,7 @@ class _AboutPageState extends State<AboutPage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("Couldn't send the app")));
+            .showSnackBar(SnackBar(content: Text(tr("Couldn't send the app"))));
       }
     }
   }
@@ -126,7 +128,7 @@ class _AboutPageState extends State<AboutPage> {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('About')),
+        ],title: Text(tr('About'))),
       body: ListView(
         padding: EdgeInsets.only(bottom: 24 + MediaQuery.paddingOf(context).bottom),
         children: [
@@ -163,8 +165,7 @@ class _AboutPageState extends State<AboutPage> {
           const SizedBox(height: 8),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: Text(
-              'Music, videos, photos and files — all in one app.',
+            child: Text(tr('Music, videos, photos and files — all in one app.'),
               textAlign: TextAlign.center,
               style: t.bodyMedium,
             ),
@@ -172,7 +173,7 @@ class _AboutPageState extends State<AboutPage> {
           const SizedBox(height: 12),
 
           // Developer
-          section('Developer', [
+          section(tr('Developer'), [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
               child: Row(children: [
@@ -205,7 +206,7 @@ class _AboutPageState extends State<AboutPage> {
                     const SizedBox(height: 2),
                     Text(_devNameEn, style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
                     const SizedBox(height: 6),
-                    Text('Designed & developed the app', style: t.bodySmall?.copyWith(color: cs.primary)),
+                    Text(tr('Designed & developed the app'), style: t.bodySmall?.copyWith(color: cs.primary)),
                   ]),
                 ),
               ]),
@@ -213,17 +214,17 @@ class _AboutPageState extends State<AboutPage> {
           ]),
 
           // Contact
-          section('Contact', [
+          section(tr('Contact'), [
             ListTile(
               leading: const Icon(Icons.chat, color: Color(0xFF25D366)),
-              title: const Text('WhatsApp'),
+              title: Text(tr('WhatsApp')),
               subtitle: const Text(_whatsappShown),
               trailing: const Icon(Icons.open_in_new, size: 18),
               onTap: () => _open('https://wa.me/$_whatsapp'),
             ),
             ListTile(
               leading: const Icon(Icons.email_outlined),
-              title: const Text('Email'),
+              title: Text(tr('Email')),
               subtitle: const Text(_email),
               trailing: const Icon(Icons.open_in_new, size: 18),
               onTap: () => _open('mailto:$_email?subject=${Uri.encodeComponent('Mediora')}'),
@@ -231,27 +232,36 @@ class _AboutPageState extends State<AboutPage> {
           ]),
 
           // More
-          section('More', [
+          section(tr('Language'), [
+            ListTile(
+              leading: const Icon(Icons.translate),
+              title: Text(tr('Language')),
+              subtitle: Text(languageChoiceLabel()),
+              onTap: () => showLanguagePicker(context),
+            ),
+          ]),
+
+          section(tr('More'), [
             ListTile(
               leading: const Icon(Icons.system_update_outlined),
-              title: const Text('Check for updates'),
-              subtitle: const Text('Verifies signature before installing'),
+              title: Text(tr('Check for updates')),
+              subtitle: Text(tr('Verifies signature before installing')),
               onTap: () => AppUpdater.checkAndPrompt(context),
             ),
             ListTile(
               leading: const Icon(Icons.bug_report_outlined),
-              title: const Text('Report a problem'),
-              subtitle: const Text('Phone and app version are added for you'),
+              title: Text(tr('Report a problem')),
+              subtitle: Text(tr('Phone and app version are added for you')),
               onTap: _report,
             ),
             ListTile(
               leading: const Icon(Icons.send_outlined),
-              title: const Text('Send the app to a friend'),
+              title: Text(tr('Send the app to a friend')),
               onTap: _sendApp,
             ),
             ListTile(
               leading: const Icon(Icons.description_outlined),
-              title: const Text('Open-source licenses'),
+              title: Text(tr('Open-source licenses')),
               onTap: () => showLicensePage(
                 context: context,
                 applicationName: 'Mediora',
@@ -267,7 +277,7 @@ class _AboutPageState extends State<AboutPage> {
           ),
           const SizedBox(height: 4),
           Center(
-            child: Text('Made with ❤️ in Egypt',
+            child: Text(tr('Made with ❤️ in Egypt'),
                 style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
           ),
         ],

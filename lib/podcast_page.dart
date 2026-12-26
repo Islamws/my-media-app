@@ -7,6 +7,7 @@ import 'music_podcast_store.dart';
 import 'music_podcasts.dart';
 import 'music_ui.dart';
 import 'net_json.dart';
+import 'app_language.dart' show tr;
 
 /// A show's episodes: play one, or keep it on the phone for later.
 class PodcastPage extends StatefulWidget {
@@ -125,7 +126,7 @@ class _PodcastPageState extends State<PodcastPage> {
                       FilledButton.icon(
                         onPressed: _load,
                         icon: const Icon(Icons.refresh),
-                        label: const Text('Try again'),
+                        label: Text(tr('Try again')),
                       ),
                     ],
                   ),
@@ -181,7 +182,7 @@ class _PodcastPageState extends State<PodcastPage> {
                                               BorderRadius.circular(20),
                                         ),
                                         child: Text(
-                                          '${episodes.length} episodes',
+                                          tr('${episodes.length} episodes'),
                                           style: t.labelSmall?.copyWith(
                                               color: scheme.primary,
                                               fontWeight: FontWeight.w600),
@@ -247,7 +248,7 @@ class _PodcastPageState extends State<PodcastPage> {
                                   children: [
                                     IconButton(
                                       icon: const Icon(Icons.play_arrow),
-                                      tooltip: 'Play',
+                                      tooltip: tr('Play'),
                                       onPressed: () => _play(e),
                                     ),
                                     IconButton(
@@ -279,17 +280,16 @@ class PodcastDownloadsPage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Saved episodes')),
+        ],title: Text(tr('Saved episodes'))),
       body: ListenableBuilder(
         listenable: podcastDownloads,
         builder: (context, _) {
           final items = podcastDownloads.items;
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
-                child: Text(
-                  'No episodes saved yet.\nOpen a podcast and tap the download button to keep an episode on the phone.',
+                child: Text(tr('No episodes saved yet.\nOpen a podcast and tap the download button to keep an episode on the phone.'),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -306,7 +306,7 @@ class PodcastDownloadsPage extends StatelessWidget {
                 subtitle: e.podcast,
                 trailing: QuietButton(
                   icon: Icons.delete_outline_rounded,
-                  tooltip: 'Delete the file',
+                  tooltip: tr('Delete the file'),
                   onPressed: () => podcastDownloads.remove(e),
                 ),
                 onTap: () => playQueue(

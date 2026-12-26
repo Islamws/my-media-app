@@ -19,6 +19,7 @@ import 'media_texture.dart';
 import 'photo_display.dart';
 import 'song_actions.dart' show askName;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// One row in the peek's action menu.
 class PeekAction {
@@ -322,7 +323,7 @@ class _PeekSheetState extends State<PeekSheet> {
               // card that is broken is exactly where he needs to send one.
               ListTile(
                 leading: Icon(Icons.bug_report_outlined, color: scheme.onSurfaceVariant),
-                title: const Text('Report a problem'),
+                title: Text(tr('Report a problem')),
                 onTap: () async {
                   Navigator.pop(ctx);
                   await showDiagnostics(context);
@@ -720,23 +721,23 @@ Future<void> showFileDetails(BuildContext context, String path) async {
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Details'),
+      title: Text(tr('Details')),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _DetailRow('Name', lib.baseName(path)),
-            if (pixels.isNotEmpty) _DetailRow('Size in pixels', pixels),
-            if (size.isNotEmpty) _DetailRow('File size', size),
-            if (when.isNotEmpty) _DetailRow('Changed', when),
-            _DetailRow('Folder', folder),
+            _DetailRow(tr('Name'), lib.baseName(path)),
+            if (pixels.isNotEmpty) _DetailRow(tr('Size in pixels'), pixels),
+            if (size.isNotEmpty) _DetailRow(tr('File size'), size),
+            if (when.isNotEmpty) _DetailRow(tr('Changed'), when),
+            _DetailRow(tr('Folder'), folder),
           ],
         ),
       ),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Close'))),
       ],
     ),
   );

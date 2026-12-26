@@ -7,6 +7,7 @@ import 'audio_tools.dart';
 import 'file_ops.dart';
 import 'library.dart';
 import 'song_actions.dart';
+import 'app_language.dart' show tr;
 
 String _fmt(int ms) {
   final s = ms ~/ 1000;
@@ -198,12 +199,12 @@ class _TrimPageState extends State<TrimPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle_outline),
-        title: const Text('Clip saved'),
+        title: Text(tr('Clip saved')),
         content: Text('${baseName(saved)}\n\nin ${dir.replaceFirst(storageRoot, 'main')}'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Done')),
-          TextButton(onPressed: () => Navigator.pop(ctx, 'play'), child: const Text('Play it')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'set'), child: const Text('Set as ringtone…')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Done'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, 'play'), child: Text(tr('Play it'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, 'set'), child: Text(tr('Set as ringtone…'))),
         ],
       ),
     );
@@ -226,7 +227,7 @@ class _TrimPageState extends State<TrimPage> {
       children: [
         SizedBox(width: 48, child: Text(label, style: t.bodyMedium)),
         IconButton.outlined(
-          tooltip: '-0.5 s',
+          tooltip: tr('-0.5 s'),
           icon: const Icon(Icons.remove),
           onPressed: () => _nudge(start: start, by: -500),
         ),
@@ -236,13 +237,13 @@ class _TrimPageState extends State<TrimPage> {
           ),
         ),
         IconButton.outlined(
-          tooltip: '+0.5 s',
+          tooltip: tr('+0.5 s'),
           icon: const Icon(Icons.add),
           onPressed: () => _nudge(start: start, by: 500),
         ),
         const SizedBox(width: 4),
         IconButton(
-          tooltip: 'Set to the playing position',
+          tooltip: tr('Set to the playing position'),
           icon: const Icon(Icons.my_location),
           onPressed: _pos <= 0
               ? null
@@ -267,7 +268,7 @@ class _TrimPageState extends State<TrimPage> {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Trim audio')),
+        ],title: Text(tr('Trim audio'))),
       body: !ready
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -283,7 +284,7 @@ class _TrimPageState extends State<TrimPage> {
                         children: [
                           Text(widget.track.title,
                               maxLines: 2, overflow: TextOverflow.ellipsis, style: t.titleMedium),
-                          Text('Length ${_fmt(_dur)}', style: t.bodySmall),
+                          Text(tr('Length ${_fmt(_dur)}'), style: t.bodySmall),
                         ],
                       ),
                     ),
@@ -291,7 +292,7 @@ class _TrimPageState extends State<TrimPage> {
                 ),
                 const SizedBox(height: 24),
                 Center(
-                  child: Text('Selected: ${_fmt(_end - _start)}',
+                  child: Text(tr('Selected: ${_fmt(_end - _start)}'),
                       style: t.titleMedium?.copyWith(color: scheme.primary)),
                 ),
                 const SizedBox(height: 8),
@@ -342,18 +343,18 @@ class _TrimPageState extends State<TrimPage> {
                 TextField(
                   controller: _name,
                   decoration: InputDecoration(
-                    labelText: 'Name',
+                    labelText: tr('Name'),
                     suffixText: '.${trimOutputExt(widget.track.path)}',
                     border: const OutlineInputBorder(),
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Save to', style: t.bodyMedium),
+                Text(tr('Save to'), style: t.bodyMedium),
                 const SizedBox(height: 8),
                 SegmentedButton<bool>(
-                  segments: const [
-                    ButtonSegment(value: true, label: Text('Ringtones folder'), icon: Icon(Icons.notifications_outlined)),
-                    ButtonSegment(value: false, label: Text('Same folder'), icon: Icon(Icons.folder_outlined)),
+                  segments: [
+                    ButtonSegment(value: true, label: Text(tr('Ringtones folder')), icon: Icon(Icons.notifications_outlined)),
+                    ButtonSegment(value: false, label: Text(tr('Same folder')), icon: Icon(Icons.folder_outlined)),
                   ],
                   selected: {_toRingtones},
                   onSelectionChanged: (s) => setState(() => _toRingtones = s.first),

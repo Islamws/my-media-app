@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'auth.dart';
 import 'library.dart' show baseName;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// Photo viewer tools: wallpaper, rotate, notes, hiding photos and making
 /// PDFs. Editing itself lives in one place, the in-app photo editor.
@@ -47,26 +48,26 @@ Future<void> setAsWallpaper(BuildContext context, String path) async {
     showDragHandle: true,
     builder: (ctx) => SafeArea(
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(
+        Padding(
           padding: EdgeInsets.only(bottom: 8),
-          child: Text('Set as wallpaper',
+          child: Text(tr('Set as wallpaper'),
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         ),
         ListTile(
             leading: const Icon(Icons.home_outlined),
-            title: const Text('Home screen'),
+            title: Text(tr('Home screen')),
             onTap: () => Navigator.pop(ctx, 'home')),
         ListTile(
             leading: const Icon(Icons.lock_outline),
-            title: const Text('Lock screen'),
+            title: Text(tr('Lock screen')),
             onTap: () => Navigator.pop(ctx, 'lock')),
         ListTile(
             leading: const Icon(Icons.smartphone),
-            title: const Text('Home and lock screens'),
+            title: Text(tr('Home and lock screens')),
             onTap: () => Navigator.pop(ctx, 'both')),
         ListTile(
             leading: const Icon(Icons.crop),
-            title: const Text('Crop first (phone wallpaper app)'),
+            title: Text(tr('Crop first (phone wallpaper app)')),
             onTap: () => Navigator.pop(ctx, 'system')),
       ]),
     ),
@@ -97,15 +98,15 @@ Future<int?> askRotation(BuildContext context) => showGlassSheet<int>(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(
               leading: const Icon(Icons.rotate_right),
-              title: const Text('Rotate right'),
+              title: Text(tr('Rotate right')),
               onTap: () => Navigator.pop(ctx, 90)),
           ListTile(
               leading: const Icon(Icons.rotate_left),
-              title: const Text('Rotate left'),
+              title: Text(tr('Rotate left')),
               onTap: () => Navigator.pop(ctx, -90)),
           ListTile(
               leading: const Icon(Icons.screen_rotation_alt),
-              title: const Text('Upside down'),
+              title: Text(tr('Upside down')),
               onTap: () => Navigator.pop(ctx, 180)),
         ]),
       ),
@@ -230,8 +231,8 @@ Future<void> editPhotoNote(BuildContext context, String path) async {
         autofocus: true,
         minLines: 3,
         maxLines: 8,
-        decoration: const InputDecoration(
-          hintText: 'Write anything about this photo',
+        decoration: InputDecoration(
+          hintText: tr('Write anything about this photo'),
           border: OutlineInputBorder(),
         ),
       ),
@@ -239,12 +240,12 @@ Future<void> editPhotoNote(BuildContext context, String path) async {
         if (old != null)
           TextButton(
               onPressed: () => Navigator.pop(ctx, ''),
-              child: const Text('Delete note')),
+              child: Text(tr('Delete note'))),
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, c.text),
-            child: const Text('Save')),
+            child: Text(tr('Save'))),
       ],
     ),
   );
@@ -403,14 +404,14 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
         title: Text(list.length == 1
             ? 'Delete this photo forever?'
             : 'Delete ${list.length} photos forever?'),
-        content: const Text("This can't be undone."),
+        content: Text(tr("This can't be undone.")),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete')),
+              child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -443,17 +444,17 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
             const ReportAction(),
             if (selecting) ...[
               IconButton(
-                tooltip: 'Select all',
+                tooltip: tr('Select all'),
                 icon: const Icon(Icons.select_all),
                 onPressed: () => setState(() => _sel.addAll(items)),
               ),
               IconButton(
-                tooltip: 'Unhide',
+                tooltip: tr('Unhide'),
                 icon: const Icon(Icons.visibility_outlined),
                 onPressed: () => _unhide(_sel.toList()),
               ),
               IconButton(
-                tooltip: 'Delete forever',
+                tooltip: tr('Delete forever'),
                 icon: const Icon(Icons.delete_forever_outlined),
                 onPressed: () => _delete(_sel.toList()),
               ),
@@ -461,11 +462,10 @@ class _HiddenPhotosPageState extends State<HiddenPhotosPage> {
           ],
         ),
         body: items.isEmpty
-            ? const Center(
+            ? Center(
                 child: Padding(
                   padding: EdgeInsets.all(32),
-                  child: Text(
-                    'No hidden photos.\nOpen a photo, tap More, then Hide.',
+                  child: Text(tr('No hidden photos.\nOpen a photo, tap More, then Hide.'),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -560,14 +560,14 @@ class _HiddenViewerState extends State<_HiddenViewer> {
         actions: [
           const ReportAction(),
           IconButton(
-            tooltip: 'Share',
+            tooltip: tr('Share'),
             icon: const Icon(Icons.share),
             onPressed: () => SharePlus.instance
                 .share(ShareParams(files: [XFile(e.hiddenPath)])),
           ),
           TextButton.icon(
             icon: const Icon(Icons.visibility_outlined, color: Colors.white),
-            label: const Text('Unhide', style: TextStyle(color: Colors.white)),
+            label: Text(tr('Unhide'), style: TextStyle(color: Colors.white)),
             onPressed: () async {
               await widget.onUnhide(e);
               if (context.mounted) Navigator.pop(context);
@@ -620,27 +620,27 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
             children: [
               TextField(
                 controller: name,
-                decoration: const InputDecoration(
-                    labelText: 'File name', suffixText: '.pdf'),
+                decoration: InputDecoration(
+                    labelText: tr('File name'), suffixText: '.pdf'),
               ),
               const SizedBox(height: 16),
-              const Text('Page size'),
+              Text(tr('Page size')),
               const SizedBox(height: 6),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Fit photo')),
-                  ButtonSegment(value: true, label: Text('A4 paper')),
+                segments: [
+                  ButtonSegment(value: false, label: Text(tr('Fit photo'))),
+                  ButtonSegment(value: true, label: Text(tr('A4 paper'))),
                 ],
                 selected: {a4},
                 onSelectionChanged: (s) => set(() => a4 = s.first),
               ),
               const SizedBox(height: 16),
-              const Text('Quality'),
+              Text(tr('Quality')),
               const SizedBox(height: 6),
               SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: true, label: Text('Smaller file')),
-                  ButtonSegment(value: false, label: Text('Original')),
+                segments: [
+                  ButtonSegment(value: true, label: Text(tr('Smaller file'))),
+                  ButtonSegment(value: false, label: Text(tr('Original'))),
                 ],
                 selected: {small},
                 onSelectionChanged: (s) => set(() => small = s.first),
@@ -651,10 +651,10 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Make PDF')),
+              child: Text(tr('Make PDF'))),
         ],
       ),
     ),
@@ -706,7 +706,7 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
     context: context,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.picture_as_pdf, size: 40),
-      title: const Text('PDF ready'),
+      title: Text(tr('PDF ready')),
       content: Text('$shown\n$size'),
       actions: [
         TextButton(
@@ -714,14 +714,14 @@ Future<void> photosToPdf(BuildContext context, List<String> paths) async {
             Navigator.pop(ctx);
             SharePlus.instance.share(ShareParams(files: [XFile(out!)]));
           },
-          child: const Text('Share'),
+          child: Text(tr('Share')),
         ),
         FilledButton(
           onPressed: () {
             Navigator.pop(ctx);
             openAnyFile(out!);
           },
-          child: const Text('Open'),
+          child: Text(tr('Open')),
         ),
       ],
     ),
@@ -761,7 +761,7 @@ Future<String> makePdf(List<String> paths, String target,
 }
 
 Future<Uint8List> _buildPdf(List<Uint8List> pages, bool a4) async {
-  final doc = pw.Document(title: 'Photos', creator: 'Mediora');
+  final doc = pw.Document(title: tr('Photos'), creator: 'Mediora');
   for (final b in pages) {
     final img = pw.MemoryImage(b);
     final w = (img.width ?? 1).toDouble();

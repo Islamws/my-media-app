@@ -36,7 +36,7 @@ void main() {
     expect(own, greaterThan(0));
     final grid = photos.indexOf('IconGrid(tiles: tiles');
     expect(grid, greaterThan(own), reason: 'the app comes before the apps');
-    expect(photos, contains("Text('Primary'"));
+    expect(photos, contains("Text(tr('Primary')"));
     expect(photos, contains('This app'));
     expect(photos, contains('await openPhotoEditor(context, path);'));
   });

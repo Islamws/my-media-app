@@ -40,17 +40,17 @@ void main() {
 
   test('every line is one word', () {
     for (final label in [
-      "Text('Search')",
-      "Text('Tabs')",
-      "Text('Appearance')",
-      "Text('View')",
-      "Text('Rescan')",
-      "Text('Equalizer')",
+      "Text(tr('Search'))",
+      "Text(tr('Tabs'))",
+      "Text(tr('Appearance'))",
+      "Text(tr('View'))",
+      "Text(tr('Rescan'))",
+      "Text(tr('Equalizer'))",
     ]) {
       expect(music, contains(label), reason: label);
     }
     for (final gone in ['Rescan songs', 'Music tabs', 'View & sort']) {
-      expect(music, isNot(contains("Text('$gone')")), reason: gone);
+      expect(music, isNot(contains("Text(tr('$gone'))")), reason: gone);
     }
   });
 

@@ -24,6 +24,7 @@ import 'sleep_timer.dart';
 import 'song_actions.dart';
 import 'yt_music_page.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// Opens YouTube Music for something that is not on the phone: the app when it
 /// is installed, the website otherwise.
@@ -125,7 +126,7 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Open the YouTube Music app',
+                  tooltip: tr('Open the YouTube Music app'),
                   icon: Icon(Icons.open_in_new_rounded, size: 20, color: scheme.primary),
                   onPressed: () => openYouTubeMusic(),
                 ),
@@ -303,7 +304,7 @@ class _AlbumStrip extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 1),
-                  Text('${a.songs.length} songs',
+                  Text(tr('${a.songs.length} songs'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.bodySmall
@@ -334,7 +335,7 @@ class _Scanning extends StatelessWidget {
         children: [
           const SizedBox(width: 34, height: 34, child: CircularProgressIndicator(strokeWidth: 3)),
           const SizedBox(height: 18),
-          Text('Looking for music',
+          Text(tr('Looking for music'),
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
           const SizedBox(height: 6),
           ValueListenableBuilder<int>(
@@ -458,7 +459,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
         if (!mounted) return;
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text('Looking for covers $done/$total')));
+          ..showSnackBar(SnackBar(content: Text(tr('Looking for covers $done/$total'))));
       },
     );
     messenger
@@ -487,32 +488,32 @@ class _LibrarySectionState extends State<_LibrarySection> {
               const Divider(height: 8),
               ListTile(
                 leading: const Icon(Icons.playlist_play),
-                title: const Text('Play next'),
+                title: Text(tr('Play next')),
                 onTap: () => Navigator.pop(ctx, 'next'),
               ),
               ListTile(
                 leading: const Icon(Icons.queue_music),
-                title: const Text('Add to the queue'),
+                title: Text(tr('Add to the queue')),
                 onTap: () => Navigator.pop(ctx, 'queue'),
               ),
               ListTile(
                 leading: const Icon(Icons.lyrics_outlined),
-                title: const Text('Lyrics'),
+                title: Text(tr('Lyrics')),
                 onTap: () => Navigator.pop(ctx, 'lyrics'),
               ),
               ListTile(
                 leading: const Icon(Icons.playlist_add),
-                title: const Text('Add to playlist'),
+                title: Text(tr('Add to playlist')),
                 onTap: () => Navigator.pop(ctx, 'playlist'),
               ),
               ListTile(
                 leading: const Icon(Icons.settings_outlined),
-                title: const Text('Song options'),
+                title: Text(tr('Song options')),
                 onTap: () => Navigator.pop(ctx, 'options'),
               ),
               ListTile(
                 leading: const Icon(Icons.open_in_new),
-                title: const Text('Search on YouTube Music'),
+                title: Text(tr('Search on YouTube Music')),
                 onTap: () => Navigator.pop(ctx, 'youtube'),
               ),
               const SizedBox(height: 8),
@@ -560,7 +561,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
           children: [
             HubSearchField(
               controller: _search,
-              hint: 'Search your songs',
+              hint: tr('Search your songs'),
               onChanged: (v) => setState(() => _query = v),
               onClear: () {
                 _search.clear();
@@ -575,7 +576,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
                 children: [
                   _PillAction(
                     icon: Icons.shuffle_rounded,
-                    label: 'Shuffle',
+                    label: tr('Shuffle'),
                     onTap: songs.isEmpty
                         ? null
                         : () {
@@ -585,17 +586,17 @@ class _LibrarySectionState extends State<_LibrarySection> {
                   ),
                   _PillAction(
                     icon: Icons.image_outlined,
-                    label: 'Covers',
+                    label: tr('Covers'),
                     onTap: artworkStore.busy ? null : _fetchCovers,
                   ),
                   _PillAction(
                     icon: Icons.search,
-                    label: 'Search all',
+                    label: tr('Search all'),
                     onTap: () => openGlobalSearch(context),
                   ),
                   _PillAction(
                     icon: Icons.star_border_rounded,
-                    label: 'Favourites',
+                    label: tr('Favourites'),
                     onTap: () => openFavourites(context),
                   ),
                   _PillAction(
@@ -627,9 +628,8 @@ class _LibrarySectionState extends State<_LibrarySection> {
                           if (list.isEmpty) {
                             ScaffoldMessenger.of(context)
                               ..hideCurrentSnackBar()
-                              ..showSnackBar(const SnackBar(
-                                  content: Text(
-                                      'No songs of this playlist are on the phone')));
+                              ..showSnackBar(SnackBar(
+                                  content: Text(tr('No songs of this playlist are on the phone'))));
                             return;
                           }
                           playQueue(list, 0);
@@ -669,7 +669,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
                             }
                             if (_query.isEmpty && i == leading - 1) {
                               return HubSectionHeader(
-                                title: 'Songs',
+                                title: tr('Songs'),
                                 subtitle: albumCount > 0
                                     ? '${songs.length} songs · $albumCount albums'
                                     : '${songs.length} songs',
@@ -688,7 +688,7 @@ class _LibrarySectionState extends State<_LibrarySection> {
                                   : song.artist,
                               trailing: QuietButton(
                                 icon: Icons.more_vert_rounded,
-                                tooltip: 'Song options',
+                                tooltip: tr('Song options'),
                                 onPressed: () => _songMenu(song, songs),
                               ),
                               onTap: () => playQueue(songs, index),
@@ -880,7 +880,7 @@ class _RadioSectionState extends State<_RadioSection> {
           children: [
             HubSearchField(
               controller: _search,
-              hint: 'Search stations',
+              hint: tr('Search stations'),
               onChanged: (_) {},
               onSubmitted: _searchStations,
               onClear: () {
@@ -895,7 +895,7 @@ class _RadioSectionState extends State<_RadioSection> {
                 padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
                 children: [
                   HubFilterChip(
-                    label: 'Favorites',
+                    label: tr('Favorites'),
                     selected: _favorites,
                     onTap: () => setState(() => _favorites = true),
                   ),
@@ -920,9 +920,9 @@ class _RadioSectionState extends State<_RadioSection> {
                   : _error != null
                       ? HubEmptyState(
                           icon: Icons.wifi_off_rounded,
-                          title: 'Stations did not load',
+                          title: tr('Stations did not load'),
                           message: _error,
-                          actionLabel: 'Try again',
+                          actionLabel: tr('Try again'),
                           onAction: _load,
                         )
                       : list.isEmpty
@@ -983,8 +983,7 @@ class _RadioSectionState extends State<_RadioSection> {
             if (!_loading && _error == null && list.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 2, 20, 4),
-                child: Text(
-                  'Stations play in the background, like your own songs.',
+                child: Text(tr('Stations play in the background, like your own songs.'),
                   style: text.bodySmall
                       ?.copyWith(color: scheme.onSurfaceVariant.withValues(alpha: 0.7)),
                 ),
@@ -1078,7 +1077,7 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
           children: [
             HubSearchField(
               controller: _search,
-              hint: 'Search podcasts',
+              hint: tr('Search podcasts'),
               onChanged: (_) {},
               onSubmitted: (v) {
                 if (v.trim().isNotEmpty) _run(v);
@@ -1116,7 +1115,7 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Saved episodes',
+                              Text(tr('Saved episodes'),
                                   style: text.titleSmall
                                       ?.copyWith(fontWeight: FontWeight.w600)),
                               const SizedBox(height: 2),
@@ -1144,18 +1143,18 @@ class _PodcastsSectionState extends State<_PodcastsSection> {
                   : _error != null
                       ? HubEmptyState(
                           icon: Icons.podcasts,
-                          title: 'Podcasts did not load',
+                          title: tr('Podcasts did not load'),
                           message: _error,
-                          actionLabel: 'Try again',
+                          actionLabel: tr('Try again'),
                           onAction: () => _run(
                               _search.text.trim().isEmpty ? 'بودكاست' : _search.text.trim()),
                         )
                       : _results.isEmpty
                           ? HubEmptyState(
                               icon: Icons.podcasts,
-                              title: 'No podcasts found',
+                              title: tr('No podcasts found'),
                               message:
-                                  'Search for a show by name, in Arabic or English.',
+                                  tr('Search for a show by name, in Arabic or English.'),
                             )
                           : ListView.builder(
                               padding: EdgeInsets.only(

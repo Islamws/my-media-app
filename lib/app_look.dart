@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'cover_picker.dart' show PhonePhotoPicker;
+import 'app_language.dart' show tr;
 
 enum BgKind { none, color, image }
 
@@ -201,7 +202,7 @@ class AppearancePage extends StatelessWidget {
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text("Couldn't use this picture")));
+            .showSnackBar(SnackBar(content: Text(tr("Couldn't use this picture"))));
       }
     }
   }
@@ -218,7 +219,7 @@ class AppearancePage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Appearance')),
+        ],title: Text(tr('Appearance'))),
       body: ListenableBuilder(
         listenable: appLook,
         builder: (context, _) {
@@ -226,14 +227,14 @@ class AppearancePage extends StatelessWidget {
           return ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
-              label('Background'),
+              label(tr('Background')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: SegmentedButton<BgKind>(
-                  segments: const [
-                    ButtonSegment(value: BgKind.none, label: Text('Default'), icon: Icon(Icons.dark_mode_outlined)),
-                    ButtonSegment(value: BgKind.color, label: Text('Colour'), icon: Icon(Icons.format_color_fill)),
-                    ButtonSegment(value: BgKind.image, label: Text('Picture'), icon: Icon(Icons.image_outlined)),
+                  segments: [
+                    ButtonSegment(value: BgKind.none, label: Text(tr('Default')), icon: Icon(Icons.dark_mode_outlined)),
+                    ButtonSegment(value: BgKind.color, label: Text(tr('Colour')), icon: Icon(Icons.format_color_fill)),
+                    ButtonSegment(value: BgKind.image, label: Text(tr('Picture')), icon: Icon(Icons.image_outlined)),
                   ],
                   selected: {l.bg},
                   onSelectionChanged: (s) {
@@ -268,13 +269,13 @@ class AppearancePage extends StatelessWidget {
                         ? const SizedBox(width: 56, height: 56, child: Icon(Icons.image))
                         : Image.file(File(l.bgImage!), width: 56, height: 56, fit: BoxFit.cover, cacheWidth: 200),
                   ),
-                  title: const Text('Change picture'),
-                  subtitle: const Text('Choose from your phone'),
+                  title: Text(tr('Change picture')),
+                  subtitle: Text(tr('Choose from your phone')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _pickImage(context),
                 ),
                 ListTile(
-                  title: const Text('Darken'),
+                  title: Text(tr('Darken')),
                   subtitle: Slider(
                     value: l.dim,
                     max: 0.85,
@@ -282,7 +283,7 @@ class AppearancePage extends StatelessWidget {
                   ),
                 ),
                 ListTile(
-                  title: const Text('Blur'),
+                  title: Text(tr('Blur')),
                   subtitle: Slider(
                     value: l.blur,
                     max: 20,
@@ -290,11 +291,11 @@ class AppearancePage extends StatelessWidget {
                   ),
                 ),
               ],
-              label('Folder colour'),
+              label(tr('Folder colour')),
               SwitchListTile(
                 secondary: const Icon(Icons.palette_outlined),
-                title: const Text('Colourful folders'),
-                subtitle: const Text('Every folder gets its own colour'),
+                title: Text(tr('Colourful folders')),
+                subtitle: Text(tr('Every folder gets its own colour')),
                 value: l.colorful,
                 onChanged: (v) => l.update((x) => x.colorful = v),
               ),
@@ -310,7 +311,7 @@ class AppearancePage extends StatelessWidget {
                   onChanged: (c) => l.update((x) => x.folderColor = c),
                 ),
               ],
-              label('Preview'),
+              label(tr('Preview')),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(
@@ -421,7 +422,7 @@ class _HueSlider extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       child: Row(children: [
-        const Text('Any colour'),
+        Text(tr('Any colour')),
         const SizedBox(width: 12),
         Expanded(
           child: LayoutBuilder(builder: (context, box) {

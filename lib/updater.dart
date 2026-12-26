@@ -7,6 +7,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// A release published on Mediora's GitHub `apk` release tag.
 class MedioraRelease {
@@ -136,10 +137,10 @@ class AppUpdater {
     if (release == null || !context.mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
-        content: Text('Mediora ${release.versionLabel} (build ${release.build}) is ready'),
+        content: Text(tr('Mediora ${release.versionLabel} (build ${release.build}) is ready')),
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
-          label: 'Update',
+          label: tr('Update'),
           onPressed: () {
             if (context.mounted) checkAndPrompt(context);
           },
@@ -260,8 +261,8 @@ class AppUpdater {
   static Future<void> checkAndPrompt(BuildContext context) async {
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.showSnackBar(
-      const SnackBar(
-        content: Text('Checking for updates…'),
+      SnackBar(
+        content: Text(tr('Checking for updates…')),
         duration: Duration(seconds: 2),
       ),
     );
@@ -300,7 +301,7 @@ class AppUpdater {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Mediora ${release.versionLabel} (build ${release.build}) is ready',
+                tr('Mediora ${release.versionLabel} (build ${release.build}) is ready'),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
@@ -312,12 +313,12 @@ class AppUpdater {
               const SizedBox(height: 16),
               FilledButton.icon(
                 icon: const Icon(Icons.system_update_outlined),
-                label: const Text('Update now'),
+                label: Text(tr('Update now')),
                 onPressed: () => Navigator.of(ctx).pop(true),
               ),
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Later'),
+                child: Text(tr('Later')),
               ),
             ],
           ),
@@ -330,7 +331,7 @@ class AppUpdater {
     final allowed = await _channel.invokeMethod<bool>('canInstall').catchError((_) => false) ?? false;
     if (!allowed) {
       messenger?.showSnackBar(
-        const SnackBar(content: Text('Allow Mediora to install updates, then tap Update again')),
+        SnackBar(content: Text(tr('Allow Mediora to install updates, then tap Update again'))),
       );
       await _channel.invokeMethod<bool>('openInstallPermission').catchError((_) => false);
       return;
@@ -355,7 +356,7 @@ class AppUpdater {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Downloading build ${release.build}…',
+                    tr('Downloading build ${release.build}…'),
                     style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 12),
@@ -396,7 +397,7 @@ class AppUpdater {
     }
 
     if (error != null && context.mounted) {
-      messenger?.showSnackBar(SnackBar(content: Text('Update stopped: $error')));
+      messenger?.showSnackBar(SnackBar(content: Text(tr('Update stopped: $error'))));
     }
   }
 }

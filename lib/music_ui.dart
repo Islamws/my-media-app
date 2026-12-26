@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'app_language.dart' show tr;
 
 /// The small pieces the music screens share, so the library, radio, podcasts
 /// and the player all look like one app.
@@ -296,8 +297,7 @@ class LiveBadge extends StatelessWidget {
             decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           ),
           SizedBox(width: compact ? 5 : 6),
-          Text(
-            'LIVE',
+          Text(tr('LIVE'),
             style: TextStyle(
               color: color,
               fontSize: compact ? 9.5 : 11,
@@ -430,7 +430,7 @@ class HubSearchField extends StatelessWidget {
               ? null
               : IconButton(
                   icon: const Icon(Icons.close, size: 18),
-                  tooltip: 'Clear',
+                  tooltip: tr('Clear'),
                   onPressed: onClear,
                 ),
         ),

@@ -9,6 +9,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   just_audio: ^0.9.40
   just_audio_background: ^0.0.1-beta.13
   permission_handler: ^11.3.1

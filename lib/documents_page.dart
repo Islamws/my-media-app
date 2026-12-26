@@ -16,6 +16,7 @@ import 'delete_flow.dart';
 import 'trash.dart';
 import 'glass_sheet.dart';
 import 'pdf_reader_page.dart';
+import 'app_language.dart' show tr;
 
 /// One tab on the Documents screen.
 class DocCategory {
@@ -248,7 +249,7 @@ class _DocumentsPageState extends State<DocumentsPage>
 
   Future<void> _deleteSelected(List<String> paths) async {
     // No question and no message: straight to the Recycle Bin.
-    await _busy('Deleting...', () async {
+    await _busy(tr('Deleting...'), () async {
       for (final p in paths) {
         try {
           await Trash.moveToTrash(p);
@@ -330,11 +331,11 @@ class _DocumentsPageState extends State<DocumentsPage>
               item(Icons.share, 'Share', () => _share([d.path])),
               item(Icons.copy, 'Copy', () {
                 clipFiles([d.path], cut: false);
-                _snack('Copied. Open the folder you want and tap Paste');
+                _snack(tr('Copied. Open the folder you want and tap Paste'));
               }),
               item(Icons.content_cut, 'Cut', () {
                 clipFiles([d.path], cut: true);
-                _snack('Cut. Open the folder you want and tap Paste');
+                _snack(tr('Cut. Open the folder you want and tap Paste'));
               }),
               item(Icons.folder_open, 'Show in folder', () => Navigator.of(context).pop(d.folder)),
               item(Icons.delete_outline, 'Delete', () => _delete(d)),
@@ -351,7 +352,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       return Center(
         child: _docs == null || _scanning
             ? const CircularProgressIndicator()
-            : Text('No ${docCategories[cat].label} files'),
+            : Text(tr('No ${docCategories[cat].label} files')),
       );
     }
     final scheme = Theme.of(context).colorScheme;
@@ -408,16 +409,16 @@ class _DocumentsPageState extends State<DocumentsPage>
 
   PreferredSizeWidget _appBar() {
     return AppBar(
-      title: const Text('Documents'),
+      title: Text(tr('Documents')),
       actions: [
 const ReportAction(),
         IconButton(
           icon: const Icon(Icons.search),
-          tooltip: 'Search everything',
+          tooltip: tr('Search everything'),
           onPressed: () => openGlobalSearch(context),
         ),
         GlassMenuButton<String>(
-          tooltip: 'More',
+          tooltip: tr('More'),
           icon: const Icon(Icons.more_vert),
           onSelected: (v) {
             switch (v) {
@@ -435,20 +436,20 @@ const ReportAction(),
             CheckedPopupMenuItem(
                 value: 'newest',
                 checked: _sort == _DocSort.newest,
-                child: const Text('Newest first')),
+                child: Text(tr('Newest first'))),
             CheckedPopupMenuItem(
                 value: 'name',
                 checked: _sort == _DocSort.name,
-                child: const Text('By name')),
+                child: Text(tr('By name'))),
             CheckedPopupMenuItem(
                 value: 'largest',
                 checked: _sort == _DocSort.largest,
-                child: const Text('Largest first')),
+                child: Text(tr('Largest first'))),
             const PopupMenuDivider(),
-            const PopupMenuItem(
+            PopupMenuItem(
                 value: 'rescan',
                 child: ListTile(
-                    leading: Icon(Icons.refresh), title: Text('Scan again'))),
+                    leading: Icon(Icons.refresh), title: Text(tr('Scan again')))),
           ],
         ),
       ],
@@ -476,7 +477,7 @@ const ReportAction(),
                   icon: const Icon(Icons.close),
                   onPressed: () => setState(() => _selected.clear()),
                 ),
-                title: Text('${_selected.length} selected'),
+                title: Text(tr('${_selected.length} selected')),
               )
             : _appBar(),
         body: Column(
@@ -555,7 +556,7 @@ class _FolderPickerState extends State<_FolderPicker> {
   Widget build(BuildContext context) {
     final subs = _subfolders();
     return AlertDialog(
-      title: const Text('Paste into'),
+      title: Text(tr('Paste into')),
       contentPadding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
       content: SizedBox(
         width: double.maxFinite,
@@ -566,7 +567,7 @@ class _FolderPickerState extends State<_FolderPicker> {
               children: [
                 IconButton(
                   icon: const Icon(Icons.arrow_upward),
-                  tooltip: 'Up one folder',
+                  tooltip: tr('Up one folder'),
                   onPressed: _canUp ? _up : null,
                 ),
                 Expanded(
@@ -582,7 +583,7 @@ class _FolderPickerState extends State<_FolderPicker> {
             const Divider(height: 1),
             Expanded(
               child: subs.isEmpty
-                  ? const Center(child: Text('No folders here'))
+                  ? Center(child: Text(tr('No folders here')))
                   : ListView.builder(
                       itemCount: subs.length,
                       itemBuilder: (_, i) => ListTile(
@@ -596,9 +597,9 @@ class _FolderPickerState extends State<_FolderPicker> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Cancel'))),
         FilledButton(
-            onPressed: () => Navigator.pop(context, _dir), child: const Text('Paste here')),
+            onPressed: () => Navigator.pop(context, _dir), child: Text(tr('Paste here'))),
       ],
     );
   }

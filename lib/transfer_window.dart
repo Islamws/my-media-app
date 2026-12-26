@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 
 import 'file_ops.dart' show TransferProgress;
 import 'glass_sheet.dart' show GlassSheet;
+import 'app_language.dart' show tr;
 
 /// The window a copy or move runs behind: the file being copied, a bar with
 /// the percent, how much of how much, how many files, the speed, the time
@@ -187,12 +188,12 @@ class _TransferWindowState extends State<TransferWindow>
                         children: [
                           Expanded(
                             child: Text(
-                                '${transferSize(p.doneBytes)} of ${transferSize(p.totalBytes)}',
+                                tr('${transferSize(p.doneBytes)} of ${transferSize(p.totalBytes)}'),
                                 style: small),
                           ),
                           if (p.totalFiles > 1)
                             Text(
-                                'File ${(p.doneFiles + 1).clamp(1, p.totalFiles)} of ${p.totalFiles}',
+                                tr('File ${(p.doneFiles + 1).clamp(1, p.totalFiles)} of ${p.totalFiles}'),
                                 style: small),
                         ],
                       ),
@@ -230,8 +231,7 @@ class _TransferWindowState extends State<TransferWindow>
                                     Icon(Icons.usb, size: 16, color: scheme.tertiary),
                                     const SizedBox(width: 6),
                                     Expanded(
-                                      child: Text(
-                                        'Writing the last part to the drive… keep it plugged in.',
+                                      child: Text(tr('Writing the last part to the drive… keep it plugged in.'),
                                         style: small.copyWith(color: scheme.tertiary),
                                       ),
                                     ),
@@ -246,7 +246,7 @@ class _TransferWindowState extends State<TransferWindow>
                         child: FilledButton.tonalIcon(
                           onPressed: stopping ? null : p.cancel,
                           icon: const Icon(Icons.close_rounded, size: 18),
-                          label: const Text('Cancel'),
+                          label: Text(tr('Cancel')),
                         ),
                       ),
                     ],

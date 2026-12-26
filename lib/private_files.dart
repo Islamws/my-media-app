@@ -11,6 +11,7 @@ import 'auth.dart';
 import 'library.dart';
 import 'music_ui.dart';
 import 'photos_model.dart' show isPhotoPath;
+import 'app_language.dart' show tr;
 
 final _native = const MethodChannel('allinone/photo');
 
@@ -251,15 +252,14 @@ class _PrivateFolderPageState extends State<PrivateFolderPage>
       context: context,
       builder: (context) => AlertDialog(
         title: Text(list.length == 1 ? 'Delete this file?' : 'Delete ${list.length} files?'),
-        content: const Text(
-            'Files in the private folder are not kept in the Recycle Bin. This cannot be undone.'),
+        content: Text(tr('Files in the private folder are not kept in the Recycle Bin. This cannot be undone.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Delete')),
+              child: Text(tr('Delete'))),
         ],
       ),
     );
@@ -311,12 +311,12 @@ class _PrivateFolderPageState extends State<PrivateFolderPage>
 const ReportAction(),
           if (selecting) ...[
             IconButton(
-              tooltip: 'Move back out',
+              tooltip: tr('Move back out'),
               icon: const Icon(Icons.lock_open),
               onPressed: _busy ? null : () => _moveOut(_selected.toList()),
             ),
             IconButton(
-              tooltip: 'Delete forever',
+              tooltip: tr('Delete forever'),
               icon: const Icon(Icons.delete_forever_outlined),
               onPressed: _busy ? null : () => _delete(_selected.toList()),
             ),
@@ -326,11 +326,11 @@ const ReportAction(),
       body: _busy
           ? const Center(child: CircularProgressIndicator())
           : entries.isEmpty
-              ? const HubEmptyState(
+              ? HubEmptyState(
                   icon: Icons.lock_outline,
-                  title: 'Nothing private yet',
+                  title: tr('Nothing private yet'),
                   message:
-                      'Pick files in Files and choose "Move to private folder". They leave the phone\'s gallery and only open here, after your fingerprint or PIN.',
+                      tr('Pick files in Files and choose "Move to private folder". They leave the phone\'s gallery and only open here, after your fingerprint or PIN.'),
                 )
               : ListView.builder(
                   padding: const EdgeInsets.only(bottom: 24),
@@ -343,7 +343,7 @@ const ReportAction(),
                       leading: Icon(_iconFor(entry.name)),
                       title: Text(entry.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                       subtitle: Text(
-                          '${_size(entry.bytes)} · added ${_date(entry.added)}'),
+                          tr('${_size(entry.bytes)} · added ${_date(entry.added)}')),
                       trailing: selected
                           ? const Icon(Icons.check_circle)
                           : null,
