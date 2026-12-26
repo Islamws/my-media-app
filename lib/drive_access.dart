@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'app_language.dart' show tr;
 
 /// Faster copies to and from a USB drive or memory card.
 ///
@@ -40,14 +41,13 @@ Future<void> offerDirectDriveAccess(BuildContext context, Iterable<String> paths
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.usb),
-        title: const Text('Copy faster with this drive'),
-        content: const Text(
-            'Android can let Mediora write straight to the drive, skipping a slow '
+        title: Text(tr('Copy faster with this drive')),
+        content: Text(tr('Android can let Mediora write straight to the drive, skipping a slow '
             'layer in between. On the next screen choose the drive itself and tap '
-            '"Use this folder", then "Allow". You only do this once per drive.'),
+            '"Use this folder", then "Allow". You only do this once per drive.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not now')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Continue')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Not now'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -73,7 +73,7 @@ Future<void> offerDirectDriveAccess(BuildContext context, Iterable<String> paths
 Future<void> showDriveSpeedTest(BuildContext context, List<String> drives) async {
   if (drives.isEmpty) {
     ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Plug in a USB drive or memory card first')));
+        SnackBar(content: Text(tr('Plug in a USB drive or memory card first'))));
     return;
   }
   final root = drives.length == 1
@@ -81,7 +81,7 @@ Future<void> showDriveSpeedTest(BuildContext context, List<String> drives) async
       : await showDialog<String>(
           context: context,
           builder: (ctx) => SimpleDialog(
-            title: const Text('Which drive?'),
+            title: Text(tr('Which drive?')),
             children: [
               for (final d in drives)
                 SimpleDialogOption(
@@ -143,14 +143,14 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
     final direct = r?['direct'];
     return AlertDialog(
       icon: const Icon(Icons.speed),
-      title: const Text('Drive speed'),
+      title: Text(tr('Drive speed')),
       content: r == null && _error == null
-          ? const Column(mainAxisSize: MainAxisSize.min, children: [
+          ? Column(mainAxisSize: MainAxisSize.min, children: [
               SizedBox(height: 8),
               CircularProgressIndicator(),
               SizedBox(height: 16),
-              Text('Writing a 64 MB test file to the drive, twice. '
-                  'On a slow drive this takes up to a minute.',
+              Text(tr('Writing a 64 MB test file to the drive, twice. '
+                  'On a slow drive this takes up to a minute.'),
                   textAlign: TextAlign.center),
             ])
           : _error != null
@@ -158,20 +158,19 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
               : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Usual way'),
+                    title: Text(tr('Usual way')),
                     trailing: Text(_line(r!['standard']),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Direct way'),
+                    title: Text(tr('Direct way')),
                     trailing: Text(_line(direct),
                         style: Theme.of(context).textTheme.titleMedium),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                      'This is what the drive itself takes when writing. '
-                      'Copies to it cannot go faster than the higher number.',
+                  Text(tr('This is what the drive itself takes when writing. '
+                      'Copies to it cannot go faster than the higher number.'),
                       style: Theme.of(context).textTheme.bodySmall),
                 ]),
       actions: [
@@ -183,12 +182,12 @@ class _SpeedTestDialogState extends State<_SpeedTestDialog> {
               } catch (_) {}
               if (mounted) _run();
             },
-            child: const Text('Allow direct'),
+            child: Text(tr('Allow direct')),
           ),
         if (r != null || _error != null)
-          TextButton(onPressed: _run, child: const Text('Again')),
+          TextButton(onPressed: _run, child: Text(tr('Again'))),
         if (r != null || _error != null)
-          FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Done')),
+          FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Done'))),
       ],
     );
   }

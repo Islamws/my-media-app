@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import 'library.dart';
+import 'app_language.dart' show tr;
 
 /// The big picture in Now playing: the song's cover, a station's logo, or a
 /// clean panel that says what is playing. A stream's artwork is a web address,
@@ -62,11 +63,11 @@ class ArtworkPanel extends StatelessWidget {
               color: scheme.primary),
           if (live) ...[
             const SizedBox(height: 10),
-            Text('Live radio',
+            Text(tr('Live radio'),
                 style: TextStyle(color: scheme.onSurfaceVariant)),
           ] else if (stream) ...[
             const SizedBox(height: 10),
-            Text('Podcast episode',
+            Text(tr('Podcast episode'),
                 style: TextStyle(color: scheme.onSurfaceVariant)),
           ] else if (track != null) ...[
             const SizedBox(height: 8),
@@ -76,7 +77,7 @@ class ArtworkPanel extends StatelessWidget {
                 Icon(Icons.add_photo_alternate_outlined,
                     size: 18, color: scheme.onSurfaceVariant),
                 const SizedBox(width: 6),
-                Text('Tap to add a cover',
+                Text(tr('Tap to add a cover'),
                     style: TextStyle(color: scheme.onSurfaceVariant)),
               ],
             ),

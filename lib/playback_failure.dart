@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_language.dart' show tr;
 
 /// What he sees when a video will not play here.
 ///
@@ -38,8 +39,7 @@ class PlaybackFailure extends StatelessWidget {
                 const Icon(Icons.videocam_off_outlined,
                     size: 44, color: Colors.white70),
                 const SizedBox(height: 12),
-                Text(
-                  "This video won't play",
+                Text(tr("This video won't play"),
                   textAlign: TextAlign.center,
                   style: t.titleMedium?.copyWith(
                       color: Colors.white, fontWeight: FontWeight.w600),
@@ -53,8 +53,7 @@ class PlaybackFailure extends StatelessWidget {
                   style: t.bodyMedium?.copyWith(color: Colors.white70),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  'The file may be damaged, or this phone may not have what it needs to play it.',
+                Text(tr('The file may be damaged, or this phone may not have what it needs to play it.'),
                   textAlign: TextAlign.center,
                   style: t.bodySmall?.copyWith(color: Colors.white54),
                 ),
@@ -68,7 +67,7 @@ class PlaybackFailure extends StatelessWidget {
                       OutlinedButton.icon(
                         onPressed: onRetry,
                         icon: const Icon(Icons.refresh, size: 18),
-                        label: const Text('Try again'),
+                        label: Text(tr('Try again')),
                         style: OutlinedButton.styleFrom(
                             foregroundColor: Colors.white),
                       ),
@@ -76,7 +75,7 @@ class PlaybackFailure extends StatelessWidget {
                       FilledButton.icon(
                         onPressed: onNext,
                         icon: const Icon(Icons.skip_next, size: 18),
-                        label: const Text('Next video'),
+                        label: Text(tr('Next video')),
                         // Dark ink on the light fill: readable on the panel.
                         style: FilledButton.styleFrom(
                             foregroundColor: Colors.black87),
@@ -85,7 +84,7 @@ class PlaybackFailure extends StatelessWidget {
                       onPressed: onClose,
                       style:
                           TextButton.styleFrom(foregroundColor: Colors.white70),
-                      child: const Text('Close'),
+                      child: Text(tr('Close')),
                     ),
                   ],
                 ),
@@ -119,7 +118,7 @@ class FeedPlaybackFailure extends StatelessWidget {
               const Icon(Icons.videocam_off_outlined,
                   size: 40, color: Colors.white70),
               const SizedBox(height: 10),
-              Text("This video won't play",
+              Text(tr("This video won't play"),
                   textAlign: TextAlign.center,
                   style: t.titleSmall?.copyWith(color: Colors.white)),
               const SizedBox(height: 4),
@@ -132,12 +131,12 @@ class FeedPlaybackFailure extends StatelessWidget {
               FilledButton.icon(
                 onPressed: onSkip,
                 icon: const Icon(Icons.skip_next, size: 18),
-                label: const Text('Next video'),
+                label: Text(tr('Next video')),
                 style:
                     FilledButton.styleFrom(foregroundColor: Colors.black87),
               ),
               const SizedBox(height: 4),
-              Text('Swipe up for the next one.',
+              Text(tr('Swipe up for the next one.'),
                   style: t.bodySmall?.copyWith(color: Colors.white54)),
             ],
           ),

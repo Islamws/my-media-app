@@ -5,6 +5,7 @@ import 'delete_flow.dart';
 import 'diagnostics.dart';
 import 'duplicate_finder.dart';
 import 'duplicate_scan.dart';
+import 'app_language.dart' show tr;
 
 List<DuplicateGroup> _scan(String root) => scanDuplicates(root);
 
@@ -104,12 +105,12 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     final muted = theme.colorScheme.onSurfaceVariant;
     final groups = _groups;
     return Scaffold(
-      appBar: AppBar(title: const Text('Duplicate files'), actions: [
+      appBar: AppBar(title: Text(tr('Duplicate files')), actions: [
         const ReportAction(),
         IconButton(
             onPressed: groups == null || _moving ? null : _load,
             icon: const Icon(Icons.refresh),
-            tooltip: 'Scan again'),
+            tooltip: tr('Scan again')),
       ]),
       bottomNavigationBar: groups == null || groups.isEmpty
           ? null
@@ -131,27 +132,27 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             )),
       body: SafeArea(child: () {
         if (_failed) {
-          return const Center(
+          return Center(
               child: Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('Could not scan this storage. Check access and try again.',
+                  child: Text(tr('Could not scan this storage. Check access and try again.'),
                       textAlign: TextAlign.center)));
         }
         if (groups == null) {
-          return const Center(
+          return Center(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
             CircularProgressIndicator(),
             SizedBox(height: 16),
-            Text('Comparing your files…'),
+            Text(tr('Comparing your files…')),
             SizedBox(height: 4),
-            Text('Big folders take a minute', style: TextStyle(fontSize: 12)),
+            Text(tr('Big folders take a minute'), style: TextStyle(fontSize: 12)),
           ]));
         }
         if (groups.isEmpty) {
-          return const Center(
+          return Center(
               child: Padding(
                   padding: EdgeInsets.all(24),
-                  child: Text('No duplicate files here. Every file is one of a kind.',
+                  child: Text(tr('No duplicate files here. Every file is one of a kind.'),
                       textAlign: TextAlign.center)));
         }
         return ListView(
@@ -183,7 +184,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                         Padding(
                           padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
                           child: Text(
-                              '${g.copies} copies · ${_size(g.bytesEach)} each · same content',
+                              tr('${g.copies} copies · ${_size(g.bytesEach)} each · same content'),
                               style: theme.textTheme.bodySmall
                                   ?.copyWith(color: muted)),
                         ),

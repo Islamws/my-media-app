@@ -27,6 +27,7 @@ import 'file_clipboard.dart';
 import 'sort_order.dart';
 import 'sort_sheet.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -316,7 +317,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     if (!hasNew) return icon;
     return Stack(children: [
       icon,
-      Positioned(top: 4, right: 4, child: Semantics(label: 'Contains new videos',
+      Positioned(top: 4, right: 4, child: Semantics(label: tr('Contains new videos'),
         child: Container(width: 11, height: 11, decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: const Color(0xFFFFB74D),
@@ -449,7 +450,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 const SizedBox(height: 6),
                 Text(folderLabel(d), maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: t.titleSmall?.copyWith(color: folderColor(d))),
-                Text('${groups[d]!.length} videos', style: t.bodySmall),
+                Text(tr('${groups[d]!.length} videos'), style: t.bodySmall),
               ],
             ),
           );
@@ -477,7 +478,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               groups[d]!.any((f) => videoWatch.isNew(f.version))),
           title: Text(folderLabel(d), style: TextStyle(color: folderColor(d))),
           subtitle: Text(
-            '${groups[d]!.length} videos • $d',
+            tr('${groups[d]!.length} videos • $d'),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -485,7 +486,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
           onLongPress: () => showVideoFolderActions(context, d),
           trailing: IconButton(
             icon: const Icon(Icons.more_vert),
-            tooltip: 'Folder options',
+            tooltip: tr('Folder options'),
             onPressed: () => showVideoFolderActions(context, d),
           ),
         );
@@ -589,7 +590,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                         right: 0,
                         child: IconButton(
                           icon: const Icon(Icons.more_vert, shadows: [Shadow(blurRadius: 4)]),
-                          tooltip: 'More',
+                          tooltip: tr('More'),
                           onPressed: () => menu(i),
                         ),
                       ),
@@ -631,7 +632,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               ? null
               : IconButton(
                   icon: const Icon(Icons.more_vert),
-                  tooltip: 'More',
+                  tooltip: tr('More'),
                   onPressed: () => menu(i),
                 ),
         );
@@ -704,13 +705,13 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
     final bytes = picked.fold(0, (int n, f) => n + f.size);
     return AppBar(
       automaticallyImplyLeading: false,
-      leading: IconButton(icon: const Icon(Icons.close), tooltip: 'Cancel', onPressed: _clearSelection),
+      leading: IconButton(icon: const Icon(Icons.close), tooltip: tr('Cancel'), onPressed: _clearSelection),
       title: PathTitle(top: niceSize(bytes), main: '${picked.length} selected'),
       actions: [
         const ReportAction(),
         IconButton(
           icon: const Icon(Icons.more_horiz),
-          tooltip: 'Actions',
+          tooltip: tr('Actions'),
           onPressed: picked.isEmpty ? null : () => _openVideoActions(picked),
         ),
         const SizedBox(width: 4),
@@ -789,7 +790,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               }),
             ),
           GlassMenuButton<String>(
-            tooltip: 'More',
+            tooltip: tr('More'),
             icon: const Icon(Icons.more_vert),
             onSelected: (v) {
               switch (v) {
@@ -814,30 +815,30 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
               PopupMenuItem(
                   value: 'search',
                   child: ListTile(
-                      leading: Icon(Icons.search), title: Text('Search'))),
-              const PopupMenuItem(
+                      leading: Icon(Icons.search), title: Text(tr('Search')))),
+              PopupMenuItem(
                   value: 'editor',
                   child: ListTile(
-                      leading: Icon(Icons.movie_edit), title: Text('Editor'))),
-              const PopupMenuItem(
+                      leading: Icon(Icons.movie_edit), title: Text(tr('Editor')))),
+              PopupMenuItem(
                   value: 'look',
                   child: ListTile(
                       leading: Icon(Icons.palette_outlined),
-                      title: Text('Appearance'))),
-              const PopupMenuItem(
+                      title: Text(tr('Appearance')))),
+              PopupMenuItem(
                   value: 'view',
-                  child: ListTile(leading: Icon(Icons.tune), title: Text('View'))),
-              const PopupMenuItem(
+                  child: ListTile(leading: Icon(Icons.tune), title: Text(tr('View')))),
+              PopupMenuItem(
                   value: 'rescan',
                   child: ListTile(
-                      leading: Icon(Icons.refresh), title: Text('Rescan'))),
+                      leading: Icon(Icons.refresh), title: Text(tr('Rescan')))),
               // The folder's own actions stay, at the end, and only inside one.
               if (inFolder)
-                const PopupMenuItem(
+                PopupMenuItem(
                     value: 'folder',
                     child: ListTile(
                         leading: Icon(Icons.folder_outlined),
-                        title: Text('Folder'))),
+                        title: Text(tr('Folder')))),
             ],
           ),
         ],
@@ -849,7 +850,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
       return Column(children: [
         AppBar(
             automaticallyImplyLeading: false,
-            title: const Text('Video'),
+            title: Text(tr('Video')),
             actions: const [ReportAction()]),
         Expanded(child: Center(
         child: Padding(
@@ -859,12 +860,11 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.movie, size: 64),
               const SizedBox(height: 16),
-              const Text(
-                'To find your videos, allow access to all files.',
+              Text(tr('To find your videos, allow access to all files.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _ask, child: const Text('Grant access')),
+              FilledButton(onPressed: _ask, child: Text(tr('Grant access'))),
             ],
           ),
         ),
@@ -901,7 +901,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 onPaste: () async {
                   final dest = openFolder;
                   if (dest == null) {
-                    _snack('Open a folder first, then Paste');
+                    _snack(tr('Open a folder first, then Paste'));
                     return;
                   }
                   await _pasteVideos(dest);
@@ -950,12 +950,12 @@ class VideoCover extends StatelessWidget {
               if (isNew)
                 Positioned(top: round ? height * 0.13 : 4, left: round ? 0 : 4,
                   right: round ? 0 : null, child: Align(alignment: round ? Alignment.center : Alignment.centerLeft,
-                  child: Semantics(label: 'New video',
+                  child: Semantics(label: tr('New video'),
                   excludeSemantics: true, child: DecoratedBox(
                     decoration: BoxDecoration(color: const Color(0xFF79471E),
                       borderRadius: BorderRadius.circular(4)),
-                    child: const Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                      child: Text('NEW', style: TextStyle(color: Colors.white,
+                    child: Padding(padding: EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                      child: Text(tr('NEW'), style: TextStyle(color: Colors.white,
                         fontSize: 9, fontWeight: FontWeight.w800))),
                   ),
                 ))),

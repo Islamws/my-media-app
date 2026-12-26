@@ -45,6 +45,7 @@ import 'about_page.dart';
 import 'backup.dart';
 import 'private_files.dart';
 import 'storage_analyzer_page.dart';
+import 'app_language.dart' show tr;
 
 export 'photos_model.dart';
 
@@ -166,7 +167,7 @@ class _EditWithSheetState extends State<_EditWithSheet> {
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                  child: Text('Edit with',
+                  child: Text(tr('Edit with'),
                       style: text.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
                 ),
                 // The app's own editor, marked as the one to pick.
@@ -203,7 +204,7 @@ class _EditWithSheetState extends State<_EditWithSheet> {
                                 Text('Mediora',
                                     style: text.bodyLarge
                                         ?.copyWith(fontWeight: FontWeight.w600)),
-                                Text("This app's editor",
+                                Text(tr("This app's editor"),
                                     style: text.bodySmall?.copyWith(
                                         color: scheme.onSurface.withValues(alpha: 0.7))),
                               ],
@@ -215,7 +216,7 @@ class _EditWithSheetState extends State<_EditWithSheet> {
                               color: scheme.primary.withValues(alpha: 0.22),
                               borderRadius: BorderRadius.circular(20),
                             ),
-                            child: Text('Primary',
+                            child: Text(tr('Primary'),
                                 style: text.labelSmall?.copyWith(color: scheme.primary)),
                           ),
                         ]),
@@ -241,7 +242,7 @@ class _EditWithSheetState extends State<_EditWithSheet> {
                 // Pinned at the bottom, outside the scroll.
                 ListTile(
                   leading: const Icon(Icons.apps),
-                  title: const Text('Other apps...'),
+                  title: Text(tr('Other apps...')),
                   onTap: () => Navigator.pop(ctx, ''),
                 ),
               ]);
@@ -265,7 +266,7 @@ Future<String?> openPhotoEditor(BuildContext context, String path) async {
     photoLibrary.scan();
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text('Saved as ${baseName(saved)}')));
+      ..showSnackBar(SnackBar(content: Text(tr('Saved as ${baseName(saved)}'))));
   }
   return saved;
 }
@@ -568,7 +569,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     final roots = await findStorageRoots();
     if (!mounted) return;
     if (roots.isEmpty) {
-      _snack('No storage to look at');
+      _snack(tr('No storage to look at'));
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(
@@ -597,12 +598,12 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     }
     if (!mounted) return;
     if (backups.isEmpty) {
-      _snack('No backups found. They are kept in the Download folder.');
+      _snack(tr('No backups found. They are kept in the Download folder.'));
       return;
     }
     final picked = await showGlassMenu<BackupFile>(
       context: context,
-      title: 'Restore',
+      title: tr('Restore'),
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -670,7 +671,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         ),
         title:
             Text(folderLabel(f.path), maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text('${f.photos.length} photos'),
+        subtitle: Text(tr('${f.photos.length} photos')),
       ),
       builder: (ctx) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -705,19 +706,19 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       case 'lock':
         if (locked) {
           albumPrefs.setLocked(f.path, false);
-          _snack('Lock removed');
+          _snack(tr('Lock removed'));
         } else if (await authenticate(context, 'Lock "${baseName(f.path)}"')) {
           albumPrefs.setLocked(f.path, true);
           if (openFolder == f.path) _unlocked.add(f.path);
-          _snack('Album locked. It will ask for your fingerprint to open.');
+          _snack(tr('Album locked. It will ask for your fingerprint to open.'));
         }
       case 'hide':
         albumPrefs.setHidden(f.path, !hidden);
         if (!hidden) {
           if (openFolder == f.path) _openFolder(null);
-          _snack('Album hidden. Show it again from ⋮ ▸ Hidden.');
+          _snack(tr('Album hidden. Show it again from ⋮ ▸ Hidden.'));
         } else {
-          _snack('Album visible again');
+          _snack(tr('Album visible again'));
         }
       case 'share':
         _share([for (final p in f.photos) p.path]);
@@ -732,9 +733,9 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     try {
       final to = await renameTo(f.path, name);
       _afterAlbumMoved(f.path, to);
-      _snack('Renamed');
+      _snack(tr('Renamed'));
     } on FileSystemException catch (e) {
-      _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
+      _snack(e.message.isNotEmpty ? e.message : tr("Couldn't rename"));
     }
   }
 
@@ -786,7 +787,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         if (!(e is File && _isPhoto(e.path))) others++;
       }
     } catch (_) {}
-    await _busy('Deleting...', () async {
+    await _busy(tr('Deleting...'), () async {
       if (others == 0) {
         try {
           await Trash.moveToTrash(f.path);
@@ -928,7 +929,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       await photoLibrary.add(to);
       if (mounted) setState(() => _leaveSelection());
     } on FileSystemException catch (e) {
-      _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
+      _snack(e.message.isNotEmpty ? e.message : tr("Couldn't rename"));
     }
   }
 
@@ -1081,7 +1082,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       ]),
     ];
     if (folders.isEmpty) {
-      return const Center(child: Text('All albums are hidden. ⋮ ▸ Show hidden'));
+      return Center(child: Text(tr('All albums are hidden. ⋮ ▸ Show hidden')));
     }
     final bottom = MediaQuery.of(context).padding.bottom;
     final t = Theme.of(context).textTheme;
@@ -1126,7 +1127,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             radius: v.radiusFor(tileWidth),
             picture: _albumThumb(f),
             name: _albumName(f, t.titleSmall),
-            count: Text('${f.photos.length} photos',
+            count: Text(tr('${f.photos.length} photos'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.bodySmall),
@@ -1330,11 +1331,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(list.length == 1 ? 'Hide this photo?' : 'Hide ${list.length} photos?'),
-        content: const Text('They will disappear from your albums and from other gallery apps. '
-            'Find them in Photos → ⋮ → Hidden (opens with your fingerprint).'),
+        content: Text(tr('They will disappear from your albums and from other gallery apps. '
+            'Find them in Photos → ⋮ → Hidden (opens with your fingerprint).')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Hide'))),
         ],
       ),
     );
@@ -1363,7 +1364,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           icon: const Icon(Icons.close),
           onPressed: () => setState(() => _leaveSelection()),
         ),
-        title: Text('${_selected.length} selected'),
+        title: Text(tr('${_selected.length} selected')),
         actions: const [ReportAction()],
       );
     }
@@ -1383,7 +1384,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 autofocus: true,
                 onChanged: (v) => setState(() => _query = v),
                 decoration: InputDecoration(
-                  hintText: 'Search by name (e.g. IMG_2024, Screenshot)',
+                  hintText: tr('Search by name (e.g. IMG_2024, Screenshot)'),
                   prefixIcon: const Icon(Icons.search, size: 20),
                   contentPadding: EdgeInsets.zero,
                   filled: true,
@@ -1410,21 +1411,21 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         if (inFolder && folder.path == allPhotosKey)
           IconButton(
             icon: const Icon(Icons.search),
-            tooltip: 'Search everything',
+            tooltip: tr('Search everything'),
             onPressed: () => openGlobalSearch(context),
           )
         else if (inFolder)
           // A three-dot button drops its menu down; a hold brings up the card.
           GlassMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            tooltip: 'More',
+            tooltip: tr('More'),
             itemBuilder: (ctx) => glassMenuEntries(ctx, _albumMenuItems(folder)),
             onSelected: (v) => _albumPicked(folder, v),
           )
         else
           GlassMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            tooltip: 'More',
+            tooltip: tr('More'),
             itemBuilder: (ctx) => glassMenuEntries(ctx, _pageMenuItems()),
             onSelected: _pageMenuPicked,
           ),
@@ -1438,7 +1439,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       return Column(children: [
         AppBar(
             automaticallyImplyLeading: false,
-            title: const Text('Photos'),
+            title: Text(tr('Photos')),
             actions: const [ReportAction()]),
         Expanded(child: Center(
         child: Padding(
@@ -1448,12 +1449,11 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.photo_library, size: 64),
               const SizedBox(height: 16),
-              const Text(
-                'To find your photos, allow access to all files.',
+              Text(tr('To find your photos, allow access to all files.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
-              FilledButton(onPressed: _ask, child: const Text('Grant access')),
+              FilledButton(onPressed: _ask, child: Text(tr('Grant access'))),
             ],
           ),
         ),
@@ -1503,7 +1503,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
               Expanded(
                 child: inFolder
                     ? (folder.photos.isEmpty
-                        ? const Center(child: Text('No photos match'))
+                        ? Center(child: Text(tr('No photos match')))
                         : _photoGrid(folder))
                     : _folderGrid(photoLibrary.folders),
               ),
@@ -1512,7 +1512,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
                 onPaste: () async {
                   final dest = openFolder;
                   if (dest == null || dest == allPhotosKey) {
-                    _snack('Open a folder first, then Paste');
+                    _snack(tr('Open a folder first, then Paste'));
                     return;
                   }
                   await _pastePhotos(dest);
@@ -1629,8 +1629,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
           duration: const Duration(milliseconds: 400), curve: Curves.easeInOut);
     });
     setState(() {});
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-      content: Text('Slideshow started - tap to stop'),
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(tr('Slideshow started - tap to stop')),
       duration: Duration(seconds: 2),
     ));
   }
@@ -1663,12 +1663,12 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hide this photo?'),
-        content: const Text('It will disappear from your albums and from other gallery apps. '
-            'Find it in Photos → ⋮ → Hidden (opens with your fingerprint).'),
+        title: Text(tr('Hide this photo?')),
+        content: Text(tr('It will disappear from your albums and from other gallery apps. '
+            'Find it in Photos → ⋮ → Hidden (opens with your fingerprint).')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Hide')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Hide'))),
         ],
       ),
     );
@@ -1683,7 +1683,7 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
     }
     photoLibrary.remove(photo.path);
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo hidden')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Photo hidden'))));
     _dropCurrent();
   }
 
@@ -1931,8 +1931,8 @@ class _PhotoViewerPageState extends State<PhotoViewerPage> {
                             placeholder: Colors.transparent,
                             // Decode near screen size to keep memory reasonable.
                             cacheWidth: viewerDecodeWidth(context),
-                            onError: const Center(
-                              child: Text("Can't open this photo",
+                            onError: Center(
+                              child: Text(tr("Can't open this photo"),
                                   style: TextStyle(color: Colors.white70)),
                             ),
                           ),
@@ -2160,11 +2160,11 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
             IconButton(
               visualDensity: VisualDensity.compact,
               icon: const Icon(Icons.copy, size: 18),
-              tooltip: 'Copy',
+              tooltip: tr('Copy'),
               onPressed: () {
                 Clipboard.setData(ClipboardData(text: v));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Copied')),
+                  SnackBar(content: Text(tr('Copied'))),
                 );
               },
             ),
@@ -2187,16 +2187,16 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
           children: [
-            Text('Details', style: Theme.of(context).textTheme.titleLarge),
+            Text(tr('Details'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            _row('Name', name),
-            _row('Path', p.path, copy: true),
-            _row('Size', '${_fmtSize(p.size)}  (${p.size} bytes)'),
+            _row(tr('Name'), name),
+            _row(tr('Path'), p.path, copy: true),
+            _row(tr('Size'), '${_fmtSize(p.size)}  (${p.size} bytes)'),
             if (_w != null && _h != null)
-              _row('Resolution',
+              _row(tr('Resolution'),
                   '$_w × $_h  (${(_w! * _h! / 1e6).toStringAsFixed(1)} MP)'),
-            _row('Type', type),
-            _row('Modified', _fmtDate(p.modified)),
+            _row(tr('Type'), type),
+            _row(tr('Modified'), _fmtDate(p.modified)),
             for (final e in _exif.entries)
               _row(e.key, e.value, copy: e.key == 'Location'),
             if (_loading)
@@ -2264,7 +2264,7 @@ class _TrashPageState extends State<TrashPage> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(ctx).colorScheme.error),
@@ -2335,9 +2335,9 @@ class _TrashPageState extends State<TrashPage> {
               const SizedBox(height: 12),
               Text(baseName(e.originalPath),
                   style: Theme.of(ctx).textTheme.titleMedium),
-              Text('From: ${_dirOf(e.originalPath)}',
+              Text(tr('From: ${_dirOf(e.originalPath)}'),
                   style: Theme.of(ctx).textTheme.bodySmall),
-              Text('Deleted ${_fmtDate(e.deletedAt)} · ${e.daysLeft} days left',
+              Text(tr('Deleted ${_fmtDate(e.deletedAt)} · ${e.daysLeft} days left'),
                   style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 16),
               Row(
@@ -2345,7 +2345,7 @@ class _TrashPageState extends State<TrashPage> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.delete_forever),
-                      label: const Text('Delete forever'),
+                      label: Text(tr('Delete forever')),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _deleteForever([e]);
@@ -2356,7 +2356,7 @@ class _TrashPageState extends State<TrashPage> {
                   Expanded(
                     child: FilledButton.icon(
                       icon: const Icon(Icons.restore),
-                      label: const Text('Restore'),
+                      label: Text(tr('Restore')),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _restore([e]);
@@ -2390,7 +2390,7 @@ class _TrashPageState extends State<TrashPage> {
             ? null
             : [
                 if (items.isNotEmpty)
-                  TextButton(onPressed: _empty, child: const Text('Empty')),
+                  TextButton(onPressed: _empty, child: Text(tr('Empty'))),
               ],
       ),
       bottomNavigationBar: selecting
@@ -2413,13 +2413,13 @@ class _TrashPageState extends State<TrashPage> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : items.isEmpty
-              ? const Center(
+              ? Center(
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(Icons.delete_outline, size: 64),
                       SizedBox(height: 12),
-                      Text('Recycle Bin is empty'),
+                      Text(tr('Recycle Bin is empty')),
                     ],
                   ),
                 )
@@ -2467,7 +2467,7 @@ class _TrashPageState extends State<TrashPage> {
                                     color: Colors.black54,
                                     padding: const EdgeInsets.symmetric(vertical: 2),
                                     child: Text(
-                                      '${e.daysLeft} days',
+                                      tr('${e.daysLeft} days'),
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                           color: Colors.white, fontSize: 11),

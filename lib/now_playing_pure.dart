@@ -295,7 +295,7 @@ class _PaperBody extends StatelessWidget {
                 children: [
                   Align(
                     alignment: AlignmentDirectional.centerStart,
-                    child: Text('NOW PLAYING',
+                    child: Text(tr('NOW PLAYING'),
                         style: TextStyle(
                             color: look.mute, fontSize: 11, letterSpacing: 3)),
                   ),

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
+import 'app_language.dart' show tr;
 
 final activityProfile = ActivityProfile();
 
@@ -136,37 +137,36 @@ class ActivityProfilePage extends StatelessWidget {
             appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Profile')),
+        ],title: Text(tr('Profile'))),
             body: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 136),
                 children: [
-                  Text('Your activity',
+                  Text(tr('Your activity'),
                       style: Theme.of(context).textTheme.headlineSmall),
-                  const Text(
-                      'Recorded on this device from this update onward.'),
+                  Text(tr('Recorded on this device from this update onward.')),
                   const SizedBox(height: 12),
                   Card(
                       child: Column(children: [
                     ListTile(
                         leading: const Icon(Icons.movie),
-                        title: const Text('Watch time'),
+                        title: Text(tr('Watch time')),
                         trailing: Text(_time(p.totals['Video'] ?? 0))),
                     ListTile(
                         leading: const Icon(Icons.music_note),
-                        title: const Text('Listen time'),
+                        title: Text(tr('Listen time')),
                         trailing: Text(_time(p.totals['Music'] ?? 0))),
                     ListTile(
                         leading: const Icon(Icons.local_fire_department),
-                        title: const Text('Activity streak'),
+                        title: Text(tr('Activity streak')),
                         trailing: Text('${p.streak} ${p.streak == 1 ? 'day' : 'days'}')),
                     ListTile(
                         leading: const Icon(Icons.folder_open),
-                        title: const Text('Video folders opened'),
+                        title: Text(tr('Video folders opened')),
                         trailing:
                             Text('${p.totals['Video folder opens'] ?? 0}')),
                     ListTile(
                         leading: const Icon(Icons.folder_outlined),
-                        title: const Text('File folders opened'),
+                        title: Text(tr('File folders opened')),
                         trailing:
                             Text('${p.totals['Files folder opens'] ?? 0}')),
                   ])),
@@ -180,20 +180,19 @@ class ActivityProfilePage extends StatelessWidget {
                       Chip(label: Text('$label: ${p.totals[key] ?? 0}')),
                   ]),
                   const SizedBox(height: 12),
-                  Text('Most played',
+                  Text(tr('Most played'),
                       style: Theme.of(context).textTheme.titleLarge),
-                  if (most.isEmpty) const Text('No plays recorded yet.'),
+                  if (most.isEmpty) Text(tr('No plays recorded yet.')),
                   for (final item in most.take(5))
                     ListTile(
                         title: Text(item.key.split('\n').last),
                         subtitle: Text(item.key.split('\n').first),
                         trailing: Text('${item.value} ${item.value == 1 ? 'play' : 'plays'}')),
                   const SizedBox(height: 12),
-                  Text('Recent activity',
+                  Text(tr('Recent activity'),
                       style: Theme.of(context).textTheme.titleLarge),
                   if (p.recent.isEmpty)
-                    const Text(
-                        'Play media or open a folder to start your history.'),
+                    Text(tr('Play media or open a folder to start your history.')),
                   for (final item in p.recent.take(30))
                     ListTile(
                         title: Text(item['label'] as String),
@@ -201,7 +200,7 @@ class ActivityProfilePage extends StatelessWidget {
                             '${item['kind']} · ${DateTime.fromMillisecondsSinceEpoch(item['at'] as int).toLocal().toString().substring(0, 16)}')),
                   const Divider(),
                   SwitchListTile(
-                      title: const Text('Record activity on this device'),
+                      title: Text(tr('Record activity on this device')),
                       value: p.enabled,
                       onChanged: p.setEnabled),
                   TextButton(
@@ -209,22 +208,21 @@ class ActivityProfilePage extends StatelessWidget {
                         final yes = await showDialog<bool>(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                                    title: const Text('Clear profile history?'),
-                                    content: const Text(
-                                        'This does not delete any media.'),
+                                    title: Text(tr('Clear profile history?')),
+                                    content: Text(tr('This does not delete any media.')),
                                     actions: [
                                       TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, false),
-                                          child: const Text('Cancel')),
+                                          child: Text(tr('Cancel'))),
                                       TextButton(
                                           onPressed: () =>
                                               Navigator.pop(ctx, true),
-                                          child: const Text('Clear')),
+                                          child: Text(tr('Clear'))),
                                     ]));
                         if (yes == true) p.clear();
                       },
-                      child: const Text('Clear activity history')),
+                      child: Text(tr('Clear activity history'))),
                 ]));
       });
 }

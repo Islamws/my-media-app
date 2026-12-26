@@ -44,8 +44,10 @@ import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
 import 'drive_access.dart' show showDriveSpeedTest;
+import 'language_picker.dart';
 import 'wifi_transfer.dart';
 import 'video_page.dart' show videoLibrary;
+import 'app_language.dart' show tr;
 
 part 'files_look.dart';
 
@@ -381,7 +383,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         }
       });
       if (!stillThere) {
-        _snack('That drive was removed');
+        _snack(tr('That drive was removed'));
         _load();
         return;
       }
@@ -531,7 +533,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     final r = await openAnyFile(path);
     if (!mounted) return;
     if (r.noApp) {
-      _snack('No app on this phone can open this file');
+      _snack(tr('No app on this phone can open this file'));
     } else if (r.done == false) {
       _snack("Couldn't open: ${r.message}");
     }
@@ -567,7 +569,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               onSubmitted: (_) => submit(),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
               FilledButton(onPressed: submit, child: Text(action)),
             ],
           );
@@ -604,7 +606,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       setState(() => _leaveSelection());
       await _load(keepScroll: true);
     } on FileSystemException catch (e) {
-      _snack(e.message.isNotEmpty ? e.message : "Couldn't rename");
+      _snack(e.message.isNotEmpty ? e.message : tr("Couldn't rename"));
     }
   }
 
@@ -699,11 +701,11 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.unarchive_outlined),
-        title: const Text('Extract'),
-        content: Text('Extract "$name" into the folder "${archiveStem(name)}"?'),
+        title: Text(tr('Extract')),
+        content: Text(tr('Extract "$name" into the folder "${archiveStem(name)}"?')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Extract')),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Extract'))),
         ],
       ),
     );
@@ -712,11 +714,11 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     final target = uniquePath(parent, archiveStem(name));
     String? password;
     while (mounted) {
-      final r = await _busy('Extracting...', () => extractArchive(path, target, password: password));
+      final r = await _busy(tr('Extracting...'), () => extractArchive(path, target, password: password));
       if (!mounted || r == null) return;
       if (r.result == ExtractResult.needPassword || r.result == ExtractResult.wrongPassword) {
         password = await _askPassword(
-          title: 'Password',
+          title: tr('Password'),
           note: r.result == ExtractResult.wrongPassword
               ? 'Wrong password, try again.'
               : '"$name" is protected with a password.',
@@ -730,8 +732,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         ScaffoldMessenger.of(context)
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(
-            content: Text('Extracted to "${baseName(target)}"'),
-            action: SnackBarAction(label: 'Open', onPressed: () => _go(target)),
+            content: Text(tr('Extracted to "${baseName(target)}"')),
+            action: SnackBarAction(label: tr('Open'), onPressed: () => _go(target)),
           ));
       } else {
         _removeIfEmpty(target);
@@ -768,7 +770,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 autofocus: true,
                 obscureText: hide,
                 decoration: InputDecoration(
-                  labelText: 'Password',
+                  labelText: tr('Password'),
                   suffixIcon: IconButton(
                     icon: Icon(hide ? Icons.visibility : Icons.visibility_off),
                     onPressed: () => setD(() => hide = !hide),
@@ -779,8 +781,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('OK')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('OK'))),
           ],
         ),
       ),
@@ -811,25 +813,25 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 TextField(
                   controller: name,
                   autofocus: true,
-                  decoration: InputDecoration(labelText: 'Name', suffixText: '.zip', errorText: error),
+                  decoration: InputDecoration(labelText: tr('Name'), suffixText: '.zip', errorText: error),
                 ),
                 const SizedBox(height: 8),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   value: usePw,
                   onChanged: (v) => setD(() => usePw = v ?? false),
-                  title: const Text('Protect with a password'),
+                  title: Text(tr('Protect with a password')),
                 ),
                 if (usePw)
                   TextField(
                     controller: pw,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    decoration: InputDecoration(labelText: tr('Password')),
                   ),
               ],
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
             FilledButton(
               onPressed: () {
                 final err = checkName(name.text) ??
@@ -840,7 +842,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                   Navigator.pop(ctx, true);
                 }
               },
-              child: const Text('Compress'),
+              child: Text(tr('Compress')),
             ),
           ],
         ),
@@ -851,7 +853,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     if (n.toLowerCase().endsWith('.zip')) n = n.substring(0, n.length - 4);
     final out = uniquePath(_dir, '$n.zip');
     Object? failure;
-    await _busy('Compressing...', () async {
+    await _busy(tr('Compressing...'), () async {
       try {
         await compressToZip(paths, out, password: usePw ? pw.text : null);
       } catch (e) {
@@ -870,7 +872,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   void _share(List<String> paths) {
     final files = paths.where((p) => FileSystemEntity.isFileSync(p)).toList();
     if (files.isEmpty) {
-      _snack('Folders can\'t be shared, only files');
+      _snack(tr('Folders can\'t be shared, only files'));
       return;
     }
     shareFiles(files);
@@ -998,7 +1000,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   }
 
   void _flashAnalyzerMissing() => ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('This location is no longer available. Rescan storage.')));
+      SnackBar(content: Text(tr('This location is no longer available. Rescan storage.'))));
 
   PreferredSizeWidget _appBar() {
     final t = _theme.textTheme;
@@ -1009,7 +1011,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           icon: const Icon(Icons.close),
           onPressed: () => setState(() => _leaveSelection()),
         ),
-        title: Text('${_selected.length} selected'),
+        title: Text(tr('${_selected.length} selected')),
         actions: const [ReportAction()],
       );
     }
@@ -1046,7 +1048,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_palette != null && _atRoot)
-                  Text('Files',
+                  Text(tr('Files'),
                       style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))
                 else ...[
                 Text(parts.isEmpty ? 'File Manager' : '${parts.join('/')}/',
@@ -1060,7 +1062,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         const ReportAction(),
         IconButton(
           icon: const Icon(Icons.search),
-          tooltip: 'Search everything',
+          tooltip: tr('Search everything'),
           onPressed: () => openGlobalSearch(context, folder: _dir),
         ),
         IconButton(
@@ -1093,6 +1095,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 openAppearance(context);
               case 'fileslook':
                 showFilesLookPicker(context);
+              case 'language':
+                showLanguagePicker(context);
               case 'speedtest':
                 showDriveSpeedTest(context, sdRoots);
               case 'wifi':
@@ -1117,78 +1121,84 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           },
           itemBuilder: (_) => [
             // The order and names the owner chose.
-            const PopupMenuItem(
+            PopupMenuItem(
                 value: 'search',
-                child: ListTile(leading: Icon(Icons.search), title: Text('Search'))),
-            const PopupMenuItem(
+                child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
+            PopupMenuItem(
                 value: 'speedtest',
                 child: ListTile(
                     leading: Icon(Icons.speed),
-                    title: Text('Test drive speed'),
-                    subtitle: Text('How fast a USB drive really writes'))),
-            const PopupMenuItem(
+                    title: Text(tr('Test drive speed')),
+                    subtitle: Text(tr('How fast a USB drive really writes')))),
+            PopupMenuItem(
                 value: 'wifi',
                 child: ListTile(
                     leading: Icon(Icons.wifi_tethering),
-                    title: Text('Wi-Fi transfer'),
-                    subtitle: Text('Send files to and from a computer'))),
+                    title: Text(tr('Wi-Fi transfer')),
+                    subtitle: Text(tr('Send files to and from a computer')))),
             PopupMenuItem(
                 value: 'sort',
                 child: ListTile(
                     leading: const Icon(Icons.sort),
-                    title: const Text('Sort'),
+                    title: Text(tr('Sort')),
                     trailing: Text(sortLabel(_sort),
                         style: _theme.textTheme.bodySmall))),
-            const PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text('Appearance'))),
+            PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text(tr('Appearance')))),
             PopupMenuItem(
                 value: 'fileslook',
                 child: ListTile(
                     leading: const Icon(Icons.dashboard_customize_outlined),
-                    title: const Text('Files look'),
+                    title: Text(tr('Files look')),
                     trailing: Text(filesLookStore.look.label,
                         style: _theme.textTheme.bodySmall))),
             PopupMenuItem(
                 value: 'view',
                 child: ListTile(
                     leading: Icon(_grid ? Icons.grid_view : Icons.view_list),
-                    title: const Text('View'),
+                    title: Text(tr('View')),
                     trailing: Text(_grid ? 'Grid' : 'List',
                         style: _theme.textTheme.bodySmall))),
-            const PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text('New'))),
-            const PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text('Bin'))),
+            PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text(tr('New')))),
+            PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text(tr('Bin')))),
             // Same leading icon slot as the rows around it, so the label lines
             // up with theirs, and the tick at the far right when it is on.
             PopupMenuItem(
                 value: 'hidden',
                 child: ListTile(
                     leading: const Icon(Icons.visibility_outlined),
-                    title: const Text('Show'),
+                    title: Text(tr('Show')),
                     trailing: _showHidden ? const Icon(Icons.check) : null)),
-            const PopupMenuItem(
+            PopupMenuItem(
                 value: 'favourites',
                 child: ListTile(
-                    leading: Icon(Icons.star_border), title: Text('Favorites'))),
-            const PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text('Analyzer'))),
-            const PopupMenuItem(
+                    leading: Icon(Icons.star_border), title: Text(tr('Favorites')))),
+            PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text(tr('Analyzer')))),
+            PopupMenuItem(
                 value: 'private',
                 child: ListTile(
-                    leading: Icon(Icons.lock_outline), title: Text('Private'))),
+                    leading: Icon(Icons.lock_outline), title: Text(tr('Private')))),
             PopupMenuItem(
                 value: 'report',
                 child: ListTile(
                     leading: const Icon(Icons.bug_report_outlined),
-                    title: const Text('Report'),
+                    title: Text(tr('Report')),
                     trailing: _showReport ? const Icon(Icons.check) : null)),
-            const PopupMenuItem(
+            PopupMenuItem(
                 value: 'backup',
                 child: ListTile(
-                    leading: Icon(Icons.save_alt), title: Text('Backup'))),
-            const PopupMenuItem(
+                    leading: Icon(Icons.save_alt), title: Text(tr('Backup')))),
+            PopupMenuItem(
                 value: 'restore',
                 child: ListTile(
                     leading: Icon(Icons.settings_backup_restore),
-                    title: Text('Restore'))),
-            const PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text('About'))),
+                    title: Text(tr('Restore')))),
+            PopupMenuItem(
+                value: 'language',
+                child: ListTile(
+                    leading: Icon(Icons.translate),
+                    title: Text(tr('Language')),
+                    subtitle: Text(languageChoiceLabel()))),
+            PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text(tr('About')))),
           ],
         ),
       ],
@@ -1228,7 +1238,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     }
     if (!mounted) return;
     if (backups.isEmpty) {
-      _say('No backup files found. Backups are saved in the Download folder.');
+      _say(tr('No backup files found. Backups are saved in the Download folder.'));
       return;
     }
     final picked = await showGlassSheet<BackupFile>(
@@ -1238,11 +1248,10 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         child: ListView(
           shrinkWrap: true,
           children: [
-            const ListTile(
-              title: Text('Restore from a backup'),
-              subtitle: Text(
-                  'Playlists and favourites are merged with what is on the phone. '
-                  'Everything else is replaced.'),
+            ListTile(
+              title: Text(tr('Restore from a backup')),
+              subtitle: Text(tr('Playlists and favourites are merged with what is on the phone. '
+                  'Everything else is replaced.')),
             ),
             for (final backup in backups.take(20))
               ListTile(
@@ -1471,9 +1480,9 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       // The home is taller than the screen, so it scrolls with the note.
       return ListView(controller: _sc, children: [
         header,
-        const Padding(
+        Padding(
           padding: EdgeInsets.all(32),
-          child: Center(child: Text('This folder is empty')),
+          child: Center(child: Text(tr('This folder is empty'))),
         ),
       ]);
     }
@@ -1576,7 +1585,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
                     child: FloatingActionButton(
                       onPressed: _newFolder,
-                      tooltip: 'New folder',
+                      tooltip: tr('New folder'),
                       child: const Icon(Icons.create_new_folder_outlined),
                     ),
                   ),
@@ -1674,7 +1683,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               label: Text(sortLabel(_sort), style: small),
             ),
             const Spacer(),
-            Text('${_entries.length} items · ${fmSize(total)}', style: small),
+            Text(tr('${_entries.length} items · ${fmSize(total)}'), style: small),
             IconButton(
               tooltip: _grid ? 'List' : 'Grid',
               icon: Icon(_grid ? Icons.view_list : Icons.grid_view, size: 18),
@@ -1712,7 +1721,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         if (dirs.isNotEmpty && files.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 2),
-            child: Text('FILES',
+            child: Text(tr('FILES'),
                 style: small.copyWith(fontWeight: FontWeight.w600, letterSpacing: 0.6, fontSize: 12)),
           ),
       ],
@@ -1833,7 +1842,7 @@ class _DetailsState extends State<_Details> {
                 icon: const Icon(Icons.copy, size: 18),
                 onPressed: () {
                   Clipboard.setData(ClipboardData(text: v));
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Copied')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Copied'))));
                 },
               ),
           ],
@@ -1851,17 +1860,17 @@ class _DetailsState extends State<_Details> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Details', style: Theme.of(context).textTheme.titleLarge),
+            Text(tr('Details'), style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
-            _row('Name', e.name),
-            _row('Path', e.path, copy: true),
-            _row('Type', e.isDir ? 'Folder' : (ext.isEmpty ? 'File' : '${ext.toUpperCase()} file')),
+            _row(tr('Name'), e.name),
+            _row(tr('Path'), e.path, copy: true),
+            _row(tr('Type'), e.isDir ? 'Folder' : (ext.isEmpty ? 'File' : '${ext.toUpperCase()} file')),
             if (e.isDir)
-              _row('Size',
+              _row(tr('Size'),
                   _folder == null ? 'Calculating...' : '${fmSize(_folder!.$1)}  (${_folder!.$2} files)')
             else
-              _row('Size', '${fmSize(e.size)}  (${e.size} bytes)'),
-            _row('Modified', fmDate(e.modified)),
+              _row(tr('Size'), '${fmSize(e.size)}  (${e.size} bytes)'),
+            _row(tr('Modified'), fmDate(e.modified)),
           ],
         ),
       ),

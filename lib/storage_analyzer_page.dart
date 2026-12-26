@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import 'storage_ring.dart';
 import 'storage_scan.dart';
+import 'app_language.dart' show tr;
 
 const _channel = MethodChannel('allinone/storage-info');
 final _scans = <String, StorageScan>{};
@@ -169,7 +170,7 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
               ),
           ];
     return Scaffold(
-      appBar: AppBar(title: const Text('Storage'), actions: [
+      appBar: AppBar(title: Text(tr('Storage')), actions: [
         const ReportAction(),
         IconButton(
             onPressed: () => Navigator.push(
@@ -177,11 +178,11 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                 MaterialPageRoute(
                     builder: (_) => DuplicatesPage(root: _root))),
             icon: const Icon(Icons.content_copy_outlined),
-            tooltip: 'Find duplicate files'),
+            tooltip: tr('Find duplicate files')),
         IconButton(
             onPressed: _loading ? null : () => _load(rescan: true),
             icon: const Icon(Icons.refresh),
-            tooltip: 'Rescan storage'),
+            tooltip: tr('Rescan storage')),
       ]),
       body: SafeArea(
           child: CustomScrollView(slivers: [
@@ -193,7 +194,7 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: DropdownButtonFormField<String>(
                     initialValue: _root,
-                    decoration: const InputDecoration(labelText: 'Storage'),
+                    decoration: InputDecoration(labelText: tr('Storage')),
                     items: [
                       for (final root in widget.roots)
                         DropdownMenuItem(
@@ -258,10 +259,9 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                     padding: EdgeInsets.only(top: 12),
                     child: LinearProgressIndicator()),
               if (_failed)
-                const Padding(
+                Padding(
                     padding: EdgeInsets.only(top: 12),
-                    child: Text(
-                        'Could not scan this storage. Check access and tap Rescan.',
+                    child: Text(tr('Could not scan this storage. Check access and tap Rescan.'),
                         textAlign: TextAlign.center)),
               if (scan != null) ...[
                 const SizedBox(height: 22),
@@ -294,13 +294,13 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                         MaterialPageRoute(
                             builder: (_) => DuplicatesPage(root: _root))),
                     icon: const Icon(Icons.content_copy_outlined),
-                    label: const Text('Find duplicate files')),
+                    label: Text(tr('Find duplicate files'))),
                 const SizedBox(height: 22),
                 SegmentedButton<int>(
                     showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('Largest files')),
-                      ButtonSegment(value: 1, label: Text('Largest folders')),
+                    segments: [
+                      ButtonSegment(value: 0, label: Text(tr('Largest files'))),
+                      ButtonSegment(value: 1, label: Text(tr('Largest folders'))),
                     ],
                     selected: {
                       _section
@@ -310,13 +310,13 @@ class _StorageAnalyzerPageState extends State<StorageAnalyzerPage> {
                 if (_section == 1)
                   Padding(
                       padding: const EdgeInsets.only(top: 8),
-                      child: Text('Folder sizes include their subfolders.',
+                      child: Text(tr('Folder sizes include their subfolders.'),
                           style: theme.textTheme.bodySmall
                               ?.copyWith(color: muted))),
                 if (shown.isEmpty)
-                  const Padding(
+                  Padding(
                       padding: EdgeInsets.only(top: 12),
-                      child: Text('Nothing to show from this scan.')),
+                      child: Text(tr('Nothing to show from this scan.'))),
                 const SizedBox(height: 6),
               ],
             ])),

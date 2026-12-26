@@ -13,6 +13,7 @@ import 'favourites.dart';
 import 'favourites_page.dart';
 import 'trim_page.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 const storageRoot = '/storage/emulated/0';
 
@@ -116,9 +117,9 @@ Future<void> pickRingtoneType(BuildContext context, String path) async {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text('Use this sound as', style: TextStyle(fontSize: 16)),
+            child: Text(tr('Use this sound as'), style: TextStyle(fontSize: 16)),
           ),
           for (final (icon, label, v) in [
             (Icons.phone_in_talk_outlined, 'Phone ringtone', 'ringtone'),
@@ -141,13 +142,12 @@ Future<void> setRingtoneFlow(BuildContext context, String path, String type) asy
       final go = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Allow changing the ringtone'),
-          content: const Text(
-              'Android needs you to allow "Modify system settings" for Mediora once.\n\n'
-              'Turn it on in the next screen, then come back and try again.'),
+          title: Text(tr('Allow changing the ringtone')),
+          content: Text(tr('Android needs you to allow "Modify system settings" for Mediora once.\n\n'
+              'Turn it on in the next screen, then come back and try again.')),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Open settings')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Open settings'))),
           ],
         ),
       );
@@ -176,23 +176,23 @@ Future<void> _editTags(BuildContext context, Track t) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Edit tags'),
+      title: Text(tr('Edit tags')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: title,
-              decoration: InputDecoration(labelText: 'Title', hintText: titleOf(t.path)),
+              decoration: InputDecoration(labelText: tr('Title'), hintText: titleOf(t.path)),
             ),
-            TextField(controller: artist, decoration: const InputDecoration(labelText: 'Artist')),
-            TextField(controller: album, decoration: const InputDecoration(labelText: 'Album')),
+            TextField(controller: artist, decoration: InputDecoration(labelText: tr('Artist'))),
+            TextField(controller: album, decoration: InputDecoration(labelText: tr('Album'))),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Cancel'))),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Save'))),
       ],
     ),
   );
@@ -237,7 +237,7 @@ Future<String?> askName(BuildContext context, String title, String initial, Stri
             onSubmitted: (_) => submit(),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
             FilledButton(onPressed: submit, child: Text(action)),
           ],
         );
@@ -344,7 +344,7 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Choose a folder'),
+              Text(tr('Choose a folder')),
               Text(rel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -354,14 +354,14 @@ class _FolderPickerPageState extends State<FolderPickerPage> {
           actions: [
 const ReportAction(),
             IconButton(
-              tooltip: 'New folder',
+              tooltip: tr('New folder'),
               icon: const Icon(Icons.create_new_folder_outlined),
               onPressed: _newFolder,
             ),
           ],
         ),
         body: _subs.isEmpty
-            ? const Center(child: Text('No folders here'))
+            ? Center(child: Text(tr('No folders here')))
             : ListView.builder(
                 itemCount: _subs.length,
                 itemBuilder: (_, i) => ListTile(
@@ -378,7 +378,7 @@ const ReportAction(),
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -415,24 +415,24 @@ Future<void> _details(BuildContext context, Track t) async {
   await showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Details'),
+      title: Text(tr('Details')),
       content: SingleChildScrollView(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            row('Title', t.title),
-            if (t.artist.isNotEmpty) row('Artist', t.artist),
-            if (t.album.isNotEmpty) row('Album', t.album),
-            if (t.durationMs > 0) row('Length', fmtDuration(t.durationMs)),
-            row('Format', extOf(t.path).toUpperCase()),
-            if (st != null) row('Size', fmSize(st.size)),
-            if (st != null) row('Modified', fmDate(st.modified)),
-            row('Path', t.path),
+            row(tr('Title'), t.title),
+            if (t.artist.isNotEmpty) row(tr('Artist'), t.artist),
+            if (t.album.isNotEmpty) row(tr('Album'), t.album),
+            if (t.durationMs > 0) row(tr('Length'), fmtDuration(t.durationMs)),
+            row(tr('Format'), extOf(t.path).toUpperCase()),
+            if (st != null) row(tr('Size'), fmSize(st.size)),
+            if (st != null) row(tr('Modified'), fmDate(st.modified)),
+            row(tr('Path'), t.path),
           ],
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Close')))],
     ),
   );
 }

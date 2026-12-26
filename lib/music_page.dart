@@ -26,6 +26,7 @@ import 'now_playing_page.dart';
 
 import 'music_model.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 export 'music_model.dart';
 
@@ -44,7 +45,7 @@ class MusicBarTitle extends StatelessWidget {
       builder: (context, _) {
         final t = Theme.of(context).textTheme;
         if (musicSelection.selecting) {
-          return Text('${musicSelection.count} selected', style: t.titleLarge);
+          return Text(tr('${musicSelection.count} selected'), style: t.titleLarge);
         }
         String top;
         String main;
@@ -84,7 +85,7 @@ List<Widget> musicBarActions(BuildContext context) {
   return [
     const ReportAction(),
     GlassMenuButton<String>(
-      tooltip: 'More',
+      tooltip: tr('More'),
       icon: const Icon(Icons.more_vert),
       onSelected: (v) {
         switch (v) {
@@ -103,28 +104,28 @@ List<Widget> musicBarActions(BuildContext context) {
             openMusicEqualizer(context);
         }
       },
-      itemBuilder: (_) => const [
+      itemBuilder: (_) => [
         PopupMenuItem(
             value: 'search',
-            child: ListTile(leading: Icon(Icons.search), title: Text('Search'))),
+            child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
         PopupMenuItem(
             value: 'tabs',
-            child: ListTile(leading: Icon(Icons.tab), title: Text('Tabs'))),
+            child: ListTile(leading: Icon(Icons.tab), title: Text(tr('Tabs')))),
         PopupMenuItem(
             value: 'look',
             child: ListTile(
                 leading: Icon(Icons.palette_outlined),
-                title: Text('Appearance'))),
+                title: Text(tr('Appearance')))),
         PopupMenuItem(
             value: 'view',
-            child: ListTile(leading: Icon(Icons.tune), title: Text('View'))),
+            child: ListTile(leading: Icon(Icons.tune), title: Text(tr('View')))),
         PopupMenuItem(
             value: 'rescan',
-            child: ListTile(leading: Icon(Icons.refresh), title: Text('Rescan'))),
+            child: ListTile(leading: Icon(Icons.refresh), title: Text(tr('Rescan')))),
         PopupMenuItem(
             value: 'eq',
             child: ListTile(
-                leading: Icon(Icons.graphic_eq), title: Text('Equalizer'))),
+                leading: Icon(Icons.graphic_eq), title: Text(tr('Equalizer')))),
       ],
     ),
   ];
@@ -150,25 +151,25 @@ void showMusicViewSettings(BuildContext context) {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('View', style: t.titleLarge),
+                  Text(tr('View'), style: t.titleLarge),
                   Text('Only for "${musicNav.atRoot ? 'Music' : baseName(musicNav.path)}" — other folders keep their own look.',
                       style: t.bodySmall),
-                  label('Layout'),
+                  label(tr('Layout')),
                   SegmentedButton<ViewLayout>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                           value: ViewLayout.list,
                           icon: Icon(Icons.view_list),
-                          label: Text('List')),
+                          label: Text(tr('List'))),
                       ButtonSegment(
                           value: ViewLayout.grid,
                           icon: Icon(Icons.grid_view),
-                          label: Text('Grid')),
+                          label: Text(tr('Grid'))),
                     ],
                     selected: {v.layout},
                     onSelectionChanged: (s) => v.update((v) => v.layout = s.first),
                   ),
-                  label('Icon size'),
+                  label(tr('Icon size')),
                   Row(
                     children: [
                       const Icon(Icons.photo_size_select_small, size: 18),
@@ -181,21 +182,21 @@ void showMusicViewSettings(BuildContext context) {
                       const Icon(Icons.photo_size_select_large, size: 26),
                     ],
                   ),
-                  label('Icon shape'),
+                  label(tr('Icon shape')),
                   SegmentedButton<CoverShape>(
-                    segments: const [
+                    segments: [
                       ButtonSegment(
                           value: CoverShape.rounded,
                           icon: Icon(Icons.rounded_corner),
-                          label: Text('Rounded')),
+                          label: Text(tr('Rounded'))),
                       ButtonSegment(
                           value: CoverShape.circle,
                           icon: Icon(Icons.circle_outlined),
-                          label: Text('Circle')),
+                          label: Text(tr('Circle'))),
                       ButtonSegment(
                           value: CoverShape.square,
                           icon: Icon(Icons.crop_square),
-                          label: Text('Square')),
+                          label: Text(tr('Square'))),
                     ],
                     selected: {v.shape},
                     onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
@@ -429,7 +430,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                 ),
                 IconButton(
                   icon: const Icon(Icons.play_circle_outline),
-                  tooltip: 'Play everything in this folder',
+                  tooltip: tr('Play everything in this folder'),
                   onPressed: () {
                     final list = f.allSongs()..sort(compareSongs);
                     playQueue(list, 0);
@@ -437,7 +438,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                 ),
                 IconButton(
                   icon: const Icon(Icons.more_vert),
-                  tooltip: 'Folder options',
+                  tooltip: tr('Folder options'),
                   onPressed: () => showMusicFolderActions(context, f),
                 ),
               ],
@@ -619,7 +620,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                     ?.copyWith(color: current ? accent : null)),
             if (!selecting)
               IconButton(
-                tooltip: 'More',
+                tooltip: tr('More'),
                 visualDensity: VisualDensity.compact,
                 icon: const Icon(Icons.more_vert, size: 20),
                 onPressed: () => showSongActions(context, t),
@@ -639,7 +640,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     final v = musicView;
     final bottom = MediaQuery.of(context).padding.bottom;
     if (list.isEmpty) {
-      return const Center(child: Text('No results'));
+      return Center(child: Text(tr('No results')));
     }
     if (v.layout == ViewLayout.grid) {
       return DragSelectArea(
@@ -706,14 +707,14 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
 
   Widget _albumsTab() {
     final groups = _albumGroups();
-    if (groups.isEmpty) return const Center(child: Text('No albums found'));
+    if (groups.isEmpty) return Center(child: Text(tr('No albums found')));
     return _groupList(groups,
         circle: false, open: (name) => musicDetail.openAlbum(name));
   }
 
   Widget _artistsTab() {
     final groups = _artistGroups();
-    if (groups.isEmpty) return const Center(child: Text('No artists found'));
+    if (groups.isEmpty) return Center(child: Text(tr('No artists found')));
     return _groupList(groups,
         circle: true, open: (name) => musicDetail.openArtist(name));
   }
@@ -769,7 +770,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             ),
             IconButton(
               icon: const Icon(Icons.play_circle_outline),
-              tooltip: 'Play',
+              tooltip: tr('Play'),
               onPressed: onPlay,
             ),
           ],
@@ -800,7 +801,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             onPlayAll: songs.isEmpty ? null : () => playQueue(songs, 0)),
         Expanded(
           child: songs.isEmpty
-              ? const Center(child: Text('No songs'))
+              ? Center(child: Text(tr('No songs')))
               : ListView.builder(
                   key: PageStorageKey('music-detail:$title:$subtitle'),
                   padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
@@ -822,7 +823,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         children: [
           IconButton(
             icon: const Icon(Icons.arrow_back),
-            tooltip: 'Back',
+            tooltip: tr('Back'),
             onPressed: musicDetail.close,
           ),
           Expanded(
@@ -843,7 +844,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
           ),
           IconButton(
             icon: const Icon(Icons.play_circle_outline),
-            tooltip: 'Play all',
+            tooltip: tr('Play all'),
             onPressed: onPlayAll,
           ),
         ],
@@ -862,15 +863,15 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.queue_music, size: 56),
               const SizedBox(height: 12),
-              const Text('No playlists yet', textAlign: TextAlign.center),
+              Text(tr('No playlists yet'), textAlign: TextAlign.center),
               const SizedBox(height: 4),
-              Text('Hold a song and choose "Add to playlist".',
+              Text(tr('Hold a song and choose "Add to playlist".'),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(height: 14),
               FilledButton.tonal(
                 onPressed: () => newPlaylistDialog(context),
-                child: const Text('New playlist'),
+                child: Text(tr('New playlist')),
               ),
             ],
           ),
@@ -884,7 +885,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         if (i == playlistStore.items.length) {
           return ListTile(
             leading: const Icon(Icons.add),
-            title: const Text('New playlist'),
+            title: Text(tr('New playlist')),
             onTap: () => newPlaylistDialog(context),
           );
         }
@@ -916,17 +917,17 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.bodyLarge),
-                      Text('${p.paths.length} songs',
+                      Text(tr('${p.paths.length} songs'),
                           style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
                 ),
                 GlassMenuButton<String>(
-                  tooltip: 'Playlist options',
+                  tooltip: tr('Playlist options'),
                   onSelected: (v) => _playlistMenu(p, v),
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: 'rename', child: Text('Rename')),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'rename', child: Text(tr('Rename'))),
+                    PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
                   ],
                 ),
               ],
@@ -941,7 +942,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     if (action == 'rename') {
       final old = p.name;
       final name = await playlistNameDialog(context,
-          title: 'Rename playlist', initial: old);
+          title: tr('Rename playlist'), initial: old);
       if (name == null || !mounted) return;
       playlistStore.rename(p, name);
       if (musicDetail.playlist == old) musicDetail.openPlaylist(p.name);
@@ -951,16 +952,16 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       final ok = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Delete "${p.name}"?'),
-          content: const Text('The songs stay on your phone.'),
+          title: Text(tr('Delete "${p.name}"?')),
+          content: Text(tr('The songs stay on your phone.')),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Delete'),
+              child: Text(tr('Delete')),
             ),
           ],
         ),
@@ -991,10 +992,10 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                       children: [
                         const Icon(Icons.queue_music, size: 56),
                         const SizedBox(height: 12),
-                        const Text('No songs in this playlist yet',
+                        Text(tr('No songs in this playlist yet'),
                             textAlign: TextAlign.center),
                         const SizedBox(height: 4),
-                        Text('Hold a song and choose "Add to playlist".',
+                        Text(tr('Hold a song and choose "Add to playlist".'),
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodySmall),
                       ],
@@ -1054,7 +1055,7 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
                               IconButton(
                                 icon: const Icon(Icons.remove_circle_outline,
                                     size: 20),
-                                tooltip: 'Remove from playlist',
+                                tooltip: tr('Remove from playlist'),
                                 onPressed: () =>
                                     playlistStore.removeSong(p, t.path),
                               ),
@@ -1107,14 +1108,13 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
             children: [
               const Icon(Icons.folder_open, size: 64),
               const SizedBox(height: 16),
-              const Text(
-                'To find your music, allow access to all files.',
+              Text(tr('To find your music, allow access to all files.'),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 16),
               FilledButton(
                 onPressed: _askAccess,
-                child: const Text('Grant access'),
+                child: Text(tr('Grant access')),
               ),
             ],
           ),

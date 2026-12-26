@@ -21,6 +21,7 @@ import 'storage_roots.dart';
 import 'video_compress.dart';
 import 'video_page.dart' show videoLibrary;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// One-tap video tools: compress, crop, MP3, watermark, rotate. Cutting a
 /// clip is the editor's job now, so there is no Cut tool here.
@@ -67,7 +68,7 @@ Future<void> showVideoTools(BuildContext context, String path) async {
         child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Video tools', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(tr('Video tools'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           GridView.count(
             shrinkWrap: true,
@@ -322,15 +323,15 @@ class _VideoToolPageState extends State<VideoToolPage> {
     }
     _player.pause();
     if (tool == VTool.watermark && !_markImage && _markText.text.trim().isEmpty) {
-      _toast('Write the watermark text first');
+      _toast(tr('Write the watermark text first'));
       return;
     }
     if (tool == VTool.watermark && _markImage && _logoImg == null) {
-      _toast('Pick a logo picture first');
+      _toast(tr('Pick a logo picture first'));
       return;
     }
     if (tool == VTool.unwatermark && _boxes.isEmpty) {
-      _toast('Add a box over the watermark first');
+      _toast(tr('Add a box over the watermark first'));
       return;
     }
 
@@ -349,7 +350,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
         final err = await showDialog<String?>(
           context: context,
           barrierDismissible: false,
-          builder: (_) => _ProgressDialog(job: exportVideo(jsonEncode(spec)), title: 'Compressing...'),
+          builder: (_) => _ProgressDialog(job: exportVideo(jsonEncode(spec)), title: tr('Compressing...')),
         );
         if (!mounted) return;
         if (err != null) {
@@ -379,15 +380,14 @@ class _VideoToolPageState extends State<VideoToolPage> {
             context: context,
             builder: (ctx) => AlertDialog(
               icon: const Icon(Icons.info_outline, size: 36),
-              title: const Text('Kept the original'),
-              content: Text(
-                  'This video is already about as small as it can be without '
+              title: Text(tr('Kept the original')),
+              content: Text(tr('This video is already about as small as it can be without '
                   'losing detail, so nothing was saved. Your original file is '
-                  'untouched.'),
+                  'untouched.')),
               actions: [
                 FilledButton(
                     onPressed: () => Navigator.pop(ctx),
-                    child: const Text('OK')),
+                    child: Text(tr('OK'))),
               ],
             ),
           );
@@ -439,7 +439,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle, color: accent, size: 40),
-        title: const Text('Saved'),
+        title: Text(tr('Saved')),
         content: Text(tool == VTool.compress
             ? '$shown\n\n${_mb(_fileSize)}  →  ${_mb(size)}'
                 '${_fileSize > 0 ? '  (${(100 - size * 100 / _fileSize).round()}% smaller)' : ''}'
@@ -450,14 +450,14 @@ class _VideoToolPageState extends State<VideoToolPage> {
               Navigator.pop(ctx);
               SharePlus.instance.share(ShareParams(files: [XFile(out)]));
             },
-            child: const Text('Share'),
+            child: Text(tr('Share')),
           ),
           FilledButton(
             onPressed: () {
               Navigator.pop(ctx);
               openAnyFile(out);
             },
-            child: const Text('Play'),
+            child: Text(tr('Play')),
           ),
         ],
       ),
@@ -469,10 +469,10 @@ class _VideoToolPageState extends State<VideoToolPage> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text("Couldn't save"),
+        title: Text(tr("Couldn't save")),
         content: Text(err),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
         ],
       ),
     );
@@ -625,7 +625,7 @@ const ReportAction(),
                   style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: Colors.black),
                   onPressed: _info == null ? null : _save,
                   icon: const Icon(Icons.check, size: 18),
-                  label: const Text('Save'),
+                  label: Text(tr('Save')),
                 ),
               ),
             ],
@@ -893,27 +893,27 @@ const ReportAction(),
       ),
       const SizedBox(height: 8),
       Row(children: [
-        Text('From ${fmtMs(_startMs, tenths: true)}'),
+        Text(tr('From ${fmtMs(_startMs, tenths: true)}')),
         const Spacer(),
-        Text('Length ${fmtMs(len)}',
+        Text(tr('Length ${fmtMs(len)}'),
             style: const TextStyle(color: accent, fontWeight: FontWeight.w600)),
         const Spacer(),
-        Text('To ${fmtMs(_endMs, tenths: true)}'),
+        Text(tr('To ${fmtMs(_endMs, tenths: true)}')),
       ]),
       ...[
         const SizedBox(height: 14),
-        _label('Quality'),
+        _label(tr('Quality')),
         SegmentedButton<int>(
-          segments: const [
-            ButtonSegment(value: 128, label: Text('128 kbps')),
-            ButtonSegment(value: 192, label: Text('192 kbps')),
-            ButtonSegment(value: 320, label: Text('320 kbps')),
+          segments: [
+            ButtonSegment(value: 128, label: Text(tr('128 kbps'))),
+            ButtonSegment(value: 192, label: Text(tr('192 kbps'))),
+            ButtonSegment(value: 320, label: Text(tr('320 kbps'))),
           ],
           selected: {_kbps},
           onSelectionChanged: (s) => setState(() => _kbps = s.first),
         ),
         const SizedBox(height: 6),
-        Text('About ${_mb(_kbps * 1000 / 8 * (len / 1000))} · saved in Music/All in One',
+        Text(tr('About ${_mb(_kbps * 1000 / 8 * (len / 1000))} · saved in Music/All in One'),
             style: const TextStyle(fontSize: 12, color: Colors.white60)),
       ],
     ]);
@@ -929,18 +929,18 @@ const ReportAction(),
     ];
     final est = (_compressBitrate + 128000) / 8 * (_dur / 1000);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _label('Size of the picture'),
+      _label(tr('Size of the picture')),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final (v, l) in options)
           ChoiceChip(label: Text(l), selected: _res == v, onSelected: (_) => setState(() => _res = v)),
       ]),
       const SizedBox(height: 14),
-      _label('Quality'),
+      _label(tr('Quality')),
       SegmentedButton<int>(
-        segments: const [
-          ButtonSegment(value: 0, label: Text('High')),
-          ButtonSegment(value: 1, label: Text('Medium')),
-          ButtonSegment(value: 2, label: Text('Small file')),
+        segments: [
+          ButtonSegment(value: 0, label: Text(tr('High'))),
+          ButtonSegment(value: 1, label: Text(tr('Medium'))),
+          ButtonSegment(value: 2, label: Text(tr('Small file'))),
         ],
         selected: {_quality},
         onSelectionChanged: (s) => setState(() => _quality = s.first),
@@ -953,7 +953,7 @@ const ReportAction(),
           const Icon(Icons.sd_storage_outlined, color: accent),
           const SizedBox(width: 10),
           Expanded(
-            child: Text('${_mb(_fileSize)}  →  about ${_mb(est)}',
+            child: Text(tr('${_mb(_fileSize)}  →  about ${_mb(est)}'),
                 style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
           ),
           if (_fileSize > 0 && est < _fileSize)
@@ -974,7 +974,7 @@ const ReportAction(),
       (21 / 9, '21:9'),
     ];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _label('Shape'),
+      _label(tr('Shape')),
       SizedBox(
         height: 64,
         child: ListView(scrollDirection: Axis.horizontal, children: [
@@ -997,7 +997,7 @@ const ReportAction(),
                       size: 20, color: _ratio == null ? accent : Colors.white54),
                 ),
                 const Spacer(),
-                Text('Free', style: TextStyle(fontSize: 12, color: _ratio == null ? accent : Colors.white70)),
+                Text(tr('Free'), style: TextStyle(fontSize: 12, color: _ratio == null ? accent : Colors.white70)),
               ]),
             ),
           ),
@@ -1027,7 +1027,7 @@ const ReportAction(),
         ]),
       ),
       const SizedBox(height: 8),
-      const Text('Pull the corners for any shape, drag inside to move it, pinch to zoom.',
+      Text(tr('Pull the corners for any shape, drag inside to move it, pinch to zoom.'),
           style: TextStyle(fontSize: 12, color: Colors.white60)),
     ]);
   }
@@ -1059,9 +1059,9 @@ const ReportAction(),
     const colors = [0xFFFFFFFF, 0xFF000000, 0xFFFFD600, 0xFFFF5252, 0xFF00E5CC, 0xFF448AFF];
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
       SegmentedButton<bool>(
-        segments: const [
-          ButtonSegment(value: false, label: Text('Text'), icon: Icon(Icons.text_fields)),
-          ButtonSegment(value: true, label: Text('Logo picture'), icon: Icon(Icons.image_outlined)),
+        segments: [
+          ButtonSegment(value: false, label: Text(tr('Text')), icon: Icon(Icons.text_fields)),
+          ButtonSegment(value: true, label: Text(tr('Logo picture')), icon: Icon(Icons.image_outlined)),
         ],
         selected: {_markImage},
         onSelectionChanged: (s) => setState(() => _markImage = s.first),
@@ -1070,9 +1070,9 @@ const ReportAction(),
       if (!_markImage) ...[
         TextField(
           controller: _markText,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             isDense: true,
-            hintText: 'Your name or @account',
+            hintText: tr('Your name or @account'),
             border: OutlineInputBorder(),
           ),
         ),
@@ -1100,7 +1100,7 @@ const ReportAction(),
           label: Text(_logo == null ? 'Pick a picture' : baseName(_logo!), overflow: TextOverflow.ellipsis),
         ),
       Row(children: [
-        const SizedBox(width: 64, child: Text('Size')),
+        SizedBox(width: 64, child: Text(tr('Size'))),
         Expanded(
           child: Slider(
             value: _markSize,
@@ -1111,7 +1111,7 @@ const ReportAction(),
         ),
       ]),
       Row(children: [
-        const SizedBox(width: 64, child: Text('Opacity')),
+        SizedBox(width: 64, child: Text(tr('Opacity'))),
         Expanded(
           child: Slider(
             value: _markOpacity,
@@ -1121,15 +1121,14 @@ const ReportAction(),
           ),
         ),
       ]),
-      const Text('Drag the watermark on the video to move it.',
+      Text(tr('Drag the watermark on the video to move it.'),
           style: TextStyle(fontSize: 12, color: Colors.white60)),
     ]);
   }
 
   Widget _unwatermarkPanel() => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text(
-          'Put a box over the logo or watermark. Drag the box to move it, and the round corner to resize it. '
-          'The saved video fills the box using the picture around it.',
+        Text(tr('Put a box over the logo or watermark. Drag the box to move it, and the round corner to resize it. '
+          'The saved video fills the box using the picture around it.'),
           style: TextStyle(fontSize: 13, color: Colors.white70),
         ),
         const SizedBox(height: 10),
@@ -1142,7 +1141,7 @@ const ReportAction(),
                       _selBox = _boxes.length - 1;
                     }),
             icon: const Icon(Icons.add_box_outlined),
-            label: const Text('Add box'),
+            label: Text(tr('Add box')),
           ),
           const SizedBox(width: 10),
           OutlinedButton.icon(
@@ -1153,7 +1152,7 @@ const ReportAction(),
                       _selBox = 0;
                     }),
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete box'),
+            label: Text(tr('Delete box')),
           ),
         ]),
       ]);
@@ -1324,10 +1323,10 @@ class _ProgressDialogState extends State<_ProgressDialog> {
             const SizedBox(height: 10),
             Text('$_p%'),
             const SizedBox(height: 4),
-            const Text('Keep the app open until it finishes.', style: TextStyle(fontSize: 12)),
+            Text(tr('Keep the app open until it finishes.'), style: TextStyle(fontSize: 12)),
           ]),
           actions: [
-            TextButton(onPressed: () => cancelExport(), child: const Text('Cancel')),
+            TextButton(onPressed: () => cancelExport(), child: Text(tr('Cancel'))),
           ],
         ),
       );

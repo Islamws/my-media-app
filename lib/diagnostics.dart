@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'resume_store.dart' show DebugLog;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// The one Report switch for the whole app: File Manager flips it, and the bug
 /// button then sits in every top bar that offers it. Kept across restarts in
@@ -68,7 +69,7 @@ class ReportAction extends StatelessWidget {
         return IconButton(
           icon: Icon(Icons.bug_report, color: colour),
           iconSize: size,
-          tooltip: 'Report',
+          tooltip: tr('Report'),
           onPressed: () => showDiagnostics(context),
         );
       },
@@ -146,15 +147,14 @@ class _ErrorScreen extends StatelessWidget {
               children: [
                 const Icon(Icons.error_outline, color: Colors.white70, size: 40),
                 const SizedBox(height: 12),
-                const Text('Something went wrong on this screen',
+                Text(tr('Something went wrong on this screen'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                         color: Colors.white,
                         fontSize: 16,
                         fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                const Text(
-                    'Your files are safe. Go back, or try the screen again.',
+                Text(tr('Your files are safe. Go back, or try the screen again.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70, fontSize: 13)),
                 const SizedBox(height: 6),
@@ -171,7 +171,7 @@ class _ErrorScreen extends StatelessWidget {
                     // is already recorded, and this screen is thrown away.
                     appRestart.value++;
                   },
-                  child: const Text('Try again',
+                  child: Text(tr('Try again'),
                       style: TextStyle(color: Color(0xFFD0BCFF))),
                 ),
               ],
@@ -327,15 +327,14 @@ class DiagnosticsSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Report',
+            Text(tr('Report'),
                 style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: scheme.onSurface)),
             const SizedBox(height: 4),
-            Text(
-                'The phone and build are at the top. Paths, file links and tokens are '
-                'stripped out, so it is safe to paste anywhere.',
+            Text(tr('The phone and build are at the top. Paths, file links and tokens are '
+                'stripped out, so it is safe to paste anywhere.'),
                 style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
             const SizedBox(height: 10),
             ConstrainedBox(
@@ -360,12 +359,12 @@ class DiagnosticsSheet extends StatelessWidget {
                 Expanded(
                   child: FilledButton.tonalIcon(
                     icon: const Icon(Icons.copy, size: 18),
-                    label: const Text('Copy'),
+                    label: Text(tr('Copy')),
                     onPressed: () async {
                       await Clipboard.setData(ClipboardData(text: text));
                       if (context.mounted) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Report copied')));
+                            SnackBar(content: Text(tr('Report copied'))));
                       }
                     },
                   ),
@@ -374,7 +373,7 @@ class DiagnosticsSheet extends StatelessWidget {
                 Expanded(
                   child: FilledButton.icon(
                     icon: const Icon(Icons.share_outlined, size: 18),
-                    label: const Text('Share'),
+                    label: Text(tr('Share')),
                     onPressed: () => SharePlus.instance.share(
                         ShareParams(text: text, subject: 'Mediora report')),
                   ),

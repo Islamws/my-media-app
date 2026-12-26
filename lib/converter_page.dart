@@ -11,6 +11,7 @@ import 'office_pdf.dart';
 import 'photos_page.dart' show PhotoFile, PhotoViewerPage, photoLibrary;
 import 'package:share_plus/share_plus.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 
 /// Turns a workbook or a document into a PDF next to the original.
@@ -23,7 +24,7 @@ Future<void> startOfficeToPdf(BuildContext context, String path,
     builder: (_) => PopScope(
       canPop: false,
       child: AlertDialog(
-        title: const Text('Making the PDF...'),
+        title: Text(tr('Making the PDF...')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,7 +64,7 @@ Future<void> startOfficeToPdf(BuildContext context, String path,
   await showDialog<void>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('Saved'),
+      title: Text(tr('Saved')),
       content: Text('${out!.path.replaceFirst('/storage/emulated/0/', '')}\n\n'
           'It is in the same folder as the original.'),
       actions: [
@@ -72,14 +73,14 @@ Future<void> startOfficeToPdf(BuildContext context, String path,
             Navigator.pop(ctx);
             openAnyFile(out!.path);
           },
-          child: const Text('Open'),
+          child: Text(tr('Open')),
         ),
         FilledButton(
           onPressed: () {
             Navigator.pop(ctx);
             SharePlus.instance.share(ShareParams(files: [XFile(out!.path)]));
           },
-          child: const Text('Share'),
+          child: Text(tr('Share')),
         ),
       ],
     ),
@@ -157,7 +158,7 @@ Future<void> startConvert(BuildContext context, String path,
     builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.check_circle, color: Colors.green, size: 40),
       title: Text(n == 1 ? 'Saved 1 image' : 'Saved $n images'),
-      content: Text('In $shown'),
+      content: Text(tr('In $shown')),
       actionsOverflowButtonSpacing: 4,
       actions: [
         TextButton(
@@ -165,7 +166,7 @@ Future<void> startConvert(BuildContext context, String path,
             Navigator.pop(ctx);
             shareFiles([for (final p in images!) p]);
           },
-          child: const Text('Share'),
+          child: Text(tr('Share')),
         ),
         if (onShowFolder != null)
           TextButton(
@@ -173,7 +174,7 @@ Future<void> startConvert(BuildContext context, String path,
               Navigator.pop(ctx);
               onShowFolder(folder);
             },
-            child: const Text('Open folder'),
+            child: Text(tr('Open folder')),
           ),
         FilledButton(
           onPressed: () async {
@@ -189,7 +190,7 @@ Future<void> startConvert(BuildContext context, String path,
               ));
             }
           },
-          child: const Text('View'),
+          child: Text(tr('View')),
         ),
       ],
     ),
@@ -201,7 +202,7 @@ void _message(BuildContext context, String text) {
     context: context,
     builder: (ctx) => AlertDialog(
       content: Text(text),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
 }
@@ -233,15 +234,15 @@ class _OptionsSheetState extends State<_OptionsSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Convert to images', style: t.titleLarge),
+            Text(tr('Convert to images'), style: t.titleLarge),
             const SizedBox(height: 4),
             Text(baseName(widget.path), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-            label('Quality'),
+            label(tr('Quality')),
             SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 150, label: Text('Normal')),
-                ButtonSegment(value: 220, label: Text('High')),
-                ButtonSegment(value: 300, label: Text('Very high')),
+              segments: [
+                ButtonSegment(value: 150, label: Text(tr('Normal'))),
+                ButtonSegment(value: 220, label: Text(tr('High'))),
+                ButtonSegment(value: 300, label: Text(tr('Very high'))),
               ],
               selected: {_dpi},
               onSelectionChanged: (s) => setState(() => _dpi = s.first),
@@ -255,21 +256,20 @@ class _OptionsSheetState extends State<_OptionsSheet> {
               },
               style: t.bodySmall,
             ),
-            label('Format'),
+            label(tr('Format')),
             SegmentedButton<ImageFormat>(
-              segments: const [
-                ButtonSegment(value: ImageFormat.jpg, label: Text('JPG')),
-                ButtonSegment(value: ImageFormat.png, label: Text('PNG')),
+              segments: [
+                ButtonSegment(value: ImageFormat.jpg, label: Text(tr('JPG'))),
+                ButtonSegment(value: ImageFormat.png, label: Text(tr('PNG'))),
               ],
               selected: {_format},
               onSelectionChanged: (s) => setState(() => _format = s.first),
             ),
             if (type != SourceType.pdf) ...[
               const SizedBox(height: 12),
-              Text(
-                'Word and Excel files are drawn by this app, so the look can differ '
+              Text(tr('Word and Excel files are drawn by this app, so the look can differ '
                 'a little from Office (fonts, charts and shapes). For an exact copy, '
-                'save the file as PDF first and convert the PDF.',
+                'save the file as PDF first and convert the PDF.'),
                 style: t.bodySmall,
               ),
             ],
@@ -278,7 +278,7 @@ class _OptionsSheetState extends State<_OptionsSheet> {
               width: double.infinity,
               child: FilledButton.icon(
                 icon: const Icon(Icons.transform),
-                label: const Text('Convert'),
+                label: Text(tr('Convert')),
                 onPressed: () => Navigator.pop(context, ConvertOptions(dpi: _dpi, format: _format)),
               ),
             ),
@@ -368,26 +368,25 @@ class ConverterPage extends StatelessWidget {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Converter')),
+        ],title: Text(tr('Converter'))),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text('Turn documents into high-quality images, one image per page.',
+          Text(tr('Turn documents into high-quality images, one image per page.'),
               style: t.bodyMedium),
           const SizedBox(height: 16),
           card(Kind.pdf, 'PDF', 'Every page becomes an image', {'pdf'}),
           card(Kind.doc, 'Word', '.docx files', {'docx'}),
           card(Kind.sheet, 'Excel', '.xlsx and .csv files', {'xlsx', 'csv'}),
           const SizedBox(height: 16),
-          Text('Turn a workbook or a document into a PDF.', style: t.bodyMedium),
+          Text(tr('Turn a workbook or a document into a PDF.'), style: t.bodyMedium),
           const SizedBox(height: 12),
           pdfCard(Kind.sheet, 'Excel → PDF', '.xlsx files', {'xlsx'}, excel: true),
           pdfCard(Kind.doc, 'Word → PDF', '.docx files', {'docx'}, excel: false),
           const SizedBox(height: 8),
-          Text(
-            'Images are saved in Mediora/Converted and also show up in Photos.\n'
+          Text(tr('Images are saved in Mediora/Converted and also show up in Photos.\n'
             'Tip: in Files, tap the three dots next to a PDF, Word or Excel file and choose '
-            '"Convert to images".',
+            '"Convert to images".'),
             style: t.bodySmall,
           ),
         ],
@@ -443,7 +442,7 @@ class _PickFilePageState extends State<_PickFilePage> {
         actions: [
           const ReportAction(),
         ],
-        title: Text('Choose ${widget.title} file'),
+        title: Text(tr('Choose ${widget.title} file')),
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(56),
           child: Padding(
@@ -451,7 +450,7 @@ class _PickFilePageState extends State<_PickFilePage> {
             child: TextField(
               onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
               decoration: InputDecoration(
-                hintText: 'Search',
+                hintText: tr('Search'),
                 prefixIcon: const Icon(Icons.search),
                 isDense: true,
                 filled: true,

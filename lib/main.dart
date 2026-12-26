@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:async';
 import 'tab_home.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'library.dart' show player, revealMiniPlayerForMusic;
@@ -39,6 +40,7 @@ import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
 import 'glass_sheet.dart';
 import 'app_strings.dart';
+import 'app_language.dart';
 
 // The app has no window of its own until the first frame is drawn: what he
 // sees before that is the system's black launch background. So nothing here may
@@ -121,6 +123,7 @@ class _BootAppState extends State<_BootApp> {
       ..maximumSize = 800
       ..maximumSizeBytes = 256 << 20;
     await runStartupStep('look', appLook.load);
+    await runStartupStep('language', appLanguage.load);
     await runStartupStep('player style', playerStyleStore.load);
     await runStartupStep('report setting', loadReportPref);
     // Music needs this before any player exists, so it stays ahead of the
@@ -220,12 +223,19 @@ class AllInOneApp extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: appRestart,
       builder: (context, restart, _) => ListenableBuilder(
-      listenable: appLook,
+      listenable: Listenable.merge([appLook, appLanguage]),
       builder: (context, _) {
         final custom = appLook.hasBackground;
         return MaterialApp(
+          // A new language bumps appRestart too (see language_picker.dart),
+          // so every screen is built again and no word stays behind.
           key: ValueKey(restart),
-          title: 'Mediora',
+          // Arabic turns the screens right to left and gives the system's
+          // own pieces (date pickers, Copy/Paste) their Arabic words.
+          locale: Locale(appLanguage.code),
+          supportedLocales: const [Locale('en'), Locale('ar')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          title: tr('Mediora'),
           debugShowCheckedModeBanner: false,
           navigatorObservers: [recentActionsObserver],
           theme: ThemeData(
@@ -453,9 +463,9 @@ class _HomeShellState extends State<HomeShell> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Arrange the bottom bar', style: Theme.of(ctx).textTheme.titleMedium),
+              Text(tr('Arrange the bottom bar'), style: Theme.of(ctx).textTheme.titleMedium),
               const SizedBox(height: 4),
-              Text('Hold ☰ and drag. The first tab opens when the app starts.',
+              Text(tr('Hold ☰ and drag. The first tab opens when the app starts.'),
                   style: Theme.of(ctx).textTheme.bodySmall),
               const SizedBox(height: 8),
               ReorderableListView(
@@ -487,8 +497,8 @@ class _HomeShellState extends State<HomeShell> {
               ),
               ListTile(
                 leading: const Icon(Icons.music_note_outlined),
-                title: const Text('Keep music playing'),
-                subtitle: const Text('If the music stops when you leave the app'),
+                title: Text(tr('Keep music playing')),
+                subtitle: Text(tr('If the music stops when you leave the app')),
                 onTap: () {
                   Navigator.pop(ctx);
                   openBackgroundHelp(context);
@@ -496,15 +506,15 @@ class _HomeShellState extends State<HomeShell> {
               ),
               ListTile(
                 leading: const Icon(Icons.palette_outlined),
-                title: const Text('Appearance'),
-                subtitle: const Text('Background and folder colours'),
+                title: Text(tr('Appearance')),
+                subtitle: Text(tr('Background and folder colours')),
                 onTap: () {
                   Navigator.pop(ctx);
                   openAppearance(context);
                 },
               ),
               SwitchListTile(
-                title: const Text('Show Profile tab'),
+                title: Text(tr('Show Profile tab')),
                 value: activityProfile.showTab,
                 onChanged: (show) {
                   activityProfile.setVisible(show);
@@ -519,7 +529,7 @@ class _HomeShellState extends State<HomeShell> {
                   setSheet(() {});
                   TabOrder.save(order);
                 },
-                child: const Text('Reset to default'),
+                child: Text(tr('Reset to default')),
               ),
             ],
           ),
@@ -561,7 +571,7 @@ class _HomeShellState extends State<HomeShell> {
               leading: musicSelection.selecting
                   ? IconButton(
                       icon: const Icon(Icons.close),
-                      tooltip: 'Stop selecting',
+                      tooltip: tr('Stop selecting'),
                       onPressed: musicSelection.clear,
                     )
                   : !musicNav.atRoot
@@ -638,9 +648,7 @@ class _HomeShellState extends State<HomeShell> {
                   NavItem(
                     _spec(id).item.icon,
                     _spec(id).item.selectedIcon,
-                    AppStrings.resolve(WidgetsBinding
-                                .instance.platformDispatcher.locale.languageCode)
-                            .tabLabel(id) ??
+                    AppStrings(appLanguage.code).tabLabel(id) ??
                         _spec(id).item.label,
                   )
               ],

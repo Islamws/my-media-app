@@ -11,6 +11,7 @@ import 'resume_store.dart' show DebugLog, ResumeStore;
 import 'video_player_page.dart';
 import 'playback_failure.dart';
 import 'video_watch_store.dart';
+import 'app_language.dart' show tr;
 
 /// Plays one video with nothing on top of it. It exists so a folder of videos
 /// can be browsed the way short-video apps are: one video filling the screen,
@@ -454,7 +455,7 @@ class _VideoFeedPageState extends State<VideoFeedPage> {
                   children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      tooltip: 'Back',
+                      tooltip: tr('Back'),
                       onPressed: () => Navigator.of(context).maybePop(),
                     ),
                     Expanded(

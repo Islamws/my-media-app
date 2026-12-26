@@ -9,6 +9,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'app_strings.dart';
 import 'library.dart' show player;
 import 'yt_redesign.dart';
+import 'app_language.dart' show tr;
 
 const _home = 'https://music.youtube.com/';
 
@@ -698,14 +699,13 @@ class YtMusicWebViewState extends State<YtMusicWebView>
                   children: [
                     const Icon(Icons.wifi_off, size: 56),
                     const SizedBox(height: 12),
-                    const Text(
-                        "Couldn't open YouTube Music.\nCheck your internet connection.",
+                    Text(tr("Couldn't open YouTube Music.\nCheck your internet connection."),
                         textAlign: TextAlign.center),
                     const SizedBox(height: 16),
                     FilledButton.icon(
                       onPressed: _reload,
                       icon: const Icon(Icons.refresh),
-                      label: const Text('Try again'),
+                      label: Text(tr('Try again')),
                     ),
                   ],
                 ),
@@ -849,15 +849,14 @@ class YtMusicBackgroundHint extends StatelessWidget {
             Icon(Icons.info_outline, size: 16, color: scheme.onSurfaceVariant),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                'Music keeps playing when you leave the app or lock the screen. '
-                'Use the notification to pause or stop it.',
+              child: Text(tr('Music keeps playing when you leave the app or lock the screen. '
+                'Use the notification to pause or stop it.'),
                 style: TextStyle(fontSize: 11.5, color: scheme.onSurfaceVariant),
               ),
             ),
             if (onClose != null)
               IconButton(
-                tooltip: 'Hide this',
+                tooltip: tr('Hide this'),
                 visualDensity: VisualDensity.compact,
                 icon: Icon(Icons.close, size: 16, color: scheme.onSurfaceVariant),
                 onPressed: onClose,

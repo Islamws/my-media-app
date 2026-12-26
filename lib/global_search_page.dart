@@ -13,6 +13,7 @@ import 'nav_bar.dart' show FloatingNavBar;
 import 'photos_page.dart' show photoLibrary;
 import 'storage_roots.dart';
 import 'video_page.dart' show videoLibrary;
+import 'app_language.dart' show tr;
 
 /// One search over everything on the phone: songs, photos, videos and files.
 class GlobalSearchPage extends StatefulWidget {
@@ -132,7 +133,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
     final result = await openAnyFile(path);
     if (!mounted) return;
     if (result.noApp) {
-      _tell('No app on this phone can open this file');
+      _tell(tr('No app on this phone can open this file'));
     } else if (result.done == false) {
       _tell("Couldn't open: ${result.message}");
     }
@@ -153,7 +154,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: const Text('Search')),
+        ],title: Text(tr('Search'))),
       body: ListenableBuilder(
         listenable: Listenable.merge([musicLibrary, photoLibrary, videoLibrary]),
         builder: (context, _) {
@@ -161,7 +162,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
             children: [
               HubSearchField(
                 controller: _search,
-                hint: 'Search songs, photos, videos and files',
+                hint: tr('Search songs, photos, videos and files'),
                 onChanged: _onChanged,
                 onClear: () {
                   _search.clear();
@@ -190,11 +191,11 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                 ),
               Expanded(
                 child: _query.isEmpty
-                    ? const HubEmptyState(
+                    ? HubEmptyState(
                         icon: Icons.search,
-                        title: 'One search for everything',
+                        title: tr('One search for everything'),
                         message:
-                            'Type a name and it looks in your songs, your photos, your videos and every file on the phone at once.',
+                            tr('Type a name and it looks in your songs, your photos, your videos and every file on the phone at once.'),
                       )
                     : _running
                         ? const Center(child: CircularProgressIndicator())
@@ -202,7 +203,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                             ? HubEmptyState(
                                 icon: Icons.search_off,
                                 title: 'Nothing matches "$_query"',
-                                message: 'Try fewer letters, or a different word.',
+                                message: tr('Try fewer letters, or a different word.'),
                               )
                             : ListView(
                                 padding: EdgeInsets.only(
@@ -213,7 +214,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                                 children: [
                                   if (_songs.isNotEmpty) ...[
                                     HubSectionHeader(
-                                        title: 'Songs',
+                                        title: tr('Songs'),
                                         subtitle: '${_songs.length} found'),
                                     for (final song in _songs.take(30))
                                       ArtTile(
@@ -228,7 +229,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                                   ],
                                   if (_photos.isNotEmpty) ...[
                                     HubSectionHeader(
-                                        title: 'Photos',
+                                        title: tr('Photos'),
                                         subtitle: '${_photos.length} found'),
                                     for (final path in _photos.take(30))
                                       ArtTile(
@@ -243,7 +244,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                                   ],
                                   if (_videos.isNotEmpty) ...[
                                     HubSectionHeader(
-                                        title: 'Videos',
+                                        title: tr('Videos'),
                                         subtitle: '${_videos.length} found'),
                                     for (final path in _videos.take(30))
                                       ArtTile(
@@ -257,7 +258,7 @@ class _GlobalSearchPageState extends State<GlobalSearchPage> {
                                   ],
                                   if (_files.isNotEmpty) ...[
                                     HubSectionHeader(
-                                        title: 'Files',
+                                        title: tr('Files'),
                                         subtitle: '${_files.length} found'),
                                     for (final hit in _files.take(50))
                                       ArtTile(

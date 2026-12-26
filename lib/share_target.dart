@@ -13,6 +13,7 @@ import 'tab_request.dart';
 import 'photos_page.dart' show photoLibrary;
 import 'storage_roots.dart' show internalRoot;
 import 'video_page.dart' show videoLibrary;
+import 'app_language.dart' show tr;
 
 /// Where shared things land, by kind. All three are folders the phone's own
 /// gallery and the app both look at, so a shared photo shows up in Photos and
@@ -129,7 +130,7 @@ class _ShareTargetState extends State<ShareTarget> {
           if (await Permission.manageExternalStorage.request() !=
               PermissionStatus.granted) {
             if (mounted) {
-              _message('Allow access to all files so shared items can be saved');
+              _message(tr('Allow access to all files so shared items can be saved'));
             }
             continue;
           }

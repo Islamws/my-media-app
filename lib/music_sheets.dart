@@ -12,6 +12,7 @@ import 'music_playback.dart';
 import 'net_json.dart';
 import 'sleep_timer.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 // ---------------------------------------------------------------- queue
 
@@ -37,15 +38,15 @@ void showQueueSheet(BuildContext context) {
                 padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
                 child: Row(
                   children: [
-                    Text('Queue', style: t.titleLarge),
+                    Text(tr('Queue'), style: t.titleLarge),
                     const SizedBox(width: 10),
-                    Text('${rows.length} songs', style: t.bodySmall),
+                    Text(tr('${rows.length} songs'), style: t.bodySmall),
                   ],
                 ),
               ),
               Expanded(
                 child: rows.isEmpty
-                    ? const Center(child: Text('Nothing is queued.'))
+                    ? Center(child: Text(tr('Nothing is queued.')))
                     : ListView.builder(
                         controller: scroll,
                         itemCount: rows.length,
@@ -78,15 +79,14 @@ void showQueueSheet(BuildContext context) {
                                 ? null
                                 : IconButton(
                                     icon: const Icon(Icons.close, size: 18),
-                                    tooltip: 'Remove from queue',
+                                    tooltip: tr('Remove from queue'),
                                     onPressed: () async {
                                       final ok = await removeFromQueue(row.index);
                                       if (!ok && ctx.mounted) {
                                         ScaffoldMessenger.of(ctx)
                                           ..hideCurrentSnackBar()
-                                          ..showSnackBar(const SnackBar(
-                                              content: Text(
-                                                  'This one cannot be removed now')));
+                                          ..showSnackBar(SnackBar(
+                                              content: Text(tr('This one cannot be removed now'))));
                                       }
                                     },
                                   ),
@@ -132,7 +132,7 @@ Future<void> showSleepSheet(BuildContext context) async {
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-                  child: Text('Sleep timer', style: t.titleLarge),
+                  child: Text(tr('Sleep timer'), style: t.titleLarge),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -296,7 +296,7 @@ class _LyricsViewState extends State<_LyricsView> {
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
-          child: Text('Lyrics', style: t.titleLarge),
+          child: Text(tr('Lyrics'), style: t.titleLarge),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
@@ -324,7 +324,7 @@ class _LyricsViewState extends State<_LyricsView> {
                             FilledButton.icon(
                               onPressed: _load,
                               icon: const Icon(Icons.refresh),
-                              label: const Text('Try again'),
+                              label: Text(tr('Try again')),
                             ),
                           ],
                         ),
@@ -334,7 +334,7 @@ class _LyricsViewState extends State<_LyricsView> {
                       ? Center(
                           child: Padding(
                             padding: const EdgeInsets.all(24),
-                            child: Text('No lyrics found for this song.',
+                            child: Text(tr('No lyrics found for this song.'),
                                 textAlign: TextAlign.center, style: t.bodyMedium),
                           ),
                         )

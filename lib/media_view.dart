@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 enum MediaLayout { list, grid }
 
@@ -148,7 +149,7 @@ void showMediaViewSettings(BuildContext context, MediaView v,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('View', style: Theme.of(ctx).textTheme.titleLarge),
+              Text(tr('View'), style: Theme.of(ctx).textTheme.titleLarge),
               _viewSettings(ctx, v),
             ],
           ),
@@ -174,22 +175,22 @@ Widget _viewSettings(BuildContext ctx, MediaView v) {
               ? 'For the folder list only — each folder keeps its own look.'
               : 'Only for "${v.folder.split('/').last}" — other folders keep their own look.',
           style: t.bodySmall),
-      label('Layout'),
+      label(tr('Layout')),
       SegmentedButton<MediaLayout>(
-        segments: const [
+        segments: [
           ButtonSegment(
               value: MediaLayout.list,
               icon: Icon(Icons.view_list),
-              label: Text('List')),
+              label: Text(tr('List'))),
           ButtonSegment(
               value: MediaLayout.grid,
               icon: Icon(Icons.grid_view),
-              label: Text('Grid')),
+              label: Text(tr('Grid'))),
         ],
         selected: {v.layout},
         onSelectionChanged: (s) => v.update((v) => v.layout = s.first),
       ),
-      label('Icon size'),
+      label(tr('Icon size')),
       Row(
         children: [
           const Icon(Icons.photo_size_select_small, size: 18),
@@ -202,26 +203,26 @@ Widget _viewSettings(BuildContext ctx, MediaView v) {
           const Icon(Icons.photo_size_select_large, size: 26),
         ],
       ),
-      label('Icon shape'),
+      label(tr('Icon shape')),
       SegmentedButton<MediaShape>(
-        segments: const [
+        segments: [
           ButtonSegment(
               value: MediaShape.rounded,
               icon: Icon(Icons.rounded_corner),
-              label: Text('Rounded')),
+              label: Text(tr('Rounded'))),
           ButtonSegment(
               value: MediaShape.circle,
               icon: Icon(Icons.circle_outlined),
-              label: Text('Circle')),
+              label: Text(tr('Circle'))),
           ButtonSegment(
               value: MediaShape.square,
               icon: Icon(Icons.crop_square),
-              label: Text('Square')),
+              label: Text(tr('Square'))),
         ],
         selected: {v.shape},
         onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
       ),
-      if (v.folder.isEmpty) label('Sort folders by'),
+      if (v.folder.isEmpty) label(tr('Sort folders by')),
       if (v.folder.isEmpty)
         Wrap(
           spacing: 8,

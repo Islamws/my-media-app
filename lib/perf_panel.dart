@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'photo_display.dart';
+import 'app_language.dart' show tr;
 
 /// Whether the hidden performance panel is showing. Nothing on screen changes
 /// while this is false.
@@ -245,16 +246,16 @@ class PerfPanel extends StatelessWidget {
                                       fontWeight: FontWeight.bold,
                                       fontSize: 12)),
                               Text(
-                                  'build  ${ms(perfStats.averageBuildMs)} ms  ·  worst ${ms(perfStats.worstBuildMs)}',
+                                  tr('build  ${ms(perfStats.averageBuildMs)} ms  ·  worst ${ms(perfStats.worstBuildMs)}'),
                                   style: style),
                               Text(
-                                  'raster ${ms(perfStats.averageRasterMs)} ms  ·  worst ${ms(perfStats.worstRasterMs)}',
+                                  tr('raster ${ms(perfStats.averageRasterMs)} ms  ·  worst ${ms(perfStats.worstRasterMs)}'),
                                   style: style),
                               Text(
-                                  'slow frames ${perfStats.jankCount} of ${perfStats.frameCount}',
+                                  tr('slow frames ${perfStats.jankCount} of ${perfStats.frameCount}'),
                                   style: style),
                               Text(
-                                  'decodes ${perfStats.decodes}  ·  cache hits $photoCacheHits',
+                                  tr('decodes ${perfStats.decodes}  ·  cache hits $photoCacheHits'),
                                   style: style),
                               Text(
                                   'cache ${cache.currentSize}/${cache.maximumSize} '
@@ -272,7 +273,7 @@ class PerfPanel extends StatelessWidget {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6),
                                         minimumSize: const Size(0, 30)),
-                                    child: const Text('Reset',
+                                    child: Text(tr('Reset'),
                                         style: TextStyle(fontSize: 11)),
                                   ),
                                   TextButton(
@@ -281,7 +282,7 @@ class PerfPanel extends StatelessWidget {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6),
                                         minimumSize: const Size(0, 30)),
-                                    child: const Text('Hide',
+                                    child: Text(tr('Hide'),
                                         style: TextStyle(fontSize: 11)),
                                   ),
                                 ],
@@ -327,7 +328,7 @@ class _CopyButtonState extends State<_CopyButton> {
     final go = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('This is what will be copied'),
+        title: Text(tr('This is what will be copied')),
         content: SingleChildScrollView(
           child: SelectableText(report,
               style: const TextStyle(fontSize: 12, height: 1.45)),
@@ -335,10 +336,10 @@ class _CopyButtonState extends State<_CopyButton> {
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Copy')),
+              child: Text(tr('Copy'))),
         ],
       ),
     );

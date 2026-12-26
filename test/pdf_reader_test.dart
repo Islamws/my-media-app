@@ -264,7 +264,7 @@ void main() {
       expect(reader, contains('PageView.builder('));
       expect(reader, contains('onPageChanged: _onPageChanged'));
       expect(reader, contains('_pages?.jumpToPage(target - 1)'));
-      expect(reader, contains("Text('Page \$_page of \$_count'"));
+      expect(reader, contains("Text(tr('Page \$_page of \$_count')"));
     });
 
     test('pinch to zoom, and a sideways swipe still turns the page', () {
@@ -292,14 +292,14 @@ void main() {
     });
 
     test('both ways to make pictures are one tap from reading', () {
-      expect(reader, contains("title: const Text('This page')"));
-      expect(reader, contains("Text('All pages (\$_count)')"));
-      expect(reader, contains("tooltip: 'Save as pictures'"));
+      expect(reader, contains("title: Text(tr('This page'))"));
+      expect(reader, contains("Text(tr('All pages (\$_count)'))"));
+      expect(reader, contains("tooltip: tr('Save as pictures')"));
     });
 
     test('a long document shows progress and can be stopped', () {
       expect(reader, contains('LinearProgressIndicator'));
-      expect(reader, contains("child: const Text('Stop')"));
+      expect(reader, contains("child: Text(tr('Stop'))"));
       expect(reader, contains('cancelled: () => job.cancelled'));
     });
 

@@ -7,6 +7,7 @@ import 'file_ops.dart'
     show TransferCancelled, TransferProgress, copyInto, flushDrives, isInside, moveInto, sizeOf, uniquePath;
 import 'library.dart' show baseName;
 import 'transfer_window.dart';
+import 'app_language.dart' show tr;
 
 /// Files taken with Cut or Copy, waiting for a folder to be pasted into. One
 /// clipboard for the whole app, so a file copied in Documents can be pasted in
@@ -152,18 +153,18 @@ Future<_NameAnswer?> _askAboutName(
   return showDialog<_NameAnswer>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: const Text('That name is taken'),
+      title: Text(tr('That name is taken')),
       content: Text('"$name" already exists in ${baseName(dir)}.\n'
           'Nothing has been changed yet.'),
       actions: [
         TextButton(
-            onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
         TextButton(
             onPressed: () => Navigator.pop(ctx, _NameAnswer.keepBoth),
-            child: const Text('Keep both')),
+            child: Text(tr('Keep both'))),
         FilledButton(
             onPressed: () => Navigator.pop(ctx, _NameAnswer.replace),
-            child: const Text('Replace')),
+            child: Text(tr('Replace'))),
       ],
     ),
   );
@@ -210,7 +211,7 @@ class ClipboardBar extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 13, color: scheme.onSurface)),
                           if (destination != null)
-                            Text('into ${baseName(destination!)}',
+                            Text(tr('into ${baseName(destination!)}'),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -220,14 +221,14 @@ class ClipboardBar extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Clear',
+                      tooltip: tr('Clear'),
                       icon: const Icon(Icons.close, size: 18),
                       onPressed: clearClipboard,
                     ),
                     FilledButton.icon(
                       onPressed: onPaste,
                       icon: const Icon(Icons.content_paste, size: 16),
-                      label: const Text('Paste'),
+                      label: Text(tr('Paste')),
                     ),
                   ],
                 ),

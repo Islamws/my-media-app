@@ -11,6 +11,7 @@ import 'music_ui.dart';
 import 'nav_bar.dart' show FloatingNavBar;
 import 'playlists.dart' show playlistNameDialog;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// Everything he starred, and the collections he put them in.
 class FavouritesPage extends StatefulWidget {
@@ -87,7 +88,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
     final result = await openAnyFile(item.path);
     if (!mounted) return;
     if (result.noApp) {
-      _tell('No app on this phone can open this file');
+      _tell(tr('No app on this phone can open this file'));
     } else if (result.done == false) {
       _tell("Couldn't open: ${result.message}");
     }
@@ -117,17 +118,17 @@ class _FavouritesPageState extends State<FavouritesPage> {
               const Divider(height: 8),
               ListTile(
                 leading: const Icon(Icons.open_in_new),
-                title: const Text('Open'),
+                title: Text(tr('Open')),
                 onTap: () => Navigator.pop(ctx, 'open'),
               ),
               ListTile(
                 leading: const Icon(Icons.playlist_add),
-                title: const Text('Put in a collection'),
+                title: Text(tr('Put in a collection')),
                 onTap: () => Navigator.pop(ctx, 'collection'),
               ),
               ListTile(
                 leading: const Icon(Icons.star_border),
-                title: const Text('Remove from favourites'),
+                title: Text(tr('Remove from favourites')),
                 onTap: () => Navigator.pop(ctx, 'unstar'),
               ),
               const SizedBox(height: 8),
@@ -158,19 +159,19 @@ class _FavouritesPageState extends State<FavouritesPage> {
             children: [
               ListTile(
                 leading: const Icon(Icons.create_new_folder_outlined),
-                title: const Text('New collection…'),
+                title: Text(tr('New collection…')),
                 onTap: () => Navigator.pop(ctx, 'new'),
               ),
               if (favourites.collections.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-                  child: Text('No collections yet.'),
+                  child: Text(tr('No collections yet.')),
                 ),
               for (final name in favourites.collections)
                 ListTile(
                   leading: const Icon(Icons.collections_bookmark_outlined),
                   title: Text(name),
-                  subtitle: Text('${favourites.inCollection(name).length} items'),
+                  subtitle: Text(tr('${favourites.inCollection(name).length} items')),
                   onTap: () => Navigator.pop(ctx, name),
                 ),
               const SizedBox(height: 8),
@@ -183,7 +184,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
     var name = pick;
     if (pick == 'new') {
       final typed = await playlistNameDialog(context,
-          title: 'New collection', action: 'Create');
+          title: tr('New collection'), action: tr('Create'));
       if (typed == null || typed.trim().isEmpty) return;
       name = typed.trim();
       await favourites.createCollection(name);
@@ -194,10 +195,10 @@ class _FavouritesPageState extends State<FavouritesPage> {
 
   Future<void> _newCollection() async {
     final typed = await playlistNameDialog(context,
-        title: 'New collection', action: 'Create');
+        title: tr('New collection'), action: tr('Create'));
     if (typed == null || typed.trim().isEmpty) return;
     final ok = await favourites.createCollection(typed.trim());
-    if (!ok) _tell('There is already a collection with that name');
+    if (!ok) _tell(tr('There is already a collection with that name'));
   }
 
   Future<void> _collectionMenu(String name) async {
@@ -210,8 +211,8 @@ class _FavouritesPageState extends State<FavouritesPage> {
           children: [
             ListTile(
               leading: const Icon(Icons.delete_outline),
-              title: const Text('Delete this collection'),
-              subtitle: const Text('The favourites inside it stay starred'),
+              title: Text(tr('Delete this collection')),
+              subtitle: Text(tr('The favourites inside it stay starred')),
               onTap: () => Navigator.pop(ctx, 'delete'),
             ),
             const SizedBox(height: 8),
@@ -230,12 +231,12 @@ class _FavouritesPageState extends State<FavouritesPage> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Favourites'),
+        title: Text(tr('Favourites')),
         actions: [
 const ReportAction(),
           IconButton(
             icon: const Icon(Icons.create_new_folder_outlined),
-            tooltip: 'New collection',
+            tooltip: tr('New collection'),
             onPressed: _newCollection,
           ),
         ],
@@ -253,7 +254,7 @@ const ReportAction(),
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   children: [
                     HubFilterChip(
-                      label: 'All',
+                      label: tr('All'),
                       selected: _collection == null && _kind == null,
                       onTap: () => setState(() {
                         _kind = null;
@@ -323,7 +324,7 @@ const ReportAction(),
                             subtitle: _subtitle(item),
                             trailing: QuietButton(
                               icon: Icons.more_vert_rounded,
-                              tooltip: 'Options',
+                              tooltip: tr('Options'),
                               onPressed: () => _itemMenu(item),
                             ),
                             onTap: () => _open(item),
@@ -365,7 +366,7 @@ Future<void> toggleFavourite(BuildContext context, String path, {FavKind? kind})
     ..showSnackBar(SnackBar(
       content: Text(starred ? 'Added to favourites' : 'Removed from favourites'),
       action: SnackBarAction(
-        label: 'Favourites',
+        label: tr('Favourites'),
         onPressed: () => openFavourites(context),
       ),
     ));

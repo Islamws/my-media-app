@@ -11,6 +11,7 @@ import 'library.dart';
 import 'photos_model.dart';
 import 'diagnostics.dart';
 import 'video_page.dart';
+import 'app_language.dart' show tr;
 
 /// Wi-Fi transfer: while this screen is open the phone serves a small web
 /// page on the home network. A computer on the same Wi-Fi opens the address,
@@ -427,7 +428,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
     final server = _server;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Wi-Fi transfer'),
+        title: Text(tr('Wi-Fi transfer')),
         actions: const [ReportAction()],
       ),
       body: _starting
@@ -441,7 +442,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                       const SizedBox(height: 16),
                       Text(_error ?? '', textAlign: TextAlign.center),
                       const SizedBox(height: 16),
-                      FilledButton(onPressed: _start, child: const Text('Try again')),
+                      FilledButton(onPressed: _start, child: Text(tr('Try again'))),
                     ]),
                   ),
                 )
@@ -450,7 +451,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                   children: [
                     Icon(Icons.wifi_tethering, size: 48, color: scheme.primary),
                     const SizedBox(height: 12),
-                    Text('On your computer, open this in the browser',
+                    Text(tr('On your computer, open this in the browser'),
                         textAlign: TextAlign.center, style: text.bodyLarge),
                     const SizedBox(height: 12),
                     InkWell(
@@ -458,7 +459,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: _address!));
                         ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Address copied')));
+                            SnackBar(content: Text(tr('Address copied'))));
                       },
                       child: Container(
                         padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
@@ -472,7 +473,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                       ),
                     ),
                     const SizedBox(height: 20),
-                    Text('Code', textAlign: TextAlign.center, style: text.bodyMedium),
+                    Text(tr('Code'), textAlign: TextAlign.center, style: text.bodyMedium),
                     const SizedBox(height: 4),
                     Text(server.code,
                         key: const Key('wifi-code'),
@@ -480,9 +481,8 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                         style: text.displayMedium?.copyWith(
                             fontWeight: FontWeight.w700, letterSpacing: 10)),
                     const SizedBox(height: 16),
-                    Text(
-                        'The computer must be on the same Wi-Fi. Keep this screen open while you '
-                        'send or download; leaving it stops the transfer.',
+                    Text(tr('The computer must be on the same Wi-Fi. Keep this screen open while you '
+                        'send or download; leaving it stops the transfer.'),
                         textAlign: TextAlign.center,
                         style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                     const SizedBox(height: 24),
@@ -491,7 +491,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                       builder: (context, lines, _) => Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          if (lines.isNotEmpty) Text('Activity', style: text.titleSmall),
+                          if (lines.isNotEmpty) Text(tr('Activity'), style: text.titleSmall),
                           for (final l in lines.reversed.take(50))
                             ListTile(
                               dense: true,
@@ -512,7 +512,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.stop_circle_outlined),
-                      label: const Text('Stop'),
+                      label: Text(tr('Stop')),
                     ),
                   ],
                 ),

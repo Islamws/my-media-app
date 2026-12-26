@@ -37,16 +37,16 @@ void main() {
 
   test('every line is one word', () {
     for (final label in [
-      "Text('Search')",
-      "Text('Editor')",
-      "Text('Appearance')",
-      "Text('View')",
-      "Text('Rescan')",
+      "Text(tr('Search'))",
+      "Text(tr('Editor'))",
+      "Text(tr('Appearance'))",
+      "Text(tr('View'))",
+      "Text(tr('Rescan'))",
     ]) {
       expect(video, contains(label), reason: label);
     }
     for (final gone in ['Video editor', 'View & sort', 'Folder options']) {
-      expect(video, isNot(contains("Text('$gone')")), reason: gone);
+      expect(video, isNot(contains("Text(tr('$gone'))")), reason: gone);
     }
   });
 

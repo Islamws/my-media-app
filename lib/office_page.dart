@@ -8,6 +8,7 @@ import 'office_reader.dart';
 import 'open_in_sheets.dart';
 import 'xlsx_editor.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// True for the document types the app can show on its own.
 bool canPreviewOffice(String path) {
@@ -102,24 +103,24 @@ class _OfficePreviewPageState extends State<OfficePreviewPage> {
 const ReportAction(),
           if (_editor != null)
             GlassMenuButton<String>(
-              tooltip: 'Rows and columns',
+              tooltip: tr('Rows and columns'),
               icon: const Icon(Icons.table_rows_outlined),
               onSelected: (what) => _structure(what),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'row+', child: Text('Add row above')),
-                PopupMenuItem(value: 'row-', child: Text('Delete this row')),
-                PopupMenuItem(value: 'col+', child: Text('Add column left')),
-                PopupMenuItem(value: 'col-', child: Text('Delete this column')),
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'row+', child: Text(tr('Add row above'))),
+                PopupMenuItem(value: 'row-', child: Text(tr('Delete this row'))),
+                PopupMenuItem(value: 'col+', child: Text(tr('Add column left'))),
+                PopupMenuItem(value: 'col-', child: Text(tr('Delete this column'))),
               ],
             ),
           if (isSpreadsheet(widget.path))
             TextButton.icon(
               onPressed: () => openSpreadsheetInSheets(context, widget.path),
               icon: const Icon(Icons.grid_on, size: 18),
-              label: const Text('Sheets'),
+              label: Text(tr('Sheets')),
             ),
           IconButton(
-            tooltip: 'Open with another app',
+            tooltip: tr('Open with another app'),
             icon: const Icon(Icons.open_in_new),
             onPressed: _openElsewhere,
           ),
@@ -143,7 +144,7 @@ const ReportAction(),
           if (_paragraphs != null) return _buildDocument(_paragraphs!);
           if (_slides != null) return _buildDeck(_slides!);
           return _CannotShow(
-            message: 'Nothing in this file could be shown',
+            message: tr('Nothing in this file could be shown'),
             onOpenElsewhere: _openElsewhere,
           );
         },
@@ -168,16 +169,16 @@ const ReportAction(),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(
-              hintText: 'Value', border: OutlineInputBorder()),
+          decoration: InputDecoration(
+              hintText: tr('Value'), border: OutlineInputBorder()),
           onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, controller.text),
-              child: const Text('Set')),
+              child: Text(tr('Set'))),
         ],
       ),
     );
@@ -197,18 +198,17 @@ const ReportAction(),
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Formulas stay as they are'),
-        content: const Text(
-            'Adding or removing a row or column moves the cells, but formulas '
+        title: Text(tr('Formulas stay as they are')),
+        content: Text(tr('Adding or removing a row or column moves the cells, but formulas '
             'and merged cells keep pointing where they did. A copy of the file '
-            'as it was is saved before every change, so nothing is lost.'),
+            'as it was is saved before every change, so nothing is lost.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
+              child: Text(tr('Cancel'))),
           FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Continue')),
+              child: Text(tr('Continue'))),
         ],
       ),
     );
@@ -247,7 +247,7 @@ const ReportAction(),
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-            content: Text('Saved. The old version is kept as '
+            content: Text(tr('Saved. The old version is kept as ') +
                 '"${backup.path.split('/').last}"')));
     } catch (e) {
       if (!mounted) return;
@@ -310,14 +310,14 @@ const ReportAction(),
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Zoom out',
+                tooltip: tr('Zoom out'),
                 icon: const Icon(Icons.zoom_out),
                 onPressed: () => setState(() => _zoom = (_zoom - 0.15).clamp(0.5, 2.0)),
               ),
               Text('${(_zoom * 100).round()}%',
                   style: Theme.of(context).textTheme.bodySmall),
               IconButton(
-                tooltip: 'Zoom in',
+                tooltip: tr('Zoom in'),
                 icon: const Icon(Icons.zoom_in),
                 onPressed: () => setState(() => _zoom = (_zoom + 0.15).clamp(0.5, 2.0)),
               ),
@@ -333,7 +333,7 @@ const ReportAction(),
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.save_outlined, size: 18),
-                label: const Text('Save'),
+                label: Text(tr('Save')),
               ),
             ],
           ),
@@ -367,8 +367,8 @@ const ReportAction(),
             ),
           ),
         if (sheet.rows.isEmpty)
-          const Expanded(
-            child: Center(child: Text('This sheet is empty')),
+          Expanded(
+            child: Center(child: Text(tr('This sheet is empty'))),
           )
         else
           Expanded(child: _SheetGrid(sheet: sheet)),
@@ -376,7 +376,7 @@ const ReportAction(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
             child: Text(
-              'Showing the first $maxRows rows and $maxColumns columns.',
+              tr('Showing the first $maxRows rows and $maxColumns columns.'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -388,7 +388,7 @@ const ReportAction(),
 
   Widget _buildDocument(List<String> paragraphs) {
     if (paragraphs.isEmpty) {
-      return const Center(child: Text('This document has no text inside'));
+      return Center(child: Text(tr('This document has no text inside')));
     }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
@@ -423,14 +423,14 @@ const ReportAction(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Slide ${slide.number}',
+                Text(tr('Slide ${slide.number}'),
                     style: Theme.of(context)
                         .textTheme
                         .labelMedium
                         ?.copyWith(color: scheme.primary)),
                 const SizedBox(height: 6),
                 if (slide.lines.isEmpty)
-                  Text('No text on this slide',
+                  Text(tr('No text on this slide'),
                       style: TextStyle(color: scheme.onSurfaceVariant))
                 else
                   for (final line in slide.lines)
@@ -629,7 +629,7 @@ class _CannotShow extends StatelessWidget {
           children: [
             Icon(Icons.description_outlined, size: 56, color: scheme.onSurfaceVariant),
             const SizedBox(height: 16),
-            Text('The app cannot show this file',
+            Text(tr('The app cannot show this file'),
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
@@ -640,7 +640,7 @@ class _CannotShow extends StatelessWidget {
             FilledButton.icon(
               onPressed: onOpenElsewhere,
               icon: const Icon(Icons.open_in_new),
-              label: const Text('Open with another app'),
+              label: Text(tr('Open with another app')),
             ),
           ],
         ),

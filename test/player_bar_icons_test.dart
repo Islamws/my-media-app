@@ -30,9 +30,9 @@ void main() {
   });
 
   test('the three he kept are still in the menu', () {
-    expect(source, contains("title: Text('Chapters & bookmarks')"));
-    expect(source, contains("title: Text('Audio track')"));
-    expect(source, contains("title: Text('Playback speed')"));
+    expect(source, contains("title: Text(tr('Chapters & bookmarks'))"));
+    expect(source, contains("title: Text(tr('Audio track'))"));
+    expect(source, contains("title: Text(tr('Playback speed'))"));
   });
 
   test('the bar icons call the same actions the menu did', () {

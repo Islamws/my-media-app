@@ -15,6 +15,7 @@ import 'now_playing_art.dart';
 import 'player_style.dart';
 import 'sleep_timer.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 part 'now_playing_pure.dart';
 
@@ -165,7 +166,7 @@ Future<void> _showFolderSongs(BuildContext context) async {
                 child: InkWell(
                   onTap: () => Navigator.of(sheet).pop(),
                   child: Tooltip(
-                    message: 'Close folder songs',
+                    message: tr('Close folder songs'),
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Center(
@@ -211,8 +212,8 @@ Future<void> _showFolderSongs(BuildContext context) async {
                       } catch (_) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content: Text("Couldn't play this song")));
+                              SnackBar(
+                                  content: Text(tr("Couldn't play this song"))));
                         }
                       }
                     },
@@ -268,23 +269,23 @@ class NowPlayingPage extends StatelessWidget {
             ),
             // The calm looks keep the top quiet: their tools sit by the
             // controls instead.
-            title: pure != null ? null : const Text('Now playing'),
+            title: pure != null ? null : Text(tr('Now playing')),
             actions: [
               const ReportAction(),
               IconButton(
                 icon: const Icon(Icons.style_outlined),
-                tooltip: 'Player style',
+                tooltip: tr('Player style'),
                 onPressed: () => _showStylePicker(context),
               ),
               if (pure == null) ...[
                 IconButton(
                   icon: const Icon(Icons.queue_music),
-                  tooltip: 'Queue',
+                  tooltip: tr('Queue'),
                   onPressed: () => showQueueSheet(context),
                 ),
                 IconButton(
                   icon: const Icon(Icons.lyrics_outlined),
-                  tooltip: 'Lyrics',
+                  tooltip: tr('Lyrics'),
                   onPressed: () => showLyricsSheet(context),
                 ),
                 ListenableBuilder(
@@ -293,7 +294,7 @@ class NowPlayingPage extends StatelessWidget {
                     icon: Icon(sleepTimer.active
                         ? Icons.bedtime
                         : Icons.bedtime_outlined),
-                    tooltip: 'Sleep timer',
+                    tooltip: tr('Sleep timer'),
                     onPressed: () => showSleepSheet(context),
                   ),
                 ),
@@ -333,11 +334,11 @@ Future<void> _showStylePicker(BuildContext context) {
           child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Text('Player style',
+              child: Text(tr('Player style'),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             ),
           ),
@@ -367,8 +368,8 @@ Future<void> _showStylePicker(BuildContext context) {
           if (playerStyleStore.style.isPure)
             SwitchListTile(
               secondary: const Icon(Icons.filter_b_and_w_outlined),
-              title: const Text('Black and white cover'),
-              subtitle: const Text('For the calm looks'),
+              title: Text(tr('Black and white cover')),
+              subtitle: Text(tr('For the calm looks')),
               value: playerStyleStore.greyCover,
               onChanged: (on) {
                 playerStyleStore.setGreyCover(on);
@@ -827,7 +828,7 @@ class _EditorialBody extends StatelessWidget {
         children: [
           const _NotificationWarning(),
           const SizedBox(height: 8),
-          Text('MEDIORA • NOW PLAYING',
+          Text(tr('MEDIORA • NOW PLAYING'),
               style: TextStyle(
                   color: ink.withValues(alpha: 0.55),
                   fontSize: 11,
@@ -851,9 +852,8 @@ class _EditorialBody extends StatelessWidget {
                   children: [
                     Container(height: 2, color: ink),
                     const SizedBox(height: 10),
-                    Text(
-                      'Tap the cover to change it. Swipe down to close, '
-                      'swipe up for the folder songs.',
+                    Text(tr('Tap the cover to change it. Swipe down to close, '
+                      'swipe up for the folder songs.'),
                       style: TextStyle(
                           color: ink.withValues(alpha: 0.7),
                           fontSize: 13,
@@ -1120,7 +1120,7 @@ class _VolumeBarState extends State<VolumeBar> {
     return Row(
       children: [
         IconButton(
-          tooltip: 'Quieter',
+          tooltip: tr('Quieter'),
           color: widget.iconColor,
           icon: Icon(_v <= 0.001 ? Icons.volume_off : Icons.volume_down),
           onPressed: () => _set((_v - 0.1).clamp(0.0, 1.0)),
@@ -1134,7 +1134,7 @@ class _VolumeBarState extends State<VolumeBar> {
           ),
         ),
         IconButton(
-          tooltip: 'Louder',
+          tooltip: tr('Louder'),
           color: widget.iconColor,
           icon: const Icon(Icons.volume_up),
           onPressed: () => _set((_v + 0.1).clamp(0.0, 1.0)),
@@ -1186,9 +1186,9 @@ class _NotificationWarningState extends State<_NotificationWarning> {
       child: ListTile(
         leading: Icon(Icons.notifications_off_outlined,
             color: scheme.onErrorContainer),
-        title: Text("The music notification isn't showing",
+        title: Text(tr("The music notification isn't showing"),
             style: TextStyle(color: scheme.onErrorContainer)),
-        subtitle: Text('Open Settings → Keep music playing for help',
+        subtitle: Text(tr('Open Settings → Keep music playing for help'),
             style: TextStyle(color: scheme.onErrorContainer)),
       ),
     );
@@ -1215,8 +1215,7 @@ class _LiveLine extends StatelessWidget {
                 BoxDecoration(color: scheme.error, shape: BoxShape.circle),
           ),
           const SizedBox(width: 8),
-          Text(
-            'LIVE',
+          Text(tr('LIVE'),
             style: TextStyle(
               color: scheme.error,
               fontWeight: FontWeight.w700,

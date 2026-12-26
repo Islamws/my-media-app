@@ -8,6 +8,7 @@ import 'package:share_plus/share_plus.dart';
 import 'share_sheet.dart';
 import 'file_manager_page.dart' show fmSize, fmDate;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// Talks to MainActivity.kt (see tools/patch_android.py).
 const _channel = MethodChannel('allinone/apps');
@@ -172,14 +173,14 @@ class _AppsPageState extends State<AppsPage> {
     if (ok < apps.length) {
       _snack("${apps.length - ok} app(s) couldn't be saved");
     } else {
-      _snack('Saved to AllInOne/Apps Backup'
-          '${split ? ' (Play Store split apps are saved as a folder of parts)' : ''}');
+      _snack(tr('Saved to AllInOne/Apps Backup') +
+          (split ? tr(' (Play Store split apps are saved as a folder of parts)') : ''));
     }
   }
 
   Future<void> _share(List<AppInfo> apps) async {
     final files = <XFile>[];
-    await _busy('Preparing...', () async {
+    await _busy(tr('Preparing...'), () async {
       // Copy with a readable name, so the other person gets "WhatsApp.apk"
       // instead of "base.apk".
       final tmp = Directory('${(await getTemporaryDirectory()).path}/share_apps');
@@ -282,7 +283,7 @@ class _AppsPageState extends State<AppsPage> {
         ],
         leading: IconButton(
             icon: const Icon(Icons.close), onPressed: () => setState(() => _selected.clear())),
-        title: Text('${_selected.length} selected'),
+        title: Text(tr('${_selected.length} selected')),
       );
     }
     return AppBar(
@@ -290,7 +291,7 @@ class _AppsPageState extends State<AppsPage> {
           ? TextField(
               autofocus: true,
               onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
-              decoration: const InputDecoration(hintText: 'Search apps', border: InputBorder.none),
+              decoration: InputDecoration(hintText: tr('Search apps'), border: InputBorder.none),
             )
           : Text(_apps == null ? 'Apps' : 'Apps (${list.length})'),
       actions: [
@@ -314,7 +315,7 @@ const ReportAction(),
           }),
           itemBuilder: (_) => [
             CheckedPopupMenuItem(
-                value: 'system', checked: _showSystem, child: const Text('Show system apps')),
+                value: 'system', checked: _showSystem, child: Text(tr('Show system apps'))),
             const PopupMenuDivider(),
             for (final (s, label) in [
               (_AppSort.name, 'Sort by name'),
@@ -338,7 +339,7 @@ const ReportAction(),
     } else if (_apps == null) {
       body = const Center(child: CircularProgressIndicator());
     } else if (list.isEmpty) {
-      body = const Center(child: Text('No apps'));
+      body = Center(child: Text(tr('No apps')));
     } else {
       body = ListView.builder(
         padding: EdgeInsets.only(bottom: 16 + MediaQuery.of(context).padding.bottom),

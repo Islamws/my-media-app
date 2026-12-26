@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'library.dart' show player;
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 const _channel = MethodChannel('allinone/music-equalizer');
 final _eq = _MusicEq();
@@ -176,7 +177,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
               child: ListView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                   children: [
-                    Text('Music equalizer',
+                    Text(tr('Music equalizer'),
                         style: Theme.of(context).textTheme.titleLarge),
                     if (_eq.bands.isEmpty)
                       ListTile(
@@ -186,7 +187,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
                     if (_eq.bands.isNotEmpty) ...[
                       SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: const Text('Equalizer enabled'),
+                          title: Text(tr('Equalizer enabled')),
                           value: _eq.enabled,
                           onChanged: (x) => _apply(() => _eq.enable(x))),
                       Wrap(spacing: 8, children: [
@@ -203,7 +204,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
                       for (final (i, hz) in _eq.bands.indexed) ...[
                         const SizedBox(height: 8),
                         Text(
-                            '${_frequency(hz)}  ·  ${(_preview[hz] ?? _eq.gains[hz] ?? 0).toStringAsFixed(1)} dB'),
+                            tr('${_frequency(hz)}  ·  ${(_preview[hz] ?? _eq.gains[hz] ?? 0).toStringAsFixed(1)} dB')),
                         Slider(
                             value: (_preview[hz] ?? _eq.gains[hz] ?? 0)
                                 .clamp(_eq.min, _eq.max),

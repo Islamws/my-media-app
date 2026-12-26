@@ -6,6 +6,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'library.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 /// One saved playlist: a name and the paths of its songs, in order.
 class Playlist {
@@ -133,13 +134,13 @@ Future<String?> playlistNameDialog(
         controller: ctrl,
         autofocus: true,
         textCapitalization: TextCapitalization.sentences,
-        decoration: const InputDecoration(hintText: 'Name'),
+        decoration: InputDecoration(hintText: tr('Name')),
         onSubmitted: (v) => Navigator.pop(ctx, v),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, ctrl.text),
@@ -154,7 +155,7 @@ Future<String?> playlistNameDialog(
 
 /// Asks for a name, then makes the playlist.
 Future<Playlist?> newPlaylistDialog(BuildContext context) async {
-  final name = await playlistNameDialog(context, title: 'New playlist', action: 'Create');
+  final name = await playlistNameDialog(context, title: tr('New playlist'), action: tr('Create'));
   if (name == null) return null;
   return playlistStore.create(name);
 }
@@ -171,19 +172,19 @@ Future<void> showAddToPlaylist(BuildContext context, Track t) async {
           children: [
             ListTile(
               leading: const Icon(Icons.playlist_add),
-              title: const Text('New playlist…'),
+              title: Text(tr('New playlist…')),
               onTap: () => Navigator.pop(ctx, 'new'),
             ),
             if (playlistStore.items.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: Text('No playlists yet.'),
+                child: Text(tr('No playlists yet.')),
               ),
             for (final p in playlistStore.items)
               ListTile(
                 leading: const Icon(Icons.queue_music),
                 title: Text(p.name),
-                subtitle: Text('${p.paths.length} songs'),
+                subtitle: Text(tr('${p.paths.length} songs')),
                 trailing: p.paths.contains(t.path)
                     ? const Icon(Icons.check, size: 20)
                     : null,
@@ -223,19 +224,19 @@ Future<void> showAddToPlaylistMany(BuildContext context, List<Track> tracks) asy
           children: [
             ListTile(
               leading: const Icon(Icons.playlist_add),
-              title: const Text('New playlist...'),
+              title: Text(tr('New playlist...')),
               onTap: () => Navigator.pop(ctx, 'new'),
             ),
             if (playlistStore.items.isEmpty)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: Text('No playlists yet.'),
+                child: Text(tr('No playlists yet.')),
               ),
             for (final p in playlistStore.items)
               ListTile(
                 leading: const Icon(Icons.queue_music),
                 title: Text(p.name),
-                subtitle: Text('${p.paths.length} songs'),
+                subtitle: Text(tr('${p.paths.length} songs')),
                 onTap: () => Navigator.pop(ctx, p),
               ),
             const SizedBox(height: 8),

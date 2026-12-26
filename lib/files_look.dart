@@ -395,7 +395,7 @@ class _FilesHomeState extends State<FilesHome> {
                 const SizedBox(width: 14),
                 Icon(Icons.search, size: 20, color: p.mute),
                 const SizedBox(width: 8),
-                Text('Search files', style: TextStyle(color: p.mute, fontSize: 15)),
+                Text(tr('Search files'), style: TextStyle(color: p.mute, fontSize: 15)),
               ]),
             ),
           ),
@@ -434,7 +434,7 @@ class _FilesHomeState extends State<FilesHome> {
           if (more != null)
             GestureDetector(
               onTap: more,
-              child: Text('See all', style: TextStyle(color: p.accent, fontSize: 13)),
+              child: Text(tr('See all'), style: TextStyle(color: p.accent, fontSize: 13)),
             ),
         ]),
       );
@@ -542,7 +542,7 @@ class _FilesHomeState extends State<FilesHome> {
   Widget _recentSection() {
     if (_recent.isEmpty) return const SizedBox.shrink();
     return Column(children: [
-      _section('RECENT'),
+      _section(tr('RECENT')),
       _card(
         Column(children: [
           for (var i = 0; i < _recent.length; i++)
@@ -554,7 +554,7 @@ class _FilesHomeState extends State<FilesHome> {
     ]);
   }
 
-  Widget _foldersTitle() => _section('ALL FOLDERS');
+  Widget _foldersTitle() => _section(tr('ALL FOLDERS'));
 
   Widget _grid(List<Widget> children, int columns,
           {double ratio = 1, double gap = 10, EdgeInsets padding = EdgeInsets.zero}) =>
@@ -711,7 +711,7 @@ class _FilesHomeState extends State<FilesHome> {
             const SizedBox(width: 18),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('Internal storage', style: TextStyle(color: p.fg, fontSize: 15)),
+                Text(tr('Internal storage'), style: TextStyle(color: p.fg, fontSize: 15)),
                 const SizedBox(height: 4),
                 Text(_freeLine(widget.internal), style: _small.copyWith(fontSize: 13)),
                 for (final r in sd)
@@ -807,7 +807,7 @@ class _FilesHomeState extends State<FilesHome> {
                   Text(share == null ? '—' : '${(share * 100).round()}%',
                       style: const TextStyle(
                           color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
-                  const Text('USED',
+                  Text(tr('USED'),
                       style: TextStyle(color: Colors.white70, fontSize: 9)),
                 ]),
               ]),
@@ -829,7 +829,7 @@ class _FilesHomeState extends State<FilesHome> {
                 const SizedBox(height: 6),
                 GestureDetector(
                   onTap: a.analyzer,
-                  child: const Text('Find what takes space ›',
+                  child: Text(tr('Find what takes space ›'),
                       style: TextStyle(color: Color(0xFF7CC4FF), fontSize: 13)),
                 ),
               ]),
@@ -1190,11 +1190,11 @@ Future<void> showFilesLookPicker(BuildContext context) {
         listenable: filesLookStore,
         builder: (context, _) => SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 16, 20, 4),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('Files look',
+                child: Text(tr('Files look'),
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
               ),
             ),
@@ -1214,8 +1214,8 @@ Future<void> showFilesLookPicker(BuildContext context) {
             const Divider(),
             SwitchListTile(
               secondary: const Icon(Icons.account_tree_outlined),
-              title: const Text('Explorer folders'),
-              subtitle: const Text('The path as steps, folders as cards, files by type'),
+              title: Text(tr('Explorer folders')),
+              subtitle: Text(tr('The path as steps, folders as cards, files by type')),
               value: filesLookStore.explorer,
               onChanged: (on) => filesLookStore.set(explorer: on),
             ),

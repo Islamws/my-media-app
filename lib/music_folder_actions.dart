@@ -10,6 +10,7 @@ import 'music_page.dart' show MusicNode, compareSongs;
 import 'song_actions.dart' show FolderPickerPage, askName;
 import 'delete_flow.dart';
 import 'glass_sheet.dart';
+import 'app_language.dart' show tr;
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
@@ -40,7 +41,7 @@ Future<void> showMusicFolderActions(BuildContext context, MusicNode node) async 
               ListTile(
                 leading: const Icon(Icons.folder),
                 title: Text(node.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${songs.length} songs'),
+                subtitle: Text(tr('${songs.length} songs')),
               ),
               const Divider(height: 1),
               item(Icons.play_arrow, 'Play all', 'play'),
@@ -145,9 +146,9 @@ Future<void> _delete(BuildContext context, MusicNode node, int count) async {
 
 enum NamePattern { keep, title, artistTitle, numTitle, numArtistTitle }
 
-const _patternLabels = {
+final _patternLabels = {
   NamePattern.keep: "Don't rename",
-  NamePattern.title: 'Title',
+  NamePattern.title: tr('Title'),
   NamePattern.artistTitle: 'Artist - Title',
   NamePattern.numTitle: '01 - Title',
   NamePattern.numArtistTitle: '01 - Artist - Title',
@@ -277,9 +278,9 @@ class _FolderTagPageState extends State<FolderTagPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         icon: const Icon(Icons.check_circle_outline),
-        title: Text('${songs.length} songs done'),
+        title: Text(tr('${songs.length} songs done')),
         content: notes.isEmpty ? null : Text(notes.join('\n')),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
       ),
     );
     if (mounted) Navigator.pop(context);
@@ -295,7 +296,7 @@ class _FolderTagPageState extends State<FolderTagPage> {
       appBar: AppBar(
         actions: [
           const ReportAction(),
-        ],title: Text('Tag & rename · ${widget.node.name}')),
+        ],title: Text(tr('Tag & rename · ${widget.node.name}'))),
       body: AbsorbPointer(
         absorbing: _busy,
         child: ListView(
@@ -304,39 +305,39 @@ class _FolderTagPageState extends State<FolderTagPage> {
             if (hasSub)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Include subfolders'),
+                title: Text(tr('Include subfolders')),
                 value: _sub,
                 onChanged: (v) => setState(() => _sub = v),
               ),
-            Text('Tags for all ${songs.length} songs (leave empty to keep)', style: t.titleSmall),
+            Text(tr('Tags for all ${songs.length} songs (leave empty to keep)'), style: t.titleSmall),
             const SizedBox(height: 8),
             TextField(
               controller: _artist,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Artist', border: OutlineInputBorder()),
+              decoration: InputDecoration(labelText: tr('Artist'), border: OutlineInputBorder()),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _album,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                labelText: 'Album',
+                labelText: tr('Album'),
                 border: const OutlineInputBorder(),
                 suffixIcon: TextButton(
                   onPressed: () => setState(() => _album.text = widget.node.name),
-                  child: const Text('Folder name'),
+                  child: Text(tr('Folder name')),
                 ),
               ),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Title from file name'),
-              subtitle: const Text('e.g. "Amr Diab - Tamally Maak.mp3" → title "Amr Diab - Tamally Maak"'),
+              title: Text(tr('Title from file name')),
+              subtitle: Text(tr('e.g. "Amr Diab - Tamally Maak.mp3" → title "Amr Diab - Tamally Maak"')),
               value: _titleFromName,
               onChanged: (v) => setState(() => _titleFromName = v),
             ),
             const SizedBox(height: 8),
-            Text('Rename files', style: t.titleSmall),
+            Text(tr('Rename files'), style: t.titleSmall),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -351,7 +352,7 @@ class _FolderTagPageState extends State<FolderTagPage> {
               ],
             ),
             const SizedBox(height: 16),
-            Text('Preview', style: t.titleSmall),
+            Text(tr('Preview'), style: t.titleSmall),
             const SizedBox(height: 4),
             for (var i = 0; i < songs.length && i < 30; i++)
               Builder(builder: (context) {
@@ -372,7 +373,7 @@ class _FolderTagPageState extends State<FolderTagPage> {
                 );
               }),
             if (songs.length > 30)
-              Text('…and ${songs.length - 30} more', style: t.bodySmall),
+              Text(tr('…and ${songs.length - 30} more'), style: t.bodySmall),
           ],
         ),
       ),

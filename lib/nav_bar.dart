@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'app_language.dart' show tr;
 
 class NavItem {
   final IconData icon;
@@ -133,7 +134,7 @@ class FloatingNavBar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Tooltip(
-          message: 'Show tabs',
+          message: tr('Show tabs'),
           child: GestureDetector(
             onTap: onExpand,
             onLongPress: onLongPress,
