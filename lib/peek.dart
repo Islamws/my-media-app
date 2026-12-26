@@ -49,6 +49,9 @@ Future<void> showMediaPeek(
   return showGlassSheet<void>(
     context: context,
     isScrollControlled: true,
+    // The peek is its own floating card, as it always was: only the
+    // picture, its name and the action pill, with no panel behind them.
+    bare: true,
     backgroundColor: Colors.transparent,
     barrierColor: Colors.black.withValues(alpha: 0.55),
     builder: (_) => PeekSheet(

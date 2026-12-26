@@ -177,6 +177,9 @@ Future<T?> showGlassSheet<T>({
   ShapeBorder? shape,
   BoxConstraints? constraints,
   double? radius,
+  // A sheet that draws its own card (the long-press peek) floats on its
+  // own: no glass panel around it, and no height limit.
+  bool bare = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -189,7 +192,7 @@ Future<T?> showGlassSheet<T>({
     constraints: constraints,
     backgroundColor: Colors.transparent,
     elevation: 0,
-    builder: (ctx) => GlassSheet(
+    builder: (ctx) => bare ? builder(ctx) : GlassSheet(
       radius: radius ?? 22,
       // A sheet is as tall as its content needs and never taller than this;
       // past it the content scrolls.
