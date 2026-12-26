@@ -649,7 +649,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
             children: [
               Icon(icon, size: 15, color: Colors.white),
               const SizedBox(width: 6),
-              Text(label,
+              Text(tr(label),
                   style: const TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,

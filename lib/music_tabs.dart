@@ -262,7 +262,7 @@ void showMusicTabsSheet(BuildContext context) {
                         ? null
                         : (_) => musicTabs.toggle(tab),
                     secondary: Icon(tab.icon),
-                    title: Text(tab.label),
+                    title: Text(tr(tab.label)),
                     subtitle: only && musicTabs.isOn(tab)
                         ? Text(tr('At least one tab stays on'))
                         : null,

@@ -15,7 +15,7 @@ import 'app_language.dart' show tr;
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tr(text))));
 }
 
 String _parent(String p) => p.substring(0, p.lastIndexOf('/'));
@@ -30,7 +30,7 @@ Future<void> showMusicFolderActions(BuildContext context, MusicNode node) async 
     builder: (ctx) {
       Widget item(IconData icon, String label, String value, {Color? color}) => ListTile(
             leading: Icon(icon, color: color),
-            title: Text(label, style: color == null ? null : TextStyle(color: color)),
+            title: Text(tr(label), style: color == null ? null : TextStyle(color: color)),
             onTap: () => Navigator.pop(ctx, value),
           );
       return SafeArea(

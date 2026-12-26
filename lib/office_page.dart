@@ -633,7 +633,7 @@ class _CannotShow extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center),
             const SizedBox(height: 8),
-            Text(message,
+            Text(tr(message),
                 style: TextStyle(color: scheme.onSurfaceVariant),
                 textAlign: TextAlign.center),
             const SizedBox(height: 20),

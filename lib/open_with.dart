@@ -120,7 +120,7 @@ class _OpenWithState extends State<OpenWith> {
   }
 
   void _message(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+      .showSnackBar(SnackBar(content: Text(tr(text))));
 
   Future<void> _extract(String path) async {
     if (!canExtract(path)) {

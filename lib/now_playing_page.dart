@@ -356,7 +356,7 @@ Future<void> _showStylePicker(BuildContext context) {
                 PlayerStyle.paper => Icons.article_outlined,
                 PlayerStyle.softGrey => Icons.filter_b_and_w_outlined,
               }),
-              title: Text(style.label),
+              title: Text(tr(style.label)),
               trailing: playerStyleStore.style == style
                   ? const Icon(Icons.check_rounded)
                   : null,
@@ -683,7 +683,7 @@ class _LiquidGlassBody extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 15, color: Colors.white),
             const SizedBox(width: 6),
-            Text(label,
+            Text(tr(label),
                 style: const TextStyle(
                     color: Colors.white,
                     fontSize: 12.5,

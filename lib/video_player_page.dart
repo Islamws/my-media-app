@@ -524,7 +524,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             ),
             for (final o in opts)
               ListTile(
-                title: Text(o.label),
+                title: Text(tr(o.label)),
                 trailing: o.id == currentId ? const Icon(Icons.check) : null,
                 onTap: () {
                   o.onPick();
@@ -621,7 +621,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               value: _subBold, onChanged: (x) => apply(() => _subBold = x)),
             Wrap(spacing: 8, children: [
               for (final (label,color) in [('White',Colors.white),('Yellow',Colors.yellowAccent),('Cyan',Colors.cyanAccent)])
-                ChoiceChip(label: Text(label), selected: _subColor == color, onSelected: (_) => apply(() => _subColor = color)),
+                ChoiceChip(label: Text(tr(label)), selected: _subColor == color, onSelected: (_) => apply(() => _subColor = color)),
             ]),
             const SizedBox(height: 8),
             Text(tr('These style controls apply to text subtitles. Image-based tracks may not display.')),

@@ -167,7 +167,7 @@ class _TrimPageState extends State<TrimPage> {
   Future<void> _save() async {
     final err = checkName(_name.text);
     if (err != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(err))));
       return;
     }
     final ext = trimOutputExt(widget.track.path)!;
@@ -225,7 +225,7 @@ class _TrimPageState extends State<TrimPage> {
     final t = Theme.of(context).textTheme;
     return Row(
       children: [
-        SizedBox(width: 48, child: Text(label, style: t.bodyMedium)),
+        SizedBox(width: 48, child: Text(tr(label), style: t.bodyMedium)),
         IconButton.outlined(
           tooltip: tr('-0.5 s'),
           icon: const Icon(Icons.remove),

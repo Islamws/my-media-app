@@ -26,7 +26,7 @@ void _toast(BuildContext context, String msg) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+    ..showSnackBar(SnackBar(content: Text(tr(msg))));
 }
 
 Future<String> _call(String method, Map<String, Object?> args) async {

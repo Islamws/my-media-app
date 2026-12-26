@@ -98,7 +98,7 @@ class _FavouritesPageState extends State<FavouritesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   Future<void> _itemMenu(FavItem item) async {

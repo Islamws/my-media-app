@@ -130,7 +130,7 @@ class _AppsPageState extends State<AppsPage> {
   void _snack(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   Future<void> _busy(String label, Future<void> Function() job) async {
@@ -143,7 +143,7 @@ class _AppsPageState extends State<AppsPage> {
           content: Row(children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 20),
-            Expanded(child: Text(label)),
+            Expanded(child: Text(tr(label))),
           ]),
         ),
       ),
@@ -214,7 +214,7 @@ class _AppsPageState extends State<AppsPage> {
       builder: (ctx) {
         Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
               leading: Icon(icon),
-              title: Text(label),
+              title: Text(tr(label)),
               onTap: () {
                 Navigator.pop(ctx);
                 onTap();
@@ -322,7 +322,7 @@ const ReportAction(),
               (_AppSort.size, 'Sort by size'),
               (_AppSort.newest, 'Recently updated'),
             ])
-              CheckedPopupMenuItem(value: 'sort:${s.name}', checked: _sort == s, child: Text(label)),
+              CheckedPopupMenuItem(value: 'sort:${s.name}', checked: _sort == s, child: Text(tr(label))),
           ],
         ),
       ],

@@ -164,7 +164,7 @@ Widget _viewSettings(BuildContext ctx, MediaView v) {
   final t = Theme.of(ctx).textTheme;
   Widget label(String s) => Padding(
         padding: const EdgeInsets.only(top: 16, bottom: 8),
-        child: Text(s, style: t.titleSmall),
+        child: Text(tr(s), style: t.titleSmall),
       );
   return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,8 +256,8 @@ class PathTitle extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(top, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-        Text(main, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge),
+        Text(tr(top), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+        Text(tr(main), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge),
       ],
     );
   }

@@ -343,7 +343,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   }
 
   String _rootName(String r) {
-    if (r == _internal) return 'Internal storage';
+    if (r == _internal) return tr('Internal storage');
     // A flash drive and a memory card are both "removable" to Android; the
     // name it gives the volume says which it is.
     final name = baseName(r);
@@ -463,7 +463,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(text),
+        content: Text(tr(text)),
         duration: brief ? const Duration(milliseconds: 500) : const Duration(seconds: 4),
       ));
   }
@@ -480,7 +480,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             children: [
               const CircularProgressIndicator(),
               const SizedBox(width: 20),
-              Expanded(child: Text(label)),
+              Expanded(child: Text(tr(label))),
             ],
           ),
         ),
@@ -561,7 +561,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           }
 
           return AlertDialog(
-            title: Text(title),
+            title: Text(tr(title)),
             content: TextField(
               controller: c,
               autofocus: true,
@@ -570,7 +570,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-              FilledButton(onPressed: submit, child: Text(action)),
+              FilledButton(onPressed: submit, child: Text(tr(action))),
             ],
           );
         },
@@ -758,12 +758,12 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setD) => AlertDialog(
-          title: Text(title),
+          title: Text(tr(title)),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(note),
+              Text(tr(note)),
               const SizedBox(height: 12),
               TextField(
                 controller: c,
@@ -1051,9 +1051,9 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                   Text(tr('Files'),
                       style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w700))
                 else ...[
-                Text(parts.isEmpty ? 'File Manager' : '${parts.join('/')}/',
+                Text(parts.isEmpty ? tr('File Manager') : '${parts.join('/')}/',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodySmall),
-                Text(parts.isEmpty && root == _internal ? 'main' : name,
+                Text(parts.isEmpty && root == _internal ? tr('main') : name,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: t.titleLarge),
                 ],
               ],
@@ -1289,7 +1289,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   /// Storage and shortcut chips at the top of a storage's main folder.
@@ -1318,7 +1318,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           padding: const EdgeInsets.only(right: 8),
           child: ActionChip(
             avatar: Icon(icon, size: 18, color: special ? scheme.onPrimaryContainer : null),
-            label: Text(label),
+            label: Text(tr(label)),
             backgroundColor: special ? scheme.primaryContainer : null,
             labelStyle: special ? TextStyle(color: scheme.onPrimaryContainer) : null,
             side: special ? BorderSide.none : null,
@@ -1449,7 +1449,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             ? FileTypeBadge(entry: e)
             : FileEntryIcon(entry: e, size: 44),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-        subtitle: Text(subtitle, maxLines: 1, style: _theme.textTheme.bodySmall),
+        subtitle: Text(tr(subtitle), maxLines: 1, style: _theme.textTheme.bodySmall),
         trailing: _selecting
             ? Icon(sel ? Icons.check_circle : Icons.radio_button_unchecked,
                 color: sel ? scheme.primary : null)
@@ -1834,7 +1834,7 @@ class _DetailsState extends State<_Details> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 90, child: Text(k, style: Theme.of(context).textTheme.bodySmall)),
+            SizedBox(width: 90, child: Text(tr(k), style: Theme.of(context).textTheme.bodySmall)),
             Expanded(child: SelectableText(v)),
             if (copy)
               IconButton(

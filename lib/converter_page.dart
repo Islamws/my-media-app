@@ -201,7 +201,7 @@ void _message(BuildContext context, String text) {
   showDialog(
     context: context,
     builder: (ctx) => AlertDialog(
-      content: Text(text),
+      content: Text(tr(text)),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK')))],
     ),
   );
@@ -225,7 +225,7 @@ class _OptionsSheetState extends State<_OptionsSheet> {
     final type = sourceTypeOf(widget.path);
     Widget label(String s) => Padding(
           padding: const EdgeInsets.only(top: 16, bottom: 8),
-          child: Text(s, style: t.titleSmall),
+          child: Text(tr(s), style: t.titleSmall),
         );
     return SafeArea(
       child: Padding(
@@ -317,7 +317,7 @@ class ConverterPage extends StatelessWidget {
           ),
           title: Row(
             children: [
-              Flexible(child: Text(title, style: t.titleMedium)),
+              Flexible(child: Text(tr(title), style: t.titleMedium)),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
                 child: Icon(Icons.arrow_forward, size: 18),
@@ -325,7 +325,7 @@ class ConverterPage extends StatelessWidget {
               const Icon(Icons.image, size: 22, color: Color(0xFF4FC3F7)),
             ],
           ),
-          subtitle: Text(sub),
+          subtitle: Text(tr(sub)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
             final folder = await Navigator.of(context).push<String>(MaterialPageRoute(
@@ -347,8 +347,8 @@ class ConverterPage extends StatelessWidget {
             backgroundColor: color.withValues(alpha: 0.18),
             child: Icon(icon, color: color),
           ),
-          title: Text(title),
-          subtitle: Text(subtitle),
+          title: Text(tr(title)),
+          subtitle: Text(tr(subtitle)),
           trailing: const Icon(Icons.chevron_right),
           onTap: () async {
             final picked = await Navigator.of(context).push<String>(

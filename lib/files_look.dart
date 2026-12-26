@@ -424,7 +424,7 @@ class _FilesHomeState extends State<FilesHome> {
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 6),
         child: Row(children: [
           Expanded(
-            child: Text(title,
+            child: Text(tr(title),
                 style: TextStyle(
                     color: p.mute,
                     fontSize: 12.5,
@@ -620,7 +620,7 @@ class _FilesHomeState extends State<FilesHome> {
                 child: Icon(c.icon, color: const Color(0xFF3A3A44)),
               ),
               const SizedBox(height: 6),
-              Text(c.label,
+              Text(tr(c.label),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: p.fg, fontSize: 11.5)),
@@ -748,7 +748,7 @@ class _FilesHomeState extends State<FilesHome> {
             child: Row(children: [
               Icon(c.icon, size: 21, color: const Color(0xFF9A9A9A)),
               const SizedBox(width: 16),
-              Expanded(child: Text(c.label, style: TextStyle(color: p.fg, fontSize: 15))),
+              Expanded(child: Text(tr(c.label), style: TextStyle(color: p.fg, fontSize: 15))),
               Text(c.detail.replaceAll(' · ', '\n'),
                   textAlign: TextAlign.right,
                   style: const TextStyle(color: Color(0xFF6C6C6C), fontSize: 12)),
@@ -859,7 +859,7 @@ class _FilesHomeState extends State<FilesHome> {
                         child: Column(children: [
                           Icon(icon, color: navy, size: 22),
                           const SizedBox(height: 6),
-                          Text(label, style: const TextStyle(color: Color(0xFF14213D), fontSize: 11)),
+                          Text(tr(label), style: const TextStyle(color: Color(0xFF14213D), fontSize: 11)),
                         ]),
                       ),
                     ),
@@ -898,7 +898,7 @@ class _FilesHomeState extends State<FilesHome> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(c.label,
+                            Text(tr(c.label),
                                 maxLines: 1,
                                 style: const TextStyle(
                                     color: Color(0xFF14213D),
@@ -973,7 +973,7 @@ class _FilesHomeState extends State<FilesHome> {
                     children: [
                       Icon(c.icon, color: p.fg, size: 22),
                       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(c.label,
+                        Text(tr(c.label),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(color: p.fg, fontSize: 12.5)),
@@ -1002,7 +1002,7 @@ class _FilesHomeState extends State<FilesHome> {
                     const SizedBox(height: 5),
                     FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(label,
+                      child: Text(tr(label),
                           style: const TextStyle(color: Color(0xFF555555), fontSize: 11)),
                     ),
                   ]),
@@ -1076,7 +1076,7 @@ class FileTypeBadge extends StatelessWidget {
         color: color,
         borderRadius: BorderRadius.circular(size * 0.23),
       ),
-      child: Text(label,
+      child: Text(tr(label),
           style: TextStyle(
               color: Colors.white,
               fontSize: size * 0.2,
@@ -1115,7 +1115,7 @@ class FilesCrumbs extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 9),
                 child: Center(
-                  child: Text(label,
+                  child: Text(tr(label),
                       style: TextStyle(
                           fontSize: 12.5,
                           color: last ? scheme.surface : scheme.onSurfaceVariant)),

@@ -281,7 +281,7 @@ class _PdfReaderPageState extends State<PdfReaderPage> {
   }
 
   void _say(String text) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(text)));
+      .showSnackBar(SnackBar(content: Text(tr(text))));
 
   @override
   Widget build(BuildContext context) {

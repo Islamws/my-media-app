@@ -60,7 +60,7 @@ class _PodcastPageState extends State<PodcastPage> {
   void _tell(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   Future<void> _play(PodcastEpisode e) async {
@@ -97,7 +97,7 @@ class _PodcastPageState extends State<PodcastPage> {
         : (podcastDownloads.errors[e.url] ?? 'The episode could not be saved');
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(tr(message))));
   }
 
   @override

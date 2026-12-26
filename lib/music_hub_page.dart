@@ -253,7 +253,7 @@ class _PillAction extends StatelessWidget {
               children: [
                 Icon(icon, size: 16, color: color),
                 const SizedBox(width: 6),
-                Text(label,
+                Text(tr(label),
                     style: TextStyle(
                         fontSize: 12.5, fontWeight: FontWeight.w600, color: color)),
               ],
@@ -865,7 +865,7 @@ class _RadioSectionState extends State<_RadioSection> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   @override

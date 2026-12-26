@@ -117,7 +117,7 @@ class _AboutPageState extends State<AboutPage> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                child: Text(title, style: t.labelLarge?.copyWith(color: cs.primary)),
+                child: Text(tr(title), style: t.labelLarge?.copyWith(color: cs.primary)),
               ),
               ...children,
             ]),

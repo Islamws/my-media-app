@@ -24,7 +24,7 @@ import 'app_language.dart' show tr;
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tr(text))));
 }
 
 String _parent(String p) => p.substring(0, p.lastIndexOf('/'));
@@ -60,7 +60,7 @@ Future<void> showVideoFolderActions(BuildContext context, String dir,
     builder: (ctx) {
       Widget item(IconData icon, String label, String value, {Color? color}) => ListTile(
             leading: Icon(icon, color: color),
-            title: Text(label, style: color == null ? null : TextStyle(color: color)),
+            title: Text(tr(label), style: color == null ? null : TextStyle(color: color)),
             onTap: () => Navigator.pop(ctx, value),
           );
       return SafeArea(
@@ -199,7 +199,7 @@ Future<void> _details(BuildContext context, String dir, int count, Future<(int, 
   Widget row(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 92, child: Text(k, style: const TextStyle(fontWeight: FontWeight.w600))),
+          SizedBox(width: 92, child: Text(tr(k), style: const TextStyle(fontWeight: FontWeight.w600))),
           Expanded(child: SelectableText(v)),
         ]),
       );
@@ -347,7 +347,7 @@ Future<void> showVideoActions(BuildContext context, List<String> paths, {
                   foregroundColor: key == 'delete' ? theme.colorScheme.error : theme.colorScheme.onSurface),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Icon(icon, size: 22), const SizedBox(height: 4),
-                  Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
+                  Text(tr(label), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13)),
                 ]),
               )),
             ]);
@@ -495,7 +495,7 @@ Future<void> videoDetails(BuildContext context, List<String> paths) async {
   Widget row(String k, String v) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 92, child: Text(k, style: const TextStyle(fontWeight: FontWeight.w600))),
+          SizedBox(width: 92, child: Text(tr(k), style: const TextStyle(fontWeight: FontWeight.w600))),
           Expanded(child: SelectableText(v)),
         ]),
       );

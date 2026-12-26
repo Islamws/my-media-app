@@ -503,7 +503,7 @@ class _WifiTransferPageState extends State<WifiTransferPage> {
                                           ? Icons.upload
                                           : Icons.computer,
                                   size: 20),
-                              title: Text(l),
+                              title: Text(tr(l)),
                             ),
                         ],
                       ),
