@@ -256,6 +256,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       await platform.setProperty('hr-seek', 'yes');
     }
     if (!mounted || gen != _openGen) return;
+    await _applyDecoder();
+    if (!mounted || gen != _openGen) return;
     try {
       await _vp.open(
         mk.Media(widget.paths[i], start: Duration(milliseconds: saved)),
@@ -753,6 +755,41 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     }
   }
 
+  String? _defaultHwdec; // the player's own setting, read once, for Auto
+
+  Future<void> _applyDecoder() async {
+    final native = _vp.platform;
+    if (native is! mk.NativePlayer) return;
+    try {
+      _defaultHwdec ??= await native.getProperty('hwdec');
+      final want = hwdecFor(VideoPrefs.decoder) ?? _defaultHwdec;
+      if (want != null && want.isNotEmpty) await native.setProperty('hwdec', want);
+    } catch (e) {
+      _log('  decoder not set: $e');
+    }
+  }
+
+  void _pickDecoder() {
+    String label(VideoDecoder d) => switch (d) {
+          VideoDecoder.auto => tr('Automatic (recommended)'),
+          VideoDecoder.hardware => tr('Hardware'),
+          VideoDecoder.software => tr('Software (for videos that stutter or show wrong colours)'),
+        };
+    _openSheet(
+      'Decoder',
+      [
+        for (final d in VideoDecoder.values)
+          _Opt(d.name, label(d), () async {
+            VideoPrefs.decoder = d;
+            VideoPrefs.save();
+            await _applyDecoder();
+            if (mounted) _flash(tr('Decoder: ') + label(d));
+          }),
+      ],
+      VideoPrefs.decoder.name,
+    );
+  }
+
   void _toggleRepeat() {
     setState(() => VideoPrefs.repeat = !VideoPrefs.repeat);
     VideoPrefs.save();
@@ -1198,6 +1235,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         _toggleSmallWindowOnHome();
                       case 'repeat':
                         _toggleRepeat();
+                      case 'decoder':
+                        _pickDecoder();
                       case 'frame':
                         _saveFrame();
                       case 'fit':
@@ -1234,6 +1273,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                 : Icons.repeat_rounded),
                             title: Text(tr('Repeat this video')),
                             trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
+                    PopupMenuItem(
+                        value: 'decoder',
+                        child: ListTile(
+                            leading: const Icon(Icons.memory_rounded),
+                            title: Text(tr('Decoder')))),
                     PopupMenuItem(
                         value: 'frame',
                         child: ListTile(
