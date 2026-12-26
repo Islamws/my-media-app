@@ -60,11 +60,16 @@ void main() {
 
   test('the helper wraps the content, it does not replace it', () {
     final helper = File('lib/glass_sheet.dart').readAsStringSync();
-    expect(helper, contains('builder: (ctx) => GlassSheet('));
+    expect(helper, contains(': GlassSheet('));
     expect(helper, contains('backgroundColor: Colors.transparent'));
     expect(helper, contains('elevation: 0'));
     // The helper itself must call the framework, never itself.
     final body = helper.substring(helper.indexOf('Future<T?> showGlassSheet<T>('));
     expect(RegExp(r'showModalBottomSheet<').allMatches(body).length, 1);
+  });
+
+  test('the long-press peek floats as its own card, with no panel around it', () {
+    final peek = File('lib/peek.dart').readAsStringSync();
+    expect(peek, contains('bare: true'));
   });
 }
