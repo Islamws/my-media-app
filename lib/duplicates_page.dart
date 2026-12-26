@@ -5,6 +5,7 @@ import 'delete_flow.dart';
 import 'diagnostics.dart';
 import 'duplicate_finder.dart';
 import 'duplicate_scan.dart';
+import 'similar_photos_page.dart';
 import 'app_language.dart' show tr;
 
 List<DuplicateGroup> _scan(String root) => scanDuplicates(root);
@@ -106,6 +107,13 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     final groups = _groups;
     return Scaffold(
       appBar: AppBar(title: Text(tr('Duplicate files')), actions: [
+        IconButton(
+            onPressed: _moving
+                ? null
+                : () => Navigator.of(context).push(MaterialPageRoute(
+                    builder: (_) => SimilarPhotosPage(root: widget.root))),
+            icon: const Icon(Icons.compare),
+            tooltip: tr('Similar photos')),
         const ReportAction(),
         IconButton(
             onPressed: groups == null || _moving ? null : _load,

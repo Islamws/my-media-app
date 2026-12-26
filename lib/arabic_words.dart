@@ -1060,6 +1060,16 @@ const Map<String, String> arabicWords = {
   'main': 'الرئيسي',
   'Recent steps:': 'آخر خطوات:',
   'Recent activity (oldest of these first):': 'آخر نشاط (الأقدم الأول):',
+  'Recently added': 'مضاف حديثاً',
+  'Never played': 'لم تُسمَع بعد',
+  'Long listens': 'مقاطع طويلة',
+  'Smart playlists': 'قوائم ذكية',
+  'Similar photos': 'صور متشابهة',
+  'Comparing photo visuals…': 'بيقارن الصور بصرياً…',
+  'No similar photos found here.': 'مفيش صور متشابهة هنا.',
+  'Software decoder': 'فك تشفير برمجي (SW)',
+  'Switched to software decoder': 'اتحوّل لفك التشفير البرمجي (SW)',
+  'Switched to hardware decoder': 'اتحوّل لفك التشفير بالعتاد (HW)',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
