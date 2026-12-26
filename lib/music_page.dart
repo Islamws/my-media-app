@@ -9,6 +9,8 @@ import 'storage_roots.dart';
 import 'music_tabs.dart';
 import 'music_ui.dart';
 import 'playlists.dart';
+import 'activity_profile.dart';
+import 'smart_playlists.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
@@ -852,44 +854,89 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
     );
   }
 
+  Widget _smartPlaylistTile(SmartPlaylistKind kind) {
+    final tracks = SmartPlaylists.tracksFor(
+      kind,
+      musicLibrary.tracks,
+      plays: activityProfile.plays,
+    );
+    final icon = switch (kind) {
+      SmartPlaylistKind.recentlyAdded => Icons.schedule_rounded,
+      SmartPlaylistKind.mostPlayed => Icons.trending_up_rounded,
+      SmartPlaylistKind.neverPlayed => Icons.explore_outlined,
+      SmartPlaylistKind.longListens => Icons.timelapse_rounded,
+    };
+    final s = musicView.listCover * 0.8;
+    return InkWell(
+      onTap: () => musicDetail.openPlaylist(kind.id),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        child: Row(
+          children: [
+            Container(
+              width: s,
+              height: s,
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(musicView.radiusFor(s)),
+              ),
+              child: Icon(icon,
+                  size: s * 0.5,
+                  color: Theme.of(context).colorScheme.onPrimaryContainer),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr(kind.title),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w500)),
+                  Text('${tracks.length} songs',
+                      style: Theme.of(context).textTheme.bodySmall),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _playlistsTab() {
     final bottom = MediaQuery.of(context).padding.bottom;
-    if (playlistStore.items.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.queue_music, size: 56),
-              const SizedBox(height: 12),
-              Text(tr('No playlists yet'), textAlign: TextAlign.center),
-              const SizedBox(height: 4),
-              Text(tr('Hold a song and choose "Add to playlist".'),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.bodySmall),
-              const SizedBox(height: 14),
-              FilledButton.tonal(
-                onPressed: () => newPlaylistDialog(context),
-                child: Text(tr('New playlist')),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
+    const smarts = SmartPlaylistKind.values;
+    final manual = playlistStore.items;
     return ListView.builder(
       padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
-      itemCount: playlistStore.items.length + 1,
+      itemCount: 1 + smarts.length + manual.length + 1,
       itemBuilder: (context, i) {
-        if (i == playlistStore.items.length) {
+        if (i == 0) {
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            child: Text(
+              tr('Smart playlists'),
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(color: Theme.of(context).colorScheme.primary),
+            ),
+          );
+        }
+        if (i <= smarts.length) {
+          return _smartPlaylistTile(smarts[i - 1]);
+        }
+        final mi = i - 1 - smarts.length;
+        if (mi == manual.length) {
           return ListTile(
             leading: const Icon(Icons.add),
             title: Text(tr('New playlist')),
             onTap: () => newPlaylistDialog(context),
           );
         }
-        final p = playlistStore.items[i];
+        final p = manual[mi];
         final s = musicView.listCover * 0.8;
         return InkWell(
           onTap: () => musicDetail.openPlaylist(p.name),
@@ -973,6 +1020,15 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
   }
 
   Widget _playlistDetail(String name) {
+    final smart = SmartPlaylistKind.byId(name);
+    if (smart != null) {
+      final songs = SmartPlaylists.tracksFor(
+        smart,
+        musicLibrary.tracks,
+        plays: activityProfile.plays,
+      );
+      return _songDetail(tr(smart.title), '${songs.length} songs', songs);
+    }
     final p = playlistStore.byName(name);
     if (p == null) return _playlistsTab();
     final songs = playlistStore.tracksOf(p);

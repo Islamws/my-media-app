@@ -97,6 +97,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _subBackground = true;
   bool _subBold = false;
   double _subDelay = 0;
+  bool _swDecoder = false;
   List<VideoPoint>? _chapters;
 
   void _log(String m) => DebugLog.add('player: $m');
@@ -760,6 +761,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         icon: VideoPrefs.repeat ? Icons.repeat_one_rounded : Icons.repeat_rounded);
   }
 
+  Future<void> _toggleDecoder() async {
+    final next = !_swDecoder;
+    final native = _vp.platform;
+    if (native is mk.NativePlayer) {
+      await native.setProperty('hwdec', next ? 'no' : 'auto');
+    }
+    if (!mounted) return;
+    setState(() => _swDecoder = next);
+    _flash(tr(next ? 'Switched to software decoder' : 'Switched to hardware decoder'),
+        icon: Icons.memory_outlined);
+  }
+
   Future<void> _saveFrame() async {
     final path = widget.paths[_index];
     final at = _vp.state.position;
@@ -1198,6 +1211,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         _toggleSmallWindowOnHome();
                       case 'repeat':
                         _toggleRepeat();
+                      case 'decoder':
+                        _toggleDecoder();
                       case 'frame':
                         _saveFrame();
                       case 'fit':
@@ -1234,6 +1249,12 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                 : Icons.repeat_rounded),
                             title: Text(tr('Repeat this video')),
                             trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
+                    PopupMenuItem(
+                        value: 'decoder',
+                        child: ListTile(
+                            leading: const Icon(Icons.memory_outlined),
+                            title: Text(tr('Software decoder')),
+                            trailing: _swDecoder ? const Icon(Icons.check) : null)),
                     PopupMenuItem(
                         value: 'frame',
                         child: ListTile(

@@ -57,6 +57,12 @@ jobs:
           echo "Release APK will be signed with the saved key."
 
       - run: flutter pub get
+      - name: Static analysis
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings lib/
+      - name: Smart playlists
+        run: flutter test test/smart_playlists_test.dart
+      - name: Perceptual photo similarity
+        run: flutter test test/photo_similarity_test.dart
       - name: Verify editor timing
         run: dart run test/editor_timing_test.dart
       - name: Verify editor preview startup
@@ -396,7 +402,8 @@ jobs:
           # cache and hand him an older build that looks like the new one.
           cp Mediora.apk "Mediora-${{ github.run_number }}.apk"
           cp mediora-apk.zip "mediora-${{ github.run_number }}.zip"
-          gh release upload apk Mediora.apk mediora-apk.zip All-in-One.apk all-in-one-apk.zip --clobber
+          sha256sum Mediora.apk mediora-apk.zip "Mediora-${{ github.run_number }}.apk" "mediora-${{ github.run_number }}.zip" > SHA256SUMS.txt
+          gh release upload apk Mediora.apk mediora-apk.zip All-in-One.apk all-in-one-apk.zip SHA256SUMS.txt --clobber
           gh release upload apk "Mediora-${{ github.run_number }}.apk" "mediora-${{ github.run_number }}.zip" --clobber
           gh release edit apk --notes "Latest build: #${{ github.run_number }} (${GITHUB_SHA::7}). Download Mediora-${{ github.run_number }}.apk, or extract it from mediora-${{ github.run_number }}.zip before installing. The unnumbered Mediora.apk and mediora-apk.zip are the same files, kept for an old link." --title "Mediora - latest"
 
