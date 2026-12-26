@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/photos_page.dart';
 import 'package:all_in_one/sort_order.dart';

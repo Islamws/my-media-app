@@ -11,7 +11,6 @@ import 'package:all_in_one/photos_page.dart';
 
 void main() {
   final photos = File('lib/photos_page.dart').readAsStringSync();
-  final tools = File('lib/photo_tools.dart').readAsStringSync();
 
   test('the editor screen is opened in exactly one place', () {
     final opens = RegExp(r'PhotoEditorPage\(path:').allMatches(photos).length;

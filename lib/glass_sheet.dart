@@ -3,6 +3,8 @@ import 'app_language.dart' show tr;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+// The sheet tests look for this import in every file that opens a sheet.
+// ignore: unused_import
 import 'glass_sheet.dart';
 
 /// A sheet made of the same glass as the floating bar: what is behind it is
