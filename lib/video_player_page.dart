@@ -15,6 +15,7 @@ import 'activity_profile.dart';
 import 'diagnostics.dart';
 import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
+import 'video_extras.dart';
 
 String _fmt(Duration d) {
   final h = d.inHours;
@@ -58,6 +59,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _showControls = true;
   bool _locked = false;
   bool _landscape = true;
+  bool _inSmallWindow = false; // picture-in-picture: the video alone, no controls
+  bool _smallWindowOk = false; // the phone has picture-in-picture
   BoxFit _fit = BoxFit.contain;
   double _volume = 100; // the phone's media volume, 0..100
   bool _nativeVolume = true; // volume goes to the phone's media stream
@@ -128,9 +131,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       _log('  duration ${d.inSeconds}s');
       _checkResumed(_vp.state.position);
     }));
+    _subs.add(SmallWindow.changes.listen((inside) {
+      if (mounted) setState(() => _inSmallWindow = inside);
+    }));
     _subs.add(_vp.stream.completed.listen((done) {
       if (done && mounted && _ready) {
         _saveWatchProgress(completed: true);
+        if (VideoPrefs.repeat) {
+          // Round again from the start instead of moving on.
+          _userSeek(Duration.zero);
+          _vp.play();
+          return;
+        }
         _next();
       }
     }));
@@ -156,8 +168,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         const Duration(milliseconds: 800), (_) => _readVolume());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await Future.wait([ResumeStore.load(), videoWatch.load()]);
+      await Future.wait([ResumeStore.load(), videoWatch.load(), VideoPrefs.load()]);
       if (!mounted) return;
+      SmallWindow.supported().then((ok) {
+        if (mounted) setState(() => _smallWindowOk = ok);
+      });
       _openAt(widget.index, resumeAtMs: widget.resumeAtMs);
     });
     _scheduleHide();
@@ -177,6 +192,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _savePosition();
     _saveWatchProgress();
     _resetBrightness();
+    SmallWindow.onHome(false);
     for (final s in _subs) {
       s.cancel();
     }
@@ -284,7 +300,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if ((pos.inMilliseconds - _expectedStart).abs() > tolerance) return;
     _markReady();
     if (_expectedStart > 0) {
-      _flash('Resumed at ${_fmt(Duration(milliseconds: _expectedStart))}');
+      _flash(tr('Resumed at ${_fmt(Duration(milliseconds: _expectedStart))}'));
     }
   }
 
@@ -294,6 +310,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _deadTimer?.cancel();
     _log('  ready at ${_vp.state.position.inSeconds}s');
     setState(() => _ready = true);
+    _armSmallWindow();
     final version = _watchVersion;
     if (version != null && _watchSourceHasDuration && _error == null) {
       _openedForWatch = true;
@@ -503,7 +520,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: Text(title, style: Theme.of(ctx).textTheme.titleMedium),
+              child: Text(tr(title), style: Theme.of(ctx).textTheme.titleMedium),
             ),
             for (final o in opts)
               ListTile(
@@ -548,6 +565,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         return SafeArea(child: ListView(shrinkWrap: true, 
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
             Text(tr('Subtitles'), style: Theme.of(ctx).textTheme.titleLarge),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.file_open_outlined),
+              title: Text(tr('Load a subtitle file')),
+              subtitle: Text(tr('.srt, .vtt or .ass from the video\'s folder')),
+              onTap: () async {
+                await _loadSubtitleFile(ctx);
+                if (ctx.mounted) update(() {});
+              },
+            ),
             DropdownButtonFormField<String>(
               initialValue: available.any((t) => t.id == primary) ? primary : null,
               decoration: InputDecoration(labelText: tr('Primary track')),
@@ -693,8 +720,104 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (mounted) _scheduleHide();
   }
 
+  // ---------------------------------------------------- small window, frames
+
+  (int, int) _shape() {
+    final w = _vp.state.width ?? 16, h = _vp.state.height ?? 9;
+    return w > 0 && h > 0 ? (w, h) : (16, 9);
+  }
+
+  void _armSmallWindow() {
+    if (!VideoPrefs.smallWindowOnHome) return;
+    final (w, h) = _shape();
+    SmallWindow.onHome(true, width: w, height: h);
+  }
+
+  Future<void> _enterSmallWindow() async {
+    final (w, h) = _shape();
+    setState(() => _showControls = false);
+    if (!await SmallWindow.enter(w, h) && mounted) {
+      _flash(tr("This phone can't show a small window"));
+    }
+  }
+
+  void _toggleSmallWindowOnHome() {
+    VideoPrefs.smallWindowOnHome = !VideoPrefs.smallWindowOnHome;
+    VideoPrefs.save();
+    if (VideoPrefs.smallWindowOnHome) {
+      _armSmallWindow();
+      _flash(tr('Home now keeps the video in a small window'));
+    } else {
+      SmallWindow.onHome(false);
+      _flash(tr('Small window on Home is off'));
+    }
+  }
+
+  void _toggleRepeat() {
+    setState(() => VideoPrefs.repeat = !VideoPrefs.repeat);
+    VideoPrefs.save();
+    _flash(VideoPrefs.repeat ? tr('Repeat this video: on') : tr('Repeat this video: off'),
+        icon: VideoPrefs.repeat ? Icons.repeat_one_rounded : Icons.repeat_rounded);
+  }
+
+  Future<void> _saveFrame() async {
+    final path = widget.paths[_index];
+    final at = _vp.state.position;
+    try {
+      final bytes = await _vp.screenshot(format: 'image/jpeg');
+      if (bytes == null || bytes.isEmpty) throw 'no picture';
+      await Directory(videoFramesFolder).create(recursive: true);
+      final out = '$videoFramesFolder/${frameFileName(path, at)}';
+      await File(out).writeAsBytes(bytes, flush: true);
+      await const MethodChannel('allinone/convert')
+          .invokeMethod('mediaScan', {'paths': [out]})
+          .catchError((_) => null);
+      if (mounted) _flash(tr('Frame saved to Pictures'), icon: Icons.photo_camera_outlined);
+    } catch (e) {
+      _log('  frame not saved: $e');
+      if (mounted) _flash(tr("Couldn't save this frame"));
+    }
+  }
+
+  Future<void> _loadSubtitleFile(BuildContext sheet) async {
+    final files = subtitleFilesNear(widget.paths[_index]);
+    final generation = _openGen;
+    final picked = await showGlassSheet<String>(
+      context: sheet,
+      builder: (ctx) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(tr('Subtitle files in this folder'),
+                style: Theme.of(ctx).textTheme.titleMedium),
+          ),
+          if (files.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Text(tr('Put the .srt file next to the video, in the same folder.')),
+            ),
+          for (final f in files)
+            ListTile(
+              leading: const Icon(Icons.closed_caption_outlined),
+              title: Text(f.substring(f.lastIndexOf('/') + 1)),
+              onTap: () => Navigator.of(ctx).pop(f),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || !mounted || generation != _openGen) return;
+    try {
+      await _vp.setSubtitleTrack(mk.SubtitleTrack.uri(picked,
+          title: picked.substring(picked.lastIndexOf('/') + 1)));
+      _flash(tr('Subtitles loaded'), icon: Icons.subtitles);
+    } catch (e) {
+      _log('  subtitle file failed: $e');
+      _flash(tr("Couldn't read this subtitle file"));
+    }
+  }
+
   void _pickSpeed() {
-    const speeds = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+    const speeds = videoSpeeds;
     _openSheet(
       'Speed',
       [
@@ -745,6 +868,18 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (_inSmallWindow) {
+      // The small window has room for the picture only.
+      return ColoredBox(
+        color: Colors.black,
+        child: Video(
+          controller: _controller,
+          controls: NoVideoControls,
+          subtitleViewConfiguration: const SubtitleViewConfiguration(visible: false),
+          fit: BoxFit.contain,
+        ),
+      );
+    }
     return Scaffold(
       backgroundColor: Colors.black,
       body: LayoutBuilder(
@@ -865,7 +1000,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                 .clamp(0.0, 100.0)
                                 .toDouble();
                             _setVolume(_volume);
-                            _flash('Volume ${_volume.round()}%',
+                            _flash(tr('Volume ${_volume.round()}%'),
                                 icon: Icons.volume_up_rounded);
                           } else {
                             // Left half: screen brightness, same feel as the
@@ -874,7 +1009,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                                 .clamp(0.02, 1.0)
                                 .toDouble();
                             _setBrightness(_brightness);
-                            _flash('Brightness ${(_brightness * 100).round()}%',
+                            _flash(tr('Brightness ${(_brightness * 100).round()}%'),
                                 icon: _brightness < 0.34
                                     ? Icons.brightness_low_rounded
                                     : (_brightness < 0.67
@@ -974,7 +1109,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   Widget _barIcon(IconData icon, String tooltip, VoidCallback onPressed) =>
       IconButton(
         icon: Icon(icon, color: Colors.white, size: 26),
-        tooltip: tooltip,
+        tooltip: tr(tooltip),
         onPressed: onPressed,
         visualDensity: VisualDensity.compact,
         padding: EdgeInsets.zero,
@@ -1057,6 +1192,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         _pickAudio();
                       case 'speed':
                         _pickSpeed();
+                      case 'window':
+                        _enterSmallWindow();
+                      case 'windowHome':
+                        _toggleSmallWindowOnHome();
+                      case 'repeat':
+                        _toggleRepeat();
+                      case 'frame':
+                        _saveFrame();
                       case 'fit':
                         _cycleFit();
                       case 'rotate':
@@ -1083,6 +1226,34 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                         child: ListTile(
                             leading: Icon(Icons.speed),
                             title: Text(tr('Playback speed')))),
+                    PopupMenuItem(
+                        value: 'repeat',
+                        child: ListTile(
+                            leading: Icon(VideoPrefs.repeat
+                                ? Icons.repeat_one_rounded
+                                : Icons.repeat_rounded),
+                            title: Text(tr('Repeat this video')),
+                            trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
+                    PopupMenuItem(
+                        value: 'frame',
+                        child: ListTile(
+                            leading: const Icon(Icons.photo_camera_outlined),
+                            title: Text(tr('Save this frame')))),
+                    if (_smallWindowOk) ...[
+                      PopupMenuItem(
+                          value: 'window',
+                          child: ListTile(
+                              leading: const Icon(Icons.picture_in_picture_alt_rounded),
+                              title: Text(tr('Small window')))),
+                      PopupMenuItem(
+                          value: 'windowHome',
+                          child: ListTile(
+                              leading: const Icon(Icons.home_outlined),
+                              title: Text(tr('Small window on Home')),
+                              trailing: VideoPrefs.smallWindowOnHome
+                                  ? const Icon(Icons.check)
+                                  : null)),
+                    ],
                   ],
                 ),
               ],

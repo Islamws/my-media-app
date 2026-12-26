@@ -106,6 +106,12 @@ if 'androidx.core.content.FileProvider' not in s:
                 android:resource="@xml/file_paths"/>
         </provider>
 ''' + '</application>', 1)
+# Videos can keep playing in a small window over other apps.
+if 'supportsPictureInPicture' not in s:
+    s, n = re.subn(r'(<activity\b[^>]*android:name="\.MainActivity")',
+                   r'\1\n            android:supportsPictureInPicture="true"', s, count=1)
+    if n != 1:
+        raise SystemExit('MainActivity manifest declaration not found (picture-in-picture)')
 open(p, 'w', encoding='utf-8').write(s)
 
 # Paths the provider may hand out.
@@ -404,6 +410,32 @@ class MainActivity : AudioServiceActivity() {
 
     private var volumeReceiver: android.content.BroadcastReceiver? = null
     private var driveAccess: DriveAccess? = null
+
+    // Picture-in-picture for the video player. The player tells us when a
+    // video is on screen (and its shape); leaving the app with Home then
+    // shrinks it into a small window, if he turned that on.
+    private var pipChannel: MethodChannel? = null
+    private var pipAuto = false
+    private var pipAspect = android.util.Rational(16, 9)
+
+    private fun enterPip(): Boolean {
+        if (Build.VERSION.SDK_INT < 26 ||
+            !packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+        return try {
+            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder()
+                .setAspectRatio(pipAspect).build())
+        } catch (e: Exception) { false }
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (pipAuto) enterPip()
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        pipChannel?.invokeMethod("changed", inPip)
+    }
 
     @Deprecated("Android's own folder picker answers here")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -1146,6 +1178,29 @@ __OPEN_WITH_MIMES__
             .setMethodCallHandler { call, result -> drive.handle(call, result) }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/file-copy")
             .setMethodCallHandler { call, result -> fileCopier.handle(call, result) }
+
+        pipChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/pip").also {
+            it.setMethodCallHandler { call, result ->
+                fun aspect() {
+                    val w = (call.argument<Int>("w") ?: 16).coerceAtLeast(1)
+                    val h = (call.argument<Int>("h") ?: 9).coerceAtLeast(1)
+                    // Android refuses shapes thinner than 1:2.39 either way.
+                    val r = (w.toDouble() / h).coerceIn(1 / 2.39, 2.39)
+                    pipAspect = android.util.Rational((r * 1000).toInt(), 1000)
+                }
+                when (call.method) {
+                    "supported" -> result.success(Build.VERSION.SDK_INT >= 26 &&
+                        packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE))
+                    "enter" -> { aspect(); result.success(enterPip()) }
+                    "auto" -> {
+                        pipAuto = call.argument<Boolean>("on") == true
+                        if (pipAuto) aspect()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
 
         // Files: rar / 7z extraction.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/archive")
