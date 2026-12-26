@@ -213,7 +213,7 @@ class AppearancePage extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     Widget label(String s) => Padding(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
-          child: Text(s, style: t.titleSmall?.copyWith(color: scheme.primary)),
+          child: Text(tr(s), style: t.titleSmall?.copyWith(color: scheme.primary)),
         );
     return Scaffold(
       appBar: AppBar(

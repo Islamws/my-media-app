@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:all_in_one/app_language.dart';
 import 'package:all_in_one/arabic_words.dart';
+import 'package:all_in_one/glass_sheet.dart' show menuOpensRight;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -63,6 +64,18 @@ void main() {
       }
     }
     expect(missing, isEmpty, reason: 'Add these to lib/arabic_words.dart');
+  });
+
+  test('a ⋮ on the left (Arabic) opens its menu to the right, on screen', () {
+    expect(menuOpensRight(8, 48, 400), isTrue);
+    expect(menuOpensRight(344, 48, 400), isFalse);
+  });
+
+  test('the Files screen header and shortcuts have their Arabic', () {
+    for (final w in ['File Manager', 'main', 'Storage analyzer', 'Converter', 'Download',
+        'Internal storage', 'Apps', 'Documents', 'Camera', 'Pictures', 'Music', 'Movies']) {
+      expect(arabicWords.containsKey(w), isTrue, reason: w);
+    }
   });
 
   testWidgets('a screen in Arabic reads right to left', (tester) async {

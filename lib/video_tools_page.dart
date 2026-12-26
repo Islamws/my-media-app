@@ -87,7 +87,7 @@ Future<void> showVideoTools(BuildContext context, String path) async {
                       child: Icon(t.icon, color: Theme.of(ctx).colorScheme.onPrimaryContainer),
                     ),
                     const SizedBox(height: 6),
-                    Text(t.title,
+                    Text(tr(t.title),
                         textAlign: TextAlign.center,
                         maxLines: 2,
                         style: const TextStyle(fontSize: 12)),
@@ -470,7 +470,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(tr("Couldn't save")),
-        content: Text(err),
+        content: Text(tr(err)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('OK'))),
         ],
@@ -600,7 +600,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
   }
 
   void _toast(String m) =>
-      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(m)));
+      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(tr(m))));
 
   // ------------------------------------------------------------ UI
 
@@ -616,7 +616,7 @@ class _VideoToolPageState extends State<VideoToolPage> {
           backgroundColor: const Color(0xFF0E0E12),
           appBar: AppBar(
             backgroundColor: const Color(0xFF0E0E12),
-            title: Text(tool.title),
+            title: Text(tr(tool.title)),
             actions: [
 const ReportAction(),
               Padding(
@@ -866,7 +866,7 @@ const ReportAction(),
 
   Widget _label(String s) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
-        child: Text(s, style: const TextStyle(fontSize: 13, color: Colors.white70)),
+        child: Text(tr(s), style: const TextStyle(fontSize: 13, color: Colors.white70)),
       );
 
   Widget _panel() => switch (tool) {
@@ -932,7 +932,7 @@ const ReportAction(),
       _label(tr('Size of the picture')),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final (v, l) in options)
-          ChoiceChip(label: Text(l), selected: _res == v, onSelected: (_) => setState(() => _res = v)),
+          ChoiceChip(label: Text(tr(l)), selected: _res == v, onSelected: (_) => setState(() => _res = v)),
       ]),
       const SizedBox(height: 14),
       _label(tr('Quality')),
@@ -1020,7 +1020,7 @@ const ReportAction(),
                     ),
                   ),
                   const Spacer(),
-                  Text(l, style: TextStyle(fontSize: 12, color: _ratio == r ? accent : Colors.white70)),
+                  Text(tr(l), style: TextStyle(fontSize: 12, color: _ratio == r ? accent : Colors.white70)),
                 ]),
               ),
             ),
@@ -1042,7 +1042,7 @@ const ReportAction(),
               child: Column(children: [
                 Icon(icon, color: on ? accent : null, size: 28),
                 const SizedBox(height: 4),
-                Text(label, style: TextStyle(fontSize: 12, color: on ? accent : null)),
+                Text(tr(label), style: TextStyle(fontSize: 12, color: on ? accent : null)),
               ]),
             ),
           ),
@@ -1317,7 +1317,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
   Widget build(BuildContext context) => PopScope(
         canPop: false,
         child: AlertDialog(
-          title: Text(widget.title),
+          title: Text(tr(widget.title)),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             LinearProgressIndicator(value: _p > 0 ? _p / 100 : null, minHeight: 6),
             const SizedBox(height: 10),

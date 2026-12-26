@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'app_language.dart' show tr;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -256,8 +257,8 @@ class _MenuRow extends StatelessWidget {
     }
     return Padding(
       // A plain row starts where an icon row's name starts.
-      padding: const EdgeInsets.only(left: 12 + _leading, right: 12),
-      child: Align(alignment: Alignment.centerLeft, child: child),
+      padding: const EdgeInsetsDirectional.only(start: 12 + _leading, end: 12),
+      child: Align(alignment: AlignmentDirectional.centerStart, child: child),
     );
   }
 }
@@ -295,7 +296,7 @@ class GlassMenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tile = ListTile(
       leading: leading ?? (icon == null ? null : Icon(icon, color: color)),
-      title: Text(label, style: color == null ? null : TextStyle(color: color)),
+      title: Text(tr(label), style: color == null ? null : TextStyle(color: color)),
       subtitle: detail == null ? null : Text(detail!),
       trailing: checked ? const Icon(Icons.check) : null,
     );
@@ -350,7 +351,7 @@ List<PopupMenuEntry<T>> glassMenuEntries<T>(
             leading: item.icon == null
                 ? null
                 : Icon(item.icon, color: item.danger ? error : null),
-            title: Text(item.label,
+            title: Text(tr(item.label),
                 style: item.danger ? TextStyle(color: error) : null),
             subtitle: item.detail == null ? null : Text(item.detail!),
             trailing: item.checked ? const Icon(Icons.check) : null,
@@ -426,7 +427,7 @@ Future<T?> showGlassMenu<T>({
           if (title != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-              child: Text(title, style: Theme.of(ctx).textTheme.titleSmall),
+              child: Text(tr(title), style: Theme.of(ctx).textTheme.titleSmall),
             ),
           builder(ctx),
         ],
@@ -454,6 +455,11 @@ Future<T?> showGlassMenu<T>({
     },
   );
 }
+
+/// True when a menu under a button that starts at [buttonLeft] should grow to
+/// the right: the button sits in the left half of the screen.
+bool menuOpensRight(double buttonLeft, double buttonWidth, double screenWidth) =>
+    buttonLeft + buttonWidth / 2 < screenWidth / 2;
 
 /// A three-dot menu with the same glass material as the sheets: it opens where
 /// the button is, the page behind it blurs, and its rows are the caller's own
@@ -509,7 +515,16 @@ class GlassMenuButton<T> extends StatelessWidget {
             final maxHeight = fit.clamp(48.0, size.height * 0.7);
             return Stack(children: [
               Positioned(
-                right: math.max(8, size.width - topLeft.dx - box.size.width + 8),
+                // The menu hangs from the side of the screen its button is on:
+                // under a button on the right it grows to the left, and under
+                // one on the left (the ⋮ in Arabic) it grows to the right, so
+                // it never runs off the edge.
+                left: menuOpensRight(topLeft.dx, box.size.width, size.width)
+                    ? math.max(8, topLeft.dx - 8)
+                    : null,
+                right: menuOpensRight(topLeft.dx, box.size.width, size.width)
+                    ? null
+                    : math.max(8, size.width - topLeft.dx - box.size.width + 8),
                 top: math.min(topLeft.dy + box.size.height + 4,
                     size.height - maxHeight - 24),
                 child: ConstrainedBox(

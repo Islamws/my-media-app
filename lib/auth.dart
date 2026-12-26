@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'app_language.dart' show tr;
 import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('allinone/auth');
@@ -23,6 +24,6 @@ Future<bool> authenticate(BuildContext context, String title) async {
   };
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg)));
+    ..showSnackBar(SnackBar(content: Text(tr(msg))));
   return false;
 }

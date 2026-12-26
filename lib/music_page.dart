@@ -63,11 +63,11 @@ class MusicBarTitle extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(top,
+            Text(tr(top),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.bodySmall),
-            Text(main,
+            Text(tr(main),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: t.titleLarge),
@@ -143,7 +143,7 @@ void showMusicViewSettings(BuildContext context) {
           final t = Theme.of(ctx).textTheme;
           Widget label(String s) => Padding(
                 padding: const EdgeInsets.only(top: 16, bottom: 8),
-                child: Text(s, style: t.titleSmall),
+                child: Text(tr(s), style: t.titleSmall),
               );
           return SafeArea(
             child: SingleChildScrollView(
@@ -831,11 +831,11 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(title,
+                Text(tr(title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium),
-                Text(subtitle,
+                Text(tr(subtitle),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall),

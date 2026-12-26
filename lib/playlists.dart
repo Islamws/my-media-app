@@ -129,7 +129,7 @@ Future<String?> playlistNameDialog(
   final name = await showDialog<String>(
     context: context,
     builder: (ctx) => AlertDialog(
-      title: Text(title),
+      title: Text(tr(title)),
       content: TextField(
         controller: ctrl,
         autofocus: true,
@@ -144,7 +144,7 @@ Future<String?> playlistNameDialog(
         ),
         FilledButton(
           onPressed: () => Navigator.pop(ctx, ctrl.text),
-          child: Text(action),
+          child: Text(tr(action)),
         ),
       ],
     ),

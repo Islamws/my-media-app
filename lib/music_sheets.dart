@@ -63,7 +63,7 @@ void showQueueSheet(BuildContext context) {
                                         textAlign: TextAlign.center,
                                         style: t.bodySmall),
                                   ),
-                            title: Text(row.title,
+                            title: Text(tr(row.title),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: row.current
@@ -73,7 +73,7 @@ void showQueueSheet(BuildContext context) {
                                     : null),
                             subtitle: row.subtitle.isEmpty
                                 ? null
-                                : Text(row.subtitle,
+                                : Text(tr(row.subtitle),
                                     maxLines: 1, overflow: TextOverflow.ellipsis),
                             trailing: row.current
                                 ? null
@@ -118,8 +118,8 @@ Future<void> showSleepSheet(BuildContext context) async {
           Widget option(IconData icon, String label, String sub, VoidCallback onTap) =>
               ListTile(
                 leading: Icon(icon),
-                title: Text(label),
-                subtitle: Text(sub),
+                title: Text(tr(label)),
+                subtitle: Text(tr(sub)),
                 onTap: () {
                   Navigator.pop(ctx);
                   onTap();

@@ -122,7 +122,7 @@ class _PureTitle extends StatelessWidget {
             crossAxisAlignment:
                 centre ? CrossAxisAlignment.center : CrossAxisAlignment.start,
             children: [
-              Text(title,
+              Text(tr(title),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   textAlign: align,

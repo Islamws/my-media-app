@@ -1,4 +1,5 @@
 import '../diagnostics.dart';
+import '../app_language.dart' show tr;
 import '../activity_profile.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -143,7 +144,7 @@ class _EditorPageState extends State<EditorPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-          SnackBar(content: Text(s), duration: const Duration(seconds: 2)));
+          SnackBar(content: Text(tr(s)), duration: const Duration(seconds: 2)));
   }
 
   // ------------------------------------------------------------ preview
@@ -799,7 +800,7 @@ class _EditorPageState extends State<EditorPage>
         context: context,
         builder: (context) => AlertDialog(
           title: const Text("Couldn't export"),
-          content: Text(err),
+          content: Text(tr(err)),
           actions: [
             TextButton(
                 onPressed: () => Navigator.pop(context),
@@ -1305,7 +1306,7 @@ const ReportAction(),
         decoration: BoxDecoration(
             color: Colors.black54, borderRadius: BorderRadius.circular(4)),
         child:
-            Text(s, style: const TextStyle(fontSize: 10, color: Colors.white)),
+            Text(tr(s), style: const TextStyle(fontSize: 10, color: Colors.white)),
       );
 
   Widget _bar(Color color, IconData icon, String label, bool sel) => Container(
@@ -1319,7 +1320,7 @@ const ReportAction(),
           Icon(icon, size: 14, color: Colors.black87),
           const SizedBox(width: 4),
           Expanded(
-            child: Text(label,
+            child: Text(tr(label),
                 maxLines: 1,
                 overflow: TextOverflow.clip,
                 style: const TextStyle(
@@ -1581,7 +1582,7 @@ const ReportAction(),
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
+                  Text(tr(title),
                       style: const TextStyle(
                           fontSize: 16, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
@@ -1602,7 +1603,7 @@ const ReportAction(),
           ValueChanged<double> on,
           {String Function(double)? fmt, int? divisions}) =>
       Row(children: [
-        SizedBox(width: 84, child: Text(label)),
+        SizedBox(width: 84, child: Text(tr(label))),
         Expanded(
             child: Slider(
                 value: v.clamp(min, max),
@@ -1799,7 +1800,7 @@ const ReportAction(),
             Wrap(spacing: 8, runSpacing: 4, children: [
               for (final r in ratios.keys)
                 ChoiceChip(
-                    label: Text(r),
+                    label: Text(tr(r)),
                     selected: _p.ratio == r,
                     onSelected: (_) => up(() => _p.ratio = r)),
             ]),

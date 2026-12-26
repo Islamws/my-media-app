@@ -721,7 +721,7 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
 
   void _snack(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(message))));
   }
 
   /// Pastes the shared clipboard into [dest] and tells the video library what

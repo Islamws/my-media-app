@@ -173,7 +173,7 @@ class HubSectionHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
+                Text(tr(title),
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                 if (subtitle != null && subtitle!.isNotEmpty)
                   Padding(
@@ -240,7 +240,7 @@ class HubEmptyState extends StatelessWidget {
               child: Icon(icon, size: 42, color: scheme.primary),
             ),
             const SizedBox(height: 18),
-            Text(title,
+            Text(tr(title),
                 textAlign: TextAlign.center,
                 style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             if (message != null) ...[

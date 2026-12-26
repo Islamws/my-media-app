@@ -15,7 +15,7 @@ import 'app_language.dart' show tr;
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tr(text))));
 }
 
 /// Asks where the new cover comes from (phone or internet). Returns the
@@ -31,8 +31,8 @@ Future<(Uint8List?, bool remove)> pickCover(BuildContext context,
         children: [
           ListTile(
             leading: Cover(path: cover, size: 44),
-            title: Text(title),
-            subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
+            title: Text(tr(title)),
+            subtitle: Text(tr(subtitle), maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           const Divider(height: 8),
           ListTile(
@@ -447,7 +447,7 @@ class _WebCoverSearchState extends State<WebCoverSearch> {
                               ),
                             ),
                             const SizedBox(height: 4),
-                            Text(r.label, maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall),
+                            Text(tr(r.label), maxLines: 2, overflow: TextOverflow.ellipsis, style: t.bodySmall),
                           ],
                         ),
                       );

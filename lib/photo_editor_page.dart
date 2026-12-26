@@ -618,7 +618,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         child: Row(children: [
           Icon(icon, size: 18, color: on ? _accent : Colors.white70),
           const SizedBox(width: 6),
-          Text(label,
+          Text(tr(label),
               style: TextStyle(fontSize: 13, color: on ? _accent : Colors.white70)),
         ]),
       ),
@@ -687,7 +687,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ActionChip(
-                    label: Text(label),
+                    label: Text(tr(label)),
                     onPressed: () => setState(() {
                       _pushUndo();
                       if (ratio == null) {
@@ -1032,7 +1032,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
 
   Widget _slider(String label, double value, double lo, double hi, ValueChanged<double> onChanged) {
     return Row(children: [
-      SizedBox(width: 74, child: Text(label, style: const TextStyle(fontSize: 12, color: Colors.white70))),
+      SizedBox(width: 74, child: Text(tr(label), style: const TextStyle(fontSize: 12, color: Colors.white70))),
       Expanded(
         child: Slider(
           value: value.clamp(lo, hi),

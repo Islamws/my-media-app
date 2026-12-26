@@ -268,7 +268,7 @@ class _PeekSheetState extends State<PeekSheet> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(title,
+                              Text(tr(title),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
@@ -279,7 +279,7 @@ class _PeekSheetState extends State<PeekSheet> {
                               if (subtitle != null && subtitle.isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),
-                                  child: Text(subtitle,
+                                  child: Text(tr(subtitle),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -665,7 +665,7 @@ class _PeekBroken extends StatelessWidget {
             Icon(Icons.image_outlined,
                 size: 40, color: scheme.onSurfaceVariant),
             const SizedBox(height: 8),
-            Text(title,
+            Text(tr(title),
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
@@ -756,7 +756,7 @@ class _DetailRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label,
+          Text(tr(label),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant)),
           const SizedBox(height: 2),
           SelectableText(value, style: const TextStyle(fontSize: 14)),

@@ -497,7 +497,7 @@ class _CollagePageState extends State<CollagePage> {
   void _snack(String text) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   @override
@@ -605,7 +605,7 @@ const ReportAction(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          Text(tr(title), style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           child,
         ],

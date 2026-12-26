@@ -163,7 +163,7 @@ class _DocumentsPageState extends State<DocumentsPage>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
-        content: Text(t),
+        content: Text(tr(t)),
         duration: brief ? const Duration(milliseconds: 500) : const Duration(seconds: 4),
       ));
   }
@@ -180,7 +180,7 @@ class _DocumentsPageState extends State<DocumentsPage>
             const SizedBox(
                 width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5)),
             const SizedBox(width: 16),
-            Expanded(child: Text(label)),
+            Expanded(child: Text(tr(label))),
           ]),
         ),
       ),
@@ -305,7 +305,7 @@ class _DocumentsPageState extends State<DocumentsPage>
       builder: (ctx) {
         Widget item(IconData icon, String label, VoidCallback onTap) => ListTile(
               leading: Icon(icon),
-              title: Text(label),
+              title: Text(tr(label)),
               onTap: () {
                 Navigator.pop(ctx);
                 onTap();

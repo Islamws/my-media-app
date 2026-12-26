@@ -469,7 +469,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
+      ..showSnackBar(SnackBar(content: Text(tr(text))));
   }
 
   /// Runs a slow job behind a small "working" dialog.
@@ -483,7 +483,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
           content: Row(children: [
             const CircularProgressIndicator(),
             const SizedBox(width: 20),
-            Expanded(child: Text(label)),
+            Expanded(child: Text(tr(label))),
           ]),
         ),
       ),
@@ -2153,7 +2153,7 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
         children: [
           SizedBox(
             width: 100,
-            child: Text(k, style: Theme.of(context).textTheme.bodySmall),
+            child: Text(tr(k), style: Theme.of(context).textTheme.bodySmall),
           ),
           Expanded(child: SelectableText(v)),
           if (copy)
@@ -2237,7 +2237,7 @@ class _TrashPageState extends State<TrashPage> {
   }
 
   void _snack(String text) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr(text))));
 
   Future<void> _restore(List<TrashEntry> list) async {
     var ok = 0;
@@ -2259,7 +2259,7 @@ class _TrashPageState extends State<TrashPage> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(title),
+        title: Text(tr(title)),
         content: Text(body),
         actions: [
           TextButton(
@@ -2269,7 +2269,7 @@ class _TrashPageState extends State<TrashPage> {
             style: FilledButton.styleFrom(
                 backgroundColor: Theme.of(ctx).colorScheme.error),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(action),
+            child: Text(tr(action)),
           ),
         ],
       ),

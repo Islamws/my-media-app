@@ -141,7 +141,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Icon(ok ? Icons.check_circle : Icons.error, size: 18, color: ok ? Colors.green : scheme.error),
             const SizedBox(width: 8),
-            Expanded(child: Text(text)),
+            Expanded(child: Text(tr(text))),
           ]),
         );
     final ch = d['channel'];
@@ -225,7 +225,7 @@ class _BackgroundHelpPageState extends State<BackgroundHelpPage> with WidgetsBin
                         : Text('$n', style: TextStyle(color: scheme.onPrimary)),
                   ),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(title, style: t.titleMedium)),
+                  Expanded(child: Text(tr(title), style: t.titleMedium)),
                 ]),
                 const SizedBox(height: 8),
                 Text(body, style: t.bodyMedium),

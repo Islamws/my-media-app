@@ -122,7 +122,7 @@ class FeedPlaybackFailure extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: t.titleSmall?.copyWith(color: Colors.white)),
               const SizedBox(height: 4),
-              Text(title,
+              Text(tr(title),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

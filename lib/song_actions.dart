@@ -20,7 +20,7 @@ const storageRoot = '/storage/emulated/0';
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(SnackBar(content: Text(tr(text))));
 }
 
 /// The options sheet for one song (long-press or ⋮).
@@ -37,7 +37,7 @@ Future<void> showSongActions(BuildContext context, Track t) async {
       Widget item(IconData icon, String label, String value, {bool enabled = true, Color? color}) =>
           ListTile(
             leading: Icon(icon, color: color),
-            title: Text(label, style: color == null ? null : TextStyle(color: color)),
+            title: Text(tr(label), style: color == null ? null : TextStyle(color: color)),
             enabled: enabled,
             dense: true,
             onTap: () => Navigator.pop(ctx, value),
@@ -126,7 +126,7 @@ Future<void> pickRingtoneType(BuildContext context, String path) async {
             (Icons.notifications_outlined, 'Notification sound', 'notification'),
             (Icons.alarm, 'Alarm sound', 'alarm'),
           ])
-            ListTile(leading: Icon(icon), title: Text(label), onTap: () => Navigator.pop(ctx, v)),
+            ListTile(leading: Icon(icon), title: Text(tr(label)), onTap: () => Navigator.pop(ctx, v)),
         ],
       ),
     ),
@@ -229,7 +229,7 @@ Future<String?> askName(BuildContext context, String title, String initial, Stri
         }
 
         return AlertDialog(
-          title: Text(title),
+          title: Text(tr(title)),
           content: TextField(
             controller: c,
             autofocus: true,
@@ -238,7 +238,7 @@ Future<String?> askName(BuildContext context, String title, String initial, Stri
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-            FilledButton(onPressed: submit, child: Text(action)),
+            FilledButton(onPressed: submit, child: Text(tr(action))),
           ],
         );
       },
@@ -385,7 +385,7 @@ const ReportAction(),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context, _dir),
-                    child: Text(widget.action),
+                    child: Text(tr(widget.action)),
                   ),
                 ),
               ],
@@ -407,7 +407,7 @@ Future<void> _details(BuildContext context, Track t) async {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 80, child: Text(k, style: const TextStyle(color: Colors.grey))),
+            SizedBox(width: 80, child: Text(tr(k), style: const TextStyle(color: Colors.grey))),
             Expanded(child: SelectableText(v)),
           ],
         ),
