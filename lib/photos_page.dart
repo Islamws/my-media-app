@@ -1,4 +1,5 @@
 import 'activity_profile.dart';
+import 'similar_photos.dart';
 import 'open_elsewhere.dart';
 import 'dart:async';
 import 'dart:io';
@@ -506,6 +507,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             icon: Icons.sort, detail: sortLabel(_albumSort)),
         const GlassMenuItem('collage', 'Collage',
             icon: Icons.auto_awesome_mosaic_outlined),
+        const GlassMenuItem('similar', 'Similar photos',
+            icon: Icons.burst_mode_outlined),
         const GlassMenuItem('look', 'Appearance', icon: Icons.palette_outlined),
         GlassMenuItem('view', 'View',
             icon: Icons.tune,
@@ -537,6 +540,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         showMediaViewSettings(context, photoView, asMenu: true);
       case 'collage':
         _openCollage();
+      case 'similar':
+        await Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const SimilarPhotosPage()));
+        if (mounted) setState(() {});
       case 'favourites':
         // His photo favourites, not the whole list the Files menu opens.
         openFavourites(context, kind: FavKind.photo);

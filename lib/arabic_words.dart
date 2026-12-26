@@ -1060,11 +1060,20 @@ const Map<String, String> arabicWords = {
   'main': 'الرئيسي',
   'Recent steps:': 'آخر خطوات:',
   'Recent activity (oldest of these first):': 'آخر نشاط (الأقدم الأول):',
+  'Similar photos': 'الصور المتشابهة',
+  'Tick the photos to remove': 'علّم على الصور اللي هتشيلها',
+  'The first look takes a while; the next ones are quick.': 'أول مرة بتاخد وقت؛ المرات الجاية بتبقى سريعة.',
+  'No similar photos found.': 'ملقتش صور متشابهة.',
+  'Keep the largest': 'سيب الأكبر',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
 /// Arabic with $1, $2... where the pieces go. Longer, more exact ones first.
 final List<(RegExp, String)> arabicPatterns = [
+  (RegExp('^(.+?) moved to the Recycle Bin\$', dotAll: true), '\$1 اتنقلوا لسلة المحذوفات'),
+  (RegExp('^Move (.+?) to the Recycle Bin\$', dotAll: true), 'انقل \$1 لسلة المحذوفات'),
+  (RegExp('^Looking at photos (.+?) of (.+?)\$', dotAll: true), 'بيبص على الصور \$1 من \$2'),
+  (RegExp('^(.+?) similar photos\$', dotAll: true), '\$1 صور متشابهة'),
   (RegExp('^Resumed at (.+?)\$', dotAll: true), 'كمّلت من \$1'),
   (RegExp('^Volume (.+?)%\$', dotAll: true), 'الصوت \$1%'),
   (RegExp('^Brightness (.+?)%\$', dotAll: true), 'الإضاءة \$1%'),
