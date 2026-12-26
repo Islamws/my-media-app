@@ -13,18 +13,14 @@ import 'diagnostics.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'share_sheet.dart';
-import 'dart:convert';
-import 'package:path_provider/path_provider.dart';
 import 'auth.dart';
 import 'file_ops.dart';
 import 'file_clipboard.dart';
 import 'sort_order.dart';
 import 'sort_sheet.dart';
 import 'library.dart' show baseName;
-import 'media_index.dart';
 import 'photos_model.dart';
 
-import 'media_store.dart';
 import 'media_view.dart';
 import 'nav_bar.dart' show FloatingActionPill, FloatingNavBar, NavItem;
 import 'song_actions.dart' show FolderPickerPage, askName;

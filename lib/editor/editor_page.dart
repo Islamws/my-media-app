@@ -10,7 +10,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:share_plus/share_plus.dart';
-import '../library.dart' show player, musicLibrary, Track;
+import '../library.dart' show player, Track;
 import '../media_texture.dart';
 import '../resume_store.dart' show DebugLog;
 import '../video_player_page.dart';

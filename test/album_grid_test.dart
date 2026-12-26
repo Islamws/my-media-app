@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/album_grid.dart';
-import 'package:all_in_one/photos_page.dart';
 
 /// The album grid: equal tiles, even gaps, nothing past the padding, and a
 /// pinch that changes how many columns fit.
