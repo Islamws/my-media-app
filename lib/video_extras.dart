@@ -62,9 +62,21 @@ String frameFileName(String videoPath, Duration at) {
 
 /// The player's own switches, kept between visits. Both start off, so the
 /// player behaves as it always did until he turns one on.
+/// How the player turns the file into pictures. Auto is what it always did.
+enum VideoDecoder { auto, hardware, software }
+
+/// The value mpv's hwdec property takes for each choice; null leaves the
+/// player's own default alone.
+String? hwdecFor(VideoDecoder d) => switch (d) {
+      VideoDecoder.auto => null,
+      VideoDecoder.hardware => 'mediacodec-copy',
+      VideoDecoder.software => 'no',
+    };
+
 class VideoPrefs {
   static bool repeat = false;
   static bool smallWindowOnHome = false;
+  static VideoDecoder decoder = VideoDecoder.auto;
   static bool _loaded = false;
   static File? _file;
 
@@ -78,6 +90,8 @@ class VideoPrefs {
         final m = jsonDecode(await _file!.readAsString()) as Map;
         repeat = m['repeat'] == true;
         smallWindowOnHome = m['smallWindowOnHome'] == true;
+        decoder = VideoDecoder.values.firstWhere((d) => d.name == m['decoder'],
+            orElse: () => VideoDecoder.auto);
       }
     } catch (_) {/* A bad file just means the defaults. */}
   }
@@ -87,13 +101,14 @@ class VideoPrefs {
     if (f == null) return;
     try {
       await f.writeAsString(jsonEncode(
-          {'repeat': repeat, 'smallWindowOnHome': smallWindowOnHome}));
+          {'repeat': repeat, 'smallWindowOnHome': smallWindowOnHome, 'decoder': decoder.name}));
     } catch (_) {}
   }
 
   static void resetForTest() {
     repeat = false;
     smallWindowOnHome = false;
+    decoder = VideoDecoder.auto;
     _loaded = false;
     _file = null;
   }

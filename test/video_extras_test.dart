@@ -21,6 +21,9 @@ void main() {
     VideoPrefs.resetForTest();
     expect(VideoPrefs.repeat, isFalse);
     expect(VideoPrefs.smallWindowOnHome, isFalse);
+    expect(VideoPrefs.decoder, VideoDecoder.auto);
+    expect(hwdecFor(VideoDecoder.auto), isNull, reason: 'auto keeps the player as it was');
+    expect(hwdecFor(VideoDecoder.software), 'no');
     expect(videoSpeeds, containsAll([0.5, 1.0, 2.0]));
     expect(videoSpeeds.first, lessThan(0.5));
     expect(videoSpeeds.last, greaterThan(2.0));
