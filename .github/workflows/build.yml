@@ -59,7 +59,11 @@ jobs:
       - run: flutter pub get
       # Errors and warnings stop the build; style hints (infos) do not.
       - name: Code check
-        run: flutter analyze --no-fatal-infos
+        # flutter create (above) drops a sample test/widget_test.dart for an app
+        # that is not this one; it is not part of the project.
+        run: |
+          rm -f test/widget_test.dart
+          flutter analyze --no-fatal-infos
       - name: Verify editor timing
         run: dart run test/editor_timing_test.dart
       - name: Verify editor preview startup
