@@ -1065,6 +1065,11 @@ const Map<String, String> arabicWords = {
   'The first look takes a while; the next ones are quick.': 'أول مرة بتاخد وقت؛ المرات الجاية بتبقى سريعة.',
   'No similar photos found.': 'ملقتش صور متشابهة.',
   'Keep the largest': 'سيب الأكبر',
+  'Decoder': 'طريقة تشغيل الفيديو',
+  'Automatic (recommended)': 'تلقائي (مستحسن)',
+  'Hardware': 'هاردوير',
+  'Software (for videos that stutter or show wrong colours)': 'سوفتوير (للفيديوهات اللي بتهنّج أو ألوانها غلط)',
+  'Decoder: ': 'طريقة التشغيل: ',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
