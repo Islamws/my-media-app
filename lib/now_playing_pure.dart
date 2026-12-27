@@ -51,12 +51,23 @@ class _Pure {
       track: Color(0xFFD4D4D4),
       tile: Color(0xFFD6D6D6));
 
+  /// White on the app's own background picture: brighter greys than the
+  /// black look, so the words stay readable over a photo.
+  static const onBackdrop = _Pure(
+      bg: Color(0xFF000000),
+      fg: Color(0xFFF5F5F5),
+      mute: Color(0xFFCFCFCF),
+      track: Color(0x66FFFFFF),
+      tile: Color(0x33FFFFFF),
+      dark: true);
+
   static _Pure? of(PlayerStyle style) => switch (style) {
         PlayerStyle.pureWhite => white,
         PlayerStyle.pureBlack => black,
         PlayerStyle.quietCentre => centre,
         PlayerStyle.paper => paperLook,
         PlayerStyle.softGrey => grey,
+        PlayerStyle.appBackground => onBackdrop,
         _ => null,
       };
 

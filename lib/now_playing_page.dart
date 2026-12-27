@@ -237,9 +237,10 @@ class NowPlayingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: playerStyleStore,
+      listenable: Listenable.merge([playerStyleStore, appLook]),
       builder: (context, _) {
         final style = playerStyleStore.style;
+        final onAppBackground = style == PlayerStyle.appBackground;
         final pure = _Pure.of(style);
         final dark = pure != null ? pure.dark : style != PlayerStyle.editorial;
         final fg = pure?.fg ?? (dark ? Colors.white : const Color(0xFF2B2118));
@@ -247,7 +248,9 @@ class NowPlayingPage extends StatelessWidget {
           // The look runs to the top of the screen, behind the bar and the
           // clock, so there is no band between the bar and the design.
           extendBodyBehindAppBar: true,
-          backgroundColor: pure?.bg ??
+          backgroundColor: onAppBackground
+              ? Colors.transparent
+              : pure?.bg ??
               switch (style) {
                 PlayerStyle.halo => Colors.black,
                 PlayerStyle.editorial => const Color(0xFFF3E9D7),
@@ -314,11 +317,16 @@ class NowPlayingPage extends StatelessWidget {
               SafeArea(child: _QuietCentreBody(look: pure!)),
             PlayerStyle.paper => _PaperBody(look: pure!),
             PlayerStyle.softGrey => SafeArea(child: _SoftGreyBody(look: pure!)),
+            PlayerStyle.appBackground =>
+              SafeArea(child: _PlainPureBody(look: pure!)),
           },
         );
-        return pure == null
+        final themed = pure == null
             ? scaffold
             : Theme(data: pure.theme(Theme.of(context)), child: scaffold);
+        // The same picture, blur and dimming as behind the app's pages;
+        // plain black when no background is set.
+        return onAppBackground ? AppBackground(child: themed) : themed;
       },
     );
   }
@@ -355,8 +363,14 @@ Future<void> _showStylePicker(BuildContext context) {
                 PlayerStyle.quietCentre => Icons.radio_button_unchecked,
                 PlayerStyle.paper => Icons.article_outlined,
                 PlayerStyle.softGrey => Icons.filter_b_and_w_outlined,
+                PlayerStyle.appBackground => Icons.wallpaper_outlined,
               }),
               title: Text(tr(style.label)),
+              subtitle: style == PlayerStyle.appBackground
+                  ? Text(appLook.bg == BgKind.image
+                      ? tr('The picture behind the app, from Appearance')
+                      : tr('Set a picture in Appearance first'))
+                  : null,
               trailing: playerStyleStore.style == style
                   ? const Icon(Icons.check_rounded)
                   : null,
