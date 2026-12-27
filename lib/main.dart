@@ -20,6 +20,7 @@ import 'music_hub_page.dart';
 import 'yt_music_page.dart' show ytMusicPlaying;
 import 'app_look.dart';
 import 'player_style.dart';
+import 'music_extras.dart';
 import 'background_play.dart';
 import 'open_with.dart';
 import 'share_target.dart';
@@ -124,6 +125,7 @@ class _BootAppState extends State<_BootApp> {
     await runStartupStep('look', appLook.load);
     await runStartupStep('language', appLanguage.load);
     await runStartupStep('player style', playerStyleStore.load);
+    await runStartupStep('music extras', musicExtras.load);
     await runStartupStep('report setting', loadReportPref);
     // Music needs this before any player exists, so it stays ahead of the
     // home screen, but on a leash: a cold start where the audio service is

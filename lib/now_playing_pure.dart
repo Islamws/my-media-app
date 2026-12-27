@@ -61,6 +61,15 @@ class _Pure {
       tile: Color(0x33FFFFFF),
       dark: true);
 
+  /// The four turntable looks: pure black, white words, red for what moves.
+  static const orbit = _Pure(
+      bg: Color(0xFF000000),
+      fg: Color(0xFFF2F2F2),
+      mute: Color(0xFF8A8A8A),
+      track: Color(0xFF2A2A2A),
+      tile: Color(0xFF151515),
+      dark: true);
+
   static _Pure? of(PlayerStyle style) => switch (style) {
         PlayerStyle.pureWhite => white,
         PlayerStyle.pureBlack => black,
@@ -68,6 +77,10 @@ class _Pure {
         PlayerStyle.paper => paperLook,
         PlayerStyle.softGrey => grey,
         PlayerStyle.appBackground => onBackdrop,
+        PlayerStyle.dial ||
+        PlayerStyle.boxy ||
+        PlayerStyle.cassette ||
+        PlayerStyle.ring => orbit,
         _ => null,
       };
 
@@ -152,6 +165,7 @@ class _PureTitle extends StatelessWidget {
                       style: TextStyle(
                           color: look.mute, fontSize: 14, letterSpacing: 0.3)),
                 ),
+              _SpecBadge(color: look.fg),
             ],
           ),
         );

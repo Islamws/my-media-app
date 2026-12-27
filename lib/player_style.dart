@@ -19,7 +19,12 @@ enum PlayerStyle {
   paper('Paper'),
   softGrey('Soft grey'),
   // The calm black look laid over the background he chose for the app.
-  appBackground('App background');
+  appBackground('App background'),
+  // Four turntable looks in pure black with a red accent.
+  dial('Dial'),
+  boxy('Boxy'),
+  cassette('Cassette'),
+  ring('Spinning record');
 
   final String label;
   const PlayerStyle(this.label);

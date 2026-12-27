@@ -22,6 +22,8 @@ import 'song_actions.dart';
 import 'now_playing_page.dart';
 
 import 'music_model.dart';
+import 'music_extras.dart';
+import 'activity_profile.dart';
 import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
 
@@ -197,6 +199,36 @@ void showMusicViewSettings(BuildContext context) {
                     ],
                     selected: {v.shape},
                     onSelectionChanged: (s) => v.update((v) => v.shape = s.first),
+                  ),
+                  label(tr('For all of Music')),
+                  ListenableBuilder(
+                    listenable: musicExtras,
+                    builder: (ctx, _) => Column(children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('Song details')),
+                        subtitle: Text(tr('Kind, kbps and how many times it played, under each song')),
+                        value: musicExtras.songDetails,
+                        onChanged: (on) => musicExtras.set(songDetails: on),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('Recently played and added')),
+                        subtitle: Text(tr('Two rows of songs at the top of Music')),
+                        value: musicExtras.shelves,
+                        onChanged: (on) => musicExtras.set(shelves: on),
+                      ),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(tr('Vibrate on the controls')),
+                        subtitle: Text(tr('A light tick when you press play, next and the rest')),
+                        value: musicExtras.haptics,
+                        onChanged: (on) {
+                          musicExtras.set(haptics: on);
+                          tapFeel();
+                        },
+                      ),
+                    ]),
                   ),
                 ],
               ),
@@ -458,30 +490,41 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         controller: _gridScroll,
         enabled: musicSelection.selecting,
         onEnter: (path) => musicSelection.toggle(path),
-        child: GridView.builder(
+        child: CustomScrollView(
         // Each folder keeps its own place: a folder opens at its top, and
         // going back finds the parent where it was left.
         key: PageStorageKey('music-folder:${node.path}'),
         controller: _gridScroll,
-        padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
-        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-          maxCrossAxisExtent: v.gridTile,
-          mainAxisSpacing: 12,
-          crossAxisSpacing: 12,
-          childAspectRatio: 0.74,
-        ),
-        itemCount: entries.length,
-        itemBuilder: (context, i) => entry(i),
+        slivers: [
+          if (node.path == musicRoot && musicExtras.shelves)
+            const SliverToBoxAdapter(child: MusicShelves()),
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 12 + bottom),
+            sliver: SliverGrid.builder(
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: v.gridTile,
+                mainAxisSpacing: 12,
+                crossAxisSpacing: 12,
+                childAspectRatio: 0.74,
+              ),
+              itemCount: entries.length,
+              itemBuilder: (context, i) => entry(i),
+            ),
+          ),
+        ],
         ),
       );
     }
+    final shelves = node.path == musicRoot && musicExtras.shelves;
     return ListView.builder(
       // Without its own key the new folder reused the old one's scroll
       // position, so a long folder opened in the middle or at its end.
       key: PageStorageKey('music-folder:${node.path}'),
       padding: EdgeInsets.only(top: 4, bottom: 8 + bottom),
-      itemCount: entries.length,
-      itemBuilder: (context, i) => entry(i),
+      itemCount: entries.length + (shelves ? 1 : 0),
+      itemBuilder: (context, i) => shelves
+          ? (i == 0 ? const MusicShelves() : entry(i - 1))
+          : entry(i),
     );
   }
 
@@ -561,7 +604,15 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
       );
     }
     final s = v.listCover;
-    final sub = [t.artist, t.album].where((s) => s.isNotEmpty).join(' • ');
+    var sub = [t.artist, t.album].where((s) => s.isNotEmpty).join(' • ');
+    if (musicExtras.songDetails) {
+      final plays = playsOf(t);
+      final more = [
+        quickSpecLine(t),
+        if (plays > 0) plays == 1 ? tr('1 play') : tr('$plays plays'),
+      ].join(' · ');
+      sub = sub.isEmpty ? more : '$sub • $more';
+    }
     return CurrentSong(
       path: t.path,
       builder: (context, current, playing) => _songRow(t, onTap, s, sub, current, playing, number),
@@ -1127,7 +1178,9 @@ class _MusicPageState extends State<MusicPage> with WidgetsBindingObserver {
         musicTabs,
         musicDetail,
         playlistStore,
-        musicSelection
+        musicSelection,
+        musicExtras,
+        activityProfile
       ]),
       builder: (context, _) {
         final tree = musicTree();
@@ -1524,5 +1577,91 @@ class _PlayingBarsState extends State<PlayingBars> with SingleTickerProviderStat
         ),
       ),
     );
+  }
+}
+
+/// Two rows at the top of Music: the songs played last, and the ones that
+/// came onto the phone last. A row with nothing in it is left out.
+class MusicShelves extends StatelessWidget {
+  const MusicShelves({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final tracks = musicLibrary.tracks;
+    final played = recentlyPlayed(tracks);
+    final added = recentlyAdded(tracks);
+    if (played.isEmpty && added.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (played.isNotEmpty) _Shelf(title: tr('Recently played'), songs: played),
+      if (added.isNotEmpty) _Shelf(title: tr('Recently added'), songs: added),
+      const SizedBox(height: 4),
+    ]);
+  }
+}
+
+class _Shelf extends StatelessWidget {
+  final String title;
+  final List<Track> songs;
+  const _Shelf({required this.title, required this.songs});
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+        child: Row(children: [
+          Text(title.toUpperCase(),
+              style: t.textTheme.labelMedium?.copyWith(letterSpacing: 1.6, fontWeight: FontWeight.w700)),
+          const SizedBox(width: 6),
+          Container(
+              width: 5,
+              height: 5,
+              decoration: BoxDecoration(color: t.colorScheme.primary, shape: BoxShape.circle)),
+        ]),
+      ),
+      SizedBox(
+        height: 172,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          itemCount: songs.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
+          itemBuilder: (context, i) {
+            final s = songs[i];
+            return SizedBox(
+              width: 124,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () {
+                  tapFeel();
+                  playQueue(songs, i);
+                },
+                onLongPress: () => showSongActions(context, s),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Stack(children: [
+                    Cover(path: s.cover, size: 124, radius: 14),
+                    PositionedDirectional(
+                      end: 6,
+                      bottom: 6,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.92), shape: BoxShape.circle),
+                        child: const Icon(Icons.play_arrow_rounded, size: 20, color: Colors.black),
+                      ),
+                    ),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(s.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodyMedium),
+                  Text(s.artist.isEmpty ? fmtDuration(s.durationMs) : s.artist,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: t.textTheme.bodySmall),
+                ]),
+              ),
+            );
+          },
+        ),
+      ),
+    ]);
   }
 }

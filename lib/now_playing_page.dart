@@ -1,5 +1,8 @@
 import 'diagnostics.dart';
 import 'dart:async';
+import 'dart:math' as math;
+import 'favourites.dart';
+import 'music_extras.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -18,6 +21,7 @@ import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
 
 part 'now_playing_pure.dart';
+part 'now_playing_orbit.dart';
 
 /// Opens Now Playing sliding up from the bottom. Swipe it down to close.
 Future<void> openNowPlaying(BuildContext context) => Navigator.of(context)
@@ -319,6 +323,10 @@ class NowPlayingPage extends StatelessWidget {
             PlayerStyle.softGrey => SafeArea(child: _SoftGreyBody(look: pure!)),
             PlayerStyle.appBackground =>
               SafeArea(child: _PlainPureBody(look: pure!)),
+            PlayerStyle.dial => SafeArea(child: _DialBody(look: pure!)),
+            PlayerStyle.boxy => SafeArea(child: _BoxyBody(look: pure!)),
+            PlayerStyle.cassette => SafeArea(child: _CassetteBody(look: pure!)),
+            PlayerStyle.ring => SafeArea(child: _RingBody(look: pure!)),
           },
         );
         final themed = pure == null
@@ -364,6 +372,10 @@ Future<void> _showStylePicker(BuildContext context) {
                 PlayerStyle.paper => Icons.article_outlined,
                 PlayerStyle.softGrey => Icons.filter_b_and_w_outlined,
                 PlayerStyle.appBackground => Icons.wallpaper_outlined,
+                PlayerStyle.dial => Icons.album_outlined,
+                PlayerStyle.boxy => Icons.crop_din_rounded,
+                PlayerStyle.cassette => Icons.radio_outlined,
+                PlayerStyle.ring => Icons.motion_photos_on_outlined,
               }),
               title: Text(tr(style.label)),
               subtitle: style == PlayerStyle.appBackground
@@ -390,6 +402,28 @@ Future<void> _showStylePicker(BuildContext context) {
                 Navigator.of(sheet).pop();
               },
             ),
+          ListenableBuilder(
+            listenable: musicExtras,
+            builder: (context, _) => Column(mainAxisSize: MainAxisSize.min, children: [
+              SwitchListTile(
+                secondary: const Icon(Icons.graphic_eq_rounded),
+                title: Text(tr('Show the sound quality')),
+                subtitle: Text(tr('Kind, kHz and kbps under the song, HD for lossless')),
+                value: musicExtras.showSpecs,
+                onChanged: (on) => musicExtras.set(showSpecs: on),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.vibration_rounded),
+                title: Text(tr('Vibrate on the controls')),
+                subtitle: Text(tr('A light tick when you press play, next and the rest')),
+                value: musicExtras.haptics,
+                onChanged: (on) {
+                  musicExtras.set(haptics: on);
+                  tapFeel();
+                },
+              ),
+            ]),
+          ),
           const SizedBox(height: 8),
         ],
       )),
@@ -446,6 +480,7 @@ class _TitleBlock extends StatelessWidget {
                       color: color.withValues(alpha: 0.72), fontSize: 14),
                 ),
               ),
+            _SpecBadge(color: color),
           ],
         );
       },
@@ -456,7 +491,10 @@ class _TitleBlock extends StatelessWidget {
 /// Seek slider with times, or the LIVE marker for a stream.
 class _SeekBar extends StatelessWidget {
   final Color color;
-  const _SeekBar({required this.color});
+
+  /// The times under the bar; [color], a little faded, when left out.
+  final Color? timeColor;
+  const _SeekBar({required this.color, this.timeColor});
 
   @override
   Widget build(BuildContext context) {
@@ -498,11 +536,11 @@ class _SeekBar extends StatelessWidget {
                     children: [
                       Text(_fmt(pos),
                           style: TextStyle(
-                              color: color.withValues(alpha: 0.7),
+                              color: timeColor ?? color.withValues(alpha: 0.7),
                               fontSize: 12)),
                       Text(known ? _fmt(total) : '',
                           style: TextStyle(
-                              color: color.withValues(alpha: 0.7),
+                              color: timeColor ?? color.withValues(alpha: 0.7),
                               fontSize: 12)),
                     ],
                   ),
@@ -549,6 +587,7 @@ class _Transport extends StatelessWidget {
               return IconButton(
                 icon: Icon(Icons.shuffle, color: on ? accent : color),
                 onPressed: () async {
+                  tapFeel();
                   if (!on) await player.shuffle();
                   await player.setShuffleModeEnabled(!on);
                 },
@@ -563,7 +602,10 @@ class _Transport extends StatelessWidget {
             final playing = st.data?.playing ?? false;
             final icon =
                 Icon(playing ? Icons.pause_rounded : Icons.play_arrow_rounded);
-            final onPressed = playing ? player.pause : player.play;
+            void onPressed() {
+              tapFeel();
+              playing ? player.pause() : player.play();
+            }
             return switch (play) {
               _Play.filled => IconButton.filled(
                   iconSize: playSize,
@@ -607,13 +649,16 @@ class _Transport extends StatelessWidget {
                   mode == LoopMode.one ? Icons.repeat_one : Icons.repeat,
                   color: mode == LoopMode.off ? color : accent,
                 ),
-                onPressed: () => player.setLoopMode(
-                  mode == LoopMode.off
-                      ? LoopMode.all
-                      : mode == LoopMode.all
-                          ? LoopMode.one
-                          : LoopMode.off,
-                ),
+                onPressed: () {
+                  tapFeel();
+                  player.setLoopMode(
+                    mode == LoopMode.off
+                        ? LoopMode.all
+                        : mode == LoopMode.all
+                            ? LoopMode.one
+                            : LoopMode.off,
+                  );
+                },
               );
             },
           ),
@@ -1264,7 +1309,10 @@ class _SkipButton extends StatelessWidget {
               color: color),
           onPressed: live
               ? null
-              : (forward ? player.seekToNext : player.seekToPrevious),
+              : () {
+                  tapFeel();
+                  forward ? player.seekToNext() : player.seekToPrevious();
+                },
         );
       },
     );
