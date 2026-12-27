@@ -10,6 +10,7 @@ import 'app_strings.dart';
 import 'library.dart' show player;
 import 'yt_redesign.dart';
 import 'app_language.dart' show tr;
+import 'resume_store.dart' show DebugLog;
 
 const _home = 'https://music.youtube.com/';
 
@@ -322,6 +323,14 @@ class YtMusicWebViewState extends State<YtMusicWebView>
             : NavigationDecision.prevent,
       ))
       ..loadRequest(Uri.parse(_home));
+    // The page's own errors go to the report log, so a page that stops
+    // answering can be told apart from one that never loaded.
+    var logged = 0;
+    c.setOnConsoleMessage((m) {
+      if (m.level != JavaScriptLogLevel.error || logged >= 40) return;
+      logged++;
+      DebugLog.add('yt music page: ${m.message}');
+    }).catchError((_) {});
     // Let the page resume playing from the notification without a tap.
     final android = c.platform;
     if (android is AndroidWebViewController) {

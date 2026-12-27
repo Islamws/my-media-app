@@ -108,9 +108,9 @@ void main() {
       expect(playerRule.contains('display: none'), isFalse);
     });
 
-    test('ad guard strips placements and skips/mutes fallback ads', () {
-      expect(ytAdGuardJs.contains('adPlacements'), isTrue);
-      expect(ytAdGuardJs.contains('playerAds'), isTrue);
+    test('ad guard leaves the site\'s own code alone', () {
+      expect(ytAdGuardJs.contains('JSON.parse ='), isFalse,
+          reason: 'replacing JSON.parse left the page dead to taps and search');
       expect(ytAdGuardJs.contains('ytp-ad-skip-button'), isTrue);
       // Sound and speed are restored for the song after an ad.
       expect(ytAdGuardJs.contains('wasMuted'), isTrue);
