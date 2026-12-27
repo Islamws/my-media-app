@@ -219,9 +219,31 @@ const ytAdGuardJs = r'''
 (function () {
   if (window.__medioraAdGuard) return;
   window.__medioraAdGuard = true;
-  // Nothing here rewrites the site's own code (it once replaced
-  // JSON.parse to strip ad data). YouTube's page stopped answering taps
-  // and searches with that in place, so the page is left as it is.
+  function stripAds(obj) {
+    try {
+      if (obj && typeof obj === 'object') {
+        if (Array.isArray(obj.adPlacements)) obj.adPlacements = [];
+        if (Array.isArray(obj.playerAds)) obj.playerAds = [];
+        if (obj.adPlacement) delete obj.adPlacement;
+      }
+    } catch (e) {}
+    return obj;
+  }
+  try {
+    var origParse = JSON.parse;
+    JSON.parse = function (text) {
+      var out = origParse.apply(this, arguments);
+      try {
+        if (typeof text === 'string' &&
+            (text.indexOf('adPlacements') !== -1 ||
+             text.indexOf('playerAds') !== -1)) {
+          stripAds(out);
+          if (out && out.playerResponse) stripAds(out.playerResponse);
+        }
+      } catch (e) {}
+      return out;
+    };
+  } catch (e) {}
   var wasMuted = null;
   setInterval(function () {
     try {

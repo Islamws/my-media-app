@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -431,7 +433,20 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     if (web == null) return const _YtLoading();
     // No header block: the site gets the full height, and Mediora's moods
     // and shortcuts live behind a small floating glass pill.
-    return _webArea(web);
+    // Back goes back inside the site first; only at its first page does it
+    // leave as before.
+    return PopScope(
+      canPop: !(widget.isActive && _canGoBack),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_pillOpen) {
+          _pill(YtPillAction.outsideTap);
+          return;
+        }
+        _web?.goBack().then((_) => Future.delayed(const Duration(milliseconds: 300), _updateBack));
+      },
+      child: _webArea(web),
+    );
   }
 
   /// The floating glass pill, top corner — the only fixed chrome left,
@@ -691,7 +706,15 @@ class YtMusicWebViewState extends State<YtMusicWebView>
   Widget _webArea(WebViewController web) {
     return Stack(
       children: [
-        Positioned.fill(child: WebViewWidget(controller: web)),
+        // Every touch goes straight to the page. Without this the page only
+        // got the touches nothing else in the app claimed, and a tap on a
+        // song in the home page's sideways rows never reached it.
+        Positioned.fill(
+          child: WebViewWidget(
+            controller: web,
+            gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+          ),
+        ),
         if (_progress < 100)
           Positioned(
             top: 0,
