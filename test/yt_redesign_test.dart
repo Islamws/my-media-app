@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/app_strings.dart';
 import 'package:all_in_one/yt_redesign.dart';
@@ -108,9 +109,9 @@ void main() {
       expect(playerRule.contains('display: none'), isFalse);
     });
 
-    test('ad guard leaves the site\'s own code alone', () {
-      expect(ytAdGuardJs.contains('JSON.parse ='), isFalse,
-          reason: 'replacing JSON.parse left the page dead to taps and search');
+    test('ad guard strips placements and skips/mutes fallback ads', () {
+      expect(ytAdGuardJs.contains('adPlacements'), isTrue);
+      expect(ytAdGuardJs.contains('playerAds'), isTrue);
       expect(ytAdGuardJs.contains('ytp-ad-skip-button'), isTrue);
       // Sound and speed are restored for the song after an ad.
       expect(ytAdGuardJs.contains('wasMuted'), isTrue);
@@ -141,5 +142,14 @@ void main() {
     expect(ytSearchUrl('عمرو دياب')!.toString(),
         'https://music.youtube.com/search?q=%D8%B9%D9%85%D8%B1%D9%88+%D8%AF%D9%8A%D8%A7%D8%A8');
     expect(ytSearchUrl('a&b')!.queryParameters['q'], 'a&b');
+  });
+
+  test('the page gets every touch, and back goes back inside it', () {
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('EagerGestureRecognizer'));
+    expect(src, contains('canPop: !(widget.isActive && _canGoBack)'));
+    // Background and screen-off playback stay.
+    expect(src, contains("prop('visibilityState', 'visible')"));
+    expect(src, contains('setMediaPlaybackRequiresUserGesture(false)'));
   });
 }
