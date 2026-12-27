@@ -18,16 +18,17 @@ void main() {
     });
 
     test('the colourful designs, classic and the five calm ones are offered', () {
-      expect(PlayerStyle.values, hasLength(11));
+      expect(PlayerStyle.values, hasLength(15));
       expect(PlayerStyle.values.map((s) => s.label),
           containsAll(['Liquid Glass', 'Halo', 'Editorial', 'Aurora', 'Classic',
             'Pure white', 'Pure black', 'Quiet centre', 'Paper', 'Soft grey',
-            'App background']));
+            'App background', 'Dial', 'Boxy', 'Cassette', 'Spinning record']));
     });
 
     test('the calm looks are pure, the app background one too', () {
       expect(PlayerStyle.values.where((s) => s.isPure).map((s) => s.name),
-          ['pureWhite', 'pureBlack', 'quietCentre', 'paper', 'softGrey', 'appBackground']);
+          ['pureWhite', 'pureBlack', 'quietCentre', 'paper', 'softGrey', 'appBackground',
+            'dial', 'boxy', 'cassette', 'ring']);
     });
 
     test('a saved name from before still reads', () {

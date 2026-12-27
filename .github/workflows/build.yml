@@ -198,6 +198,10 @@ jobs:
         run: flutter test test/arabic_test.dart
       - name: Similar photos
         run: flutter test test/similar_photos_test.dart
+      - name: Music extras
+        run: flutter test test/music_extras_test.dart
+      - name: Turntable looks
+        run: flutter test test/turntable_looks_test.dart
       - name: Video player small window, repeat, frames and subtitle files
         run: flutter test test/video_extras_test.dart
       - name: A music folder opens at its top

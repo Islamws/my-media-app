@@ -1074,11 +1074,28 @@ const Map<String, String> arabicWords = {
   'The picture behind the app, from Appearance': 'نفس الصورة اللي ورا البرنامج، من الشكل',
   'Set a picture in Appearance first': 'حط صورة من الشكل الأول',
   'Aurora': 'شفق',
+  'Show the sound quality': 'اعرض جودة الصوت',
+  'Kind, kHz and kbps under the song, HD for lossless': 'النوع والـ kHz والـ kbps تحت الأغنية، وHD للملفات اللوسلس',
+  'Vibrate on the controls': 'اهتزاز مع الأزرار',
+  'A light tick when you press play, next and the rest': 'اهتزازة خفيفة لما تدوس تشغيل والتالي وباقي الأزرار',
+  'For all of Music': 'لكل المزيكا',
+  'Song details': 'تفاصيل الأغاني',
+  'Kind, kbps and how many times it played, under each song': 'النوع والـ kbps وعدد مرات التشغيل تحت كل أغنية',
+  'Recently played and added': 'اتشغّل مؤخراً واتضاف مؤخراً',
+  'Two rows of songs at the top of Music': 'صفين أغاني في أول المزيكا',
+  'Recently played': 'اتشغّل مؤخراً',
+  'Recently added': 'اتضاف مؤخراً',
+  '1 play': 'مرة واحدة',
+  'Dial': 'قرص',
+  'Boxy': 'مربعات',
+  'Cassette': 'كاسيت',
+  'Spinning record': 'أسطوانة بتلف',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
 /// Arabic with $1, $2... where the pieces go. Longer, more exact ones first.
 final List<(RegExp, String)> arabicPatterns = [
+  (RegExp('^(\\d+) plays\$', dotAll: true), '\$1 مرات تشغيل'),
   (RegExp('^(.+?) moved to the Recycle Bin\$', dotAll: true), '\$1 اتنقلوا لسلة المحذوفات'),
   (RegExp('^Move (.+?) to the Recycle Bin\$', dotAll: true), 'انقل \$1 لسلة المحذوفات'),
   (RegExp('^Looking at photos (.+?) of (.+?)\$', dotAll: true), 'بيبص على الصور \$1 من \$2'),
