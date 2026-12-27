@@ -114,9 +114,18 @@ String fmDate(DateTime d) =>
 
 /// The File Manager's own switches, kept across restarts: whether hidden files
 /// are shown, and whether the Report button sits in the top bar.
+/// The sizes behind Files' Icon size slider; 0.25 gives the sizes Files
+/// has always had.
+double fmListIcon(double s) => 28 + s * 64;
+double fmGridTile(double s) => 80 + s * 120;
+int fmFolderColumns(double s) => s < 0.12 ? 4 : (s < 0.55 ? 3 : 2);
+
 class FmPrefs {
   static bool showHidden = false;
   static bool reportButton = false;
+  /// How big icons, tiles and folder cards are, 0..1. 0.25 is the size they
+  /// have always had.
+  static double iconSize = 0.25;
   static File? _file;
 
   static Future<void> load() async {
@@ -126,6 +135,7 @@ class FmPrefs {
         final j = jsonDecode(await _file!.readAsString()) as Map;
         showHidden = j['showHidden'] == true;
         reportButton = j['report'] == true;
+        iconSize = ((j['iconSize'] ?? 0.25) as num).toDouble().clamp(0.0, 1.0);
       }
     } catch (_) {}
   }
@@ -133,7 +143,7 @@ class FmPrefs {
   static void save() {
     try {
       _file?.writeAsString(jsonEncode(
-          {'showHidden': showHidden, 'report': reportButton}));
+          {'showHidden': showHidden, 'report': reportButton, 'iconSize': iconSize}));
     } catch (_) {}
   }
 }
@@ -287,6 +297,62 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
     if (picked == null || !mounted) return;
     setState(() => _sort = picked);
     SortPrefs.set('files', picked);
+  }
+
+  /// Icon in a list row: 44 at the usual size, 28..76.
+  double get _listIcon => fmListIcon(FmPrefs.iconSize);
+  /// Widest a grid tile may be: 110 at the usual size, 80..200.
+  double get _gridTile => fmGridTile(FmPrefs.iconSize);
+  /// Folder cards in a row in the Explorer look: 3 at the usual size.
+  int get _folderColumns => fmFolderColumns(FmPrefs.iconSize);
+
+  /// List or grid, and how big things are, like Video and Photos have.
+  void _viewMenu() {
+    showGlassMenu<void>(
+      context: context,
+      gather: false,
+      maxWidth: 380,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, update) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr('Layout'), style: Theme.of(ctx).textTheme.labelLarge),
+              const SizedBox(height: 8),
+              SegmentedButton<bool>(
+                segments: [
+                  ButtonSegment(value: false, icon: const Icon(Icons.view_list), label: Text(tr('List'))),
+                  ButtonSegment(value: true, icon: const Icon(Icons.grid_view), label: Text(tr('Grid'))),
+                ],
+                selected: {_grid},
+                onSelectionChanged: (v) {
+                  if (v.first != _grid) _toggleGrid();
+                  update(() {});
+                },
+              ),
+              const SizedBox(height: 14),
+              Text(tr('Icon size'), style: Theme.of(ctx).textTheme.labelLarge),
+              Row(children: [
+                const Icon(Icons.photo_size_select_small, size: 18),
+                Expanded(
+                  child: Slider(
+                    value: FmPrefs.iconSize,
+                    onChanged: (x) {
+                      setState(() => FmPrefs.iconSize = x);
+                      update(() {});
+                    },
+                    onChangeEnd: (_) => FmPrefs.save(),
+                  ),
+                ),
+                const Icon(Icons.photo_size_select_large, size: 26),
+              ]),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _toggleGrid() {
@@ -1076,7 +1142,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               case 'sort':
                 _pickSort();
               case 'view':
-                _toggleGrid();
+                _viewMenu();
               case 'new':
                 _newFolder();
               case 'storage':
@@ -1447,7 +1513,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         selectedTileColor: scheme.primary.withValues(alpha: 0.15),
         leading: _explorer && !e.isDir
             ? FileTypeBadge(entry: e)
-            : FileEntryIcon(entry: e, size: 44),
+            : FileEntryIcon(entry: e, size: _listIcon),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         subtitle: Text(tr(subtitle), maxLines: 1, style: _theme.textTheme.bodySmall),
         trailing: _selecting
@@ -1520,8 +1586,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           SliverPadding(
             padding: EdgeInsets.fromLTRB(8, 4, 8, bottom),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 110,
+              gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: _gridTile,
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
                 childAspectRatio: 0.8,
@@ -1695,7 +1761,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
             child: GridView.count(
-              crossAxisCount: 3,
+              crossAxisCount: _folderColumns,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.zero,
