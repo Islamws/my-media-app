@@ -108,9 +108,9 @@ void main() {
       expect(playerRule.contains('display: none'), isFalse);
     });
 
-    test('ad guard strips placements and skips/mutes fallback ads', () {
-      expect(ytAdGuardJs.contains('adPlacements'), isTrue);
-      expect(ytAdGuardJs.contains('playerAds'), isTrue);
+    test('ad guard leaves the site\'s own code alone', () {
+      expect(ytAdGuardJs.contains('JSON.parse ='), isFalse,
+          reason: 'replacing JSON.parse left the page dead to taps and search');
       expect(ytAdGuardJs.contains('ytp-ad-skip-button'), isTrue);
       // Sound and speed are restored for the song after an ad.
       expect(ytAdGuardJs.contains('wasMuted'), isTrue);
@@ -134,5 +134,12 @@ void main() {
       expect(ytGlassCssJson.endsWith('"'), isTrue);
       expect(ytGlassCssJson.contains('\n'), isFalse);
     });
+  });
+
+  test('search goes straight to the results page', () {
+    expect(ytSearchUrl('  '), isNull);
+    expect(ytSearchUrl('عمرو دياب')!.toString(),
+        'https://music.youtube.com/search?q=%D8%B9%D9%85%D8%B1%D9%88+%D8%AF%D9%8A%D8%A7%D8%A8');
+    expect(ytSearchUrl('a&b')!.queryParameters['q'], 'a&b');
   });
 }

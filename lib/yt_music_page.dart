@@ -10,6 +10,7 @@ import 'app_strings.dart';
 import 'library.dart' show player;
 import 'yt_redesign.dart';
 import 'app_language.dart' show tr;
+import 'resume_store.dart' show DebugLog;
 
 const _home = 'https://music.youtube.com/';
 
@@ -322,6 +323,14 @@ class YtMusicWebViewState extends State<YtMusicWebView>
             : NavigationDecision.prevent,
       ))
       ..loadRequest(Uri.parse(_home));
+    // The page's own errors go to the report log, so a page that stops
+    // answering can be told apart from one that never loaded.
+    var logged = 0;
+    c.setOnConsoleMessage((m) {
+      if (m.level != JavaScriptLogLevel.error || logged >= 40) return;
+      logged++;
+      DebugLog.add('yt music page: ${m.message}');
+    }).catchError((_) {});
     // Let the page resume playing from the notification without a tap.
     final android = c.platform;
     if (android is AndroidWebViewController) {
@@ -360,15 +369,33 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     _web?.runJavaScript(ytRevealNavJs(seconds)).catchError((_) {});
   }
 
-  void _openSearch() {
+  /// Search is asked for here, in Mediora's own box, and the site is sent
+  /// straight to its results page. Typing in the site's own bar needed that
+  /// bar to be showing at the right moment, and too often it was not.
+  Future<void> _openSearch() async {
     _pill(YtPillAction.chipChosen);
-    _web?.loadRequest(Uri.parse('https://music.youtube.com/search'));
-    // The search input lives in the site's top bar: show it long enough
-    // to type, on this page and after the SPA navigation settles.
-    _revealSiteBar(60);
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) _revealSiteBar(60);
-    });
+    final text = TextEditingController();
+    final q = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Search YouTube Music')),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+              hintText: tr('Song, artist or album'), prefixIcon: const Icon(Icons.search_rounded)),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, text.text), child: Text(tr('Search'))),
+        ],
+      ),
+    );
+    text.dispose();
+    final url = ytSearchUrl(q ?? '');
+    if (url != null) _web?.loadRequest(url);
   }
 
   void _openAccount() {
