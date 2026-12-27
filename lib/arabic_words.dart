@@ -1070,6 +1070,10 @@ const Map<String, String> arabicWords = {
   'Hardware': 'هاردوير',
   'Software (for videos that stutter or show wrong colours)': 'سوفتوير (للفيديوهات اللي بتهنّج أو ألوانها غلط)',
   'Decoder: ': 'طريقة التشغيل: ',
+  'App background': 'خلفية البرنامج',
+  'The picture behind the app, from Appearance': 'نفس الصورة اللي ورا البرنامج، من الشكل',
+  'Set a picture in Appearance first': 'حط صورة من الشكل الأول',
+  'Aurora': 'شفق',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the

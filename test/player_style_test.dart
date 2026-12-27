@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/player_style.dart';
 
@@ -16,21 +18,28 @@ void main() {
     });
 
     test('the colourful designs, classic and the five calm ones are offered', () {
-      expect(PlayerStyle.values, hasLength(10));
+      expect(PlayerStyle.values, hasLength(11));
       expect(PlayerStyle.values.map((s) => s.label),
           containsAll(['Liquid Glass', 'Halo', 'Editorial', 'Aurora', 'Classic',
-            'Pure white', 'Pure black', 'Quiet centre', 'Paper', 'Soft grey']));
+            'Pure white', 'Pure black', 'Quiet centre', 'Paper', 'Soft grey',
+            'App background']));
     });
 
-    test('only the five calm looks are pure', () {
+    test('the calm looks are pure, the app background one too', () {
       expect(PlayerStyle.values.where((s) => s.isPure).map((s) => s.name),
-          ['pureWhite', 'pureBlack', 'quietCentre', 'paper', 'softGrey']);
+          ['pureWhite', 'pureBlack', 'quietCentre', 'paper', 'softGrey', 'appBackground']);
     });
 
     test('a saved name from before still reads', () {
       expect(PlayerStyle.parse('aurora'), PlayerStyle.aurora);
       expect(PlayerStyle.parse('paper'), PlayerStyle.paper);
     });
+  });
+
+  test('the app background look draws the app\'s own background', () {
+    final page = File('lib/now_playing_page.dart').readAsStringSync();
+    expect(page, contains('onAppBackground ? AppBackground(child: themed) : themed'));
+    expect(page, contains('? Colors.transparent'));
   });
 
   group('PlayerStyleStore', () {

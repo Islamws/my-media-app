@@ -17,7 +17,9 @@ enum PlayerStyle {
   pureBlack('Pure black'),
   quietCentre('Quiet centre'),
   paper('Paper'),
-  softGrey('Soft grey');
+  softGrey('Soft grey'),
+  // The calm black look laid over the background he chose for the app.
+  appBackground('App background');
 
   final String label;
   const PlayerStyle(this.label);
