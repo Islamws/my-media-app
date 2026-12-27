@@ -73,7 +73,12 @@ String? hwdecFor(VideoDecoder d) => switch (d) {
       VideoDecoder.software => 'no',
     };
 
+/// How the player's controls look. Classic is the one it has always had.
+enum VideoLook { classic, capsules, calm, cinema, sides }
+
 class VideoPrefs {
+  static VideoLook look = VideoLook.classic;
+  static bool badges = true;
   static bool repeat = false;
   static bool smallWindowOnHome = false;
   static VideoDecoder decoder = VideoDecoder.auto;
@@ -92,6 +97,9 @@ class VideoPrefs {
         smallWindowOnHome = m['smallWindowOnHome'] == true;
         decoder = VideoDecoder.values.firstWhere((d) => d.name == m['decoder'],
             orElse: () => VideoDecoder.auto);
+        look = VideoLook.values.firstWhere((d) => d.name == m['look'],
+            orElse: () => VideoLook.classic);
+        badges = m['badges'] != false;
       }
     } catch (_) {/* A bad file just means the defaults. */}
   }
@@ -101,7 +109,8 @@ class VideoPrefs {
     if (f == null) return;
     try {
       await f.writeAsString(jsonEncode(
-          {'repeat': repeat, 'smallWindowOnHome': smallWindowOnHome, 'decoder': decoder.name}));
+          {'repeat': repeat, 'smallWindowOnHome': smallWindowOnHome, 'decoder': decoder.name,
+           'look': look.name, 'badges': badges}));
     } catch (_) {}
   }
 
@@ -109,6 +118,8 @@ class VideoPrefs {
     repeat = false;
     smallWindowOnHome = false;
     decoder = VideoDecoder.auto;
+    look = VideoLook.classic;
+    badges = true;
     _loaded = false;
     _file = null;
   }
@@ -153,4 +164,186 @@ class SmallWindow {
       await _channel.invokeMethod('auto', {'on': on, 'w': width, 'h': height});
     } catch (_) {}
   }
+}
+
+
+// ------------------------------------------------------------ video details
+
+/// What the playing file is, read from the player. Empty strings and zeros
+/// mean the player did not say.
+class VideoInfo {
+  final String container, videoCodec, audioCodec, pixelFormat, gamma, hwdec;
+  final String audioLang, fileName, subtitles;
+  final int width, height, channels, sampleRate, videoKbps, audioKbps, dropped, fileBytes;
+  final double fps;
+  final Duration duration;
+  const VideoInfo({
+    this.container = '',
+    this.videoCodec = '',
+    this.audioCodec = '',
+    this.pixelFormat = '',
+    this.gamma = '',
+    this.hwdec = '',
+    this.audioLang = '',
+    this.fileName = '',
+    this.subtitles = '',
+    this.width = 0,
+    this.height = 0,
+    this.channels = 0,
+    this.sampleRate = 0,
+    this.videoKbps = 0,
+    this.audioKbps = 0,
+    this.dropped = 0,
+    this.fileBytes = 0,
+    this.fps = 0,
+    this.duration = Duration.zero,
+  });
+
+  /// 4K, 1080p…, from the picture's size (the shorter side, so a portrait
+  /// phone video reads right too).
+  String get resolution {
+    final long = width > height ? width : height;
+    final short = width > height ? height : width;
+    if (long == 0) return '';
+    if (long >= 7000) return '8K';
+    if (long >= 3400 || short >= 2000) return '4K';
+    if (short >= 1300) return '1440p';
+    if (short >= 1000 || long >= 1900) return '1080p';
+    if (short >= 700 || long >= 1200) return '720p';
+    if (short >= 470) return '480p';
+    return '${short}p';
+  }
+
+  /// 8, 10 or 12, from the pixel format's name.
+  int get bitDepth {
+    final p = pixelFormat.toLowerCase();
+    final m = RegExp(r'p(\d{2})(le|be)?$').firstMatch(p);
+    if (m != null) return int.parse(m.group(1)!);
+    if (p.contains('p010')) return 10;
+    return p.isEmpty ? 0 : 8;
+  }
+
+  /// HDR10, HLG or nothing.
+  String get hdr => switch (gamma.toLowerCase()) {
+        'pq' => 'HDR10',
+        'hlg' => 'HLG',
+        _ => '',
+      };
+
+  String get channelsLabel => switch (channels) {
+        0 => '',
+        1 => 'Mono',
+        2 => 'Stereo',
+        6 => '5.1',
+        8 => '7.1',
+        _ => '$channels ch',
+      };
+
+  bool get hardware => hwdec.isNotEmpty && hwdec != 'no';
+
+  /// The row of small labels under the title.
+  List<String> badges({bool short = false}) => [
+        if (!short && container.isNotEmpty) container.toUpperCase(),
+        if (resolution.isNotEmpty) resolution,
+        if (!short && fps >= 40) '${fps.round()}fps',
+        if (videoCodec.isNotEmpty) shortCodec(videoCodec),
+        if (audioCodec.isNotEmpty)
+          short ? (channels > 2 ? channelsLabel : shortCodec(audioCodec))
+              : [shortCodec(audioCodec), if (channels > 2) channelsLabel].join(' '),
+        if (hdr.isNotEmpty) hdr,
+        if (!short && bitDepth >= 10) '$bitDepth-bit',
+      ];
+}
+
+/// The everyday name of a codec.
+String shortCodec(String name) {
+  final n = name.toLowerCase();
+  if (n.startsWith('hevc') || n.contains('h265') || n.contains('h.265')) return 'H.265';
+  if (n.startsWith('h264') || n.contains('avc')) return 'H.264';
+  if (n.startsWith('av1')) return 'AV1';
+  if (n.startsWith('vp9')) return 'VP9';
+  if (n.startsWith('vp8')) return 'VP8';
+  if (n.startsWith('mpeg4')) return 'MPEG-4';
+  if (n.startsWith('mpeg2')) return 'MPEG-2';
+  if (n.startsWith('eac3')) return 'E-AC3';
+  if (n.startsWith('ac3')) return 'AC3';
+  if (n.startsWith('aac')) return 'AAC';
+  if (n.startsWith('truehd')) return 'TrueHD';
+  if (n.startsWith('dts')) return 'DTS';
+  if (n.startsWith('opus')) return 'Opus';
+  if (n.startsWith('vorbis')) return 'Vorbis';
+  if (n.startsWith('mp3')) return 'MP3';
+  if (n.startsWith('flac')) return 'FLAC';
+  return name.split(' ').first.toUpperCase();
+}
+
+/// Reads the details through [get] (the player's mpv property reader). A
+/// property the player does not have just stays empty.
+Future<VideoInfo> readVideoInfo(Future<String> Function(String name) get,
+    {required String fileName, int fileBytes = 0}) async {
+  Future<String> p(String name) async {
+    try {
+      final v = await get(name);
+      return v == '(unavailable)' ? '' : v;
+    } catch (_) {
+      return '';
+    }
+  }
+
+  int i(String v) => int.tryParse(v) ?? double.tryParse(v)?.round() ?? 0;
+  double d(String v) => double.tryParse(v) ?? 0;
+  var fps = d(await p('container-fps'));
+  if (fps <= 0) fps = d(await p('estimated-vf-fps'));
+  final subs = <String>[];
+  final count = i(await p('track-list/count')).clamp(0, 60);
+  for (var n = 0; n < count; n++) {
+    if (await p('track-list/$n/type') != 'sub') continue;
+    final lang = await p('track-list/$n/lang');
+    final title = await p('track-list/$n/title');
+    subs.add(title.isNotEmpty ? title : (lang.isNotEmpty ? lang : 'Track ${subs.length + 1}'));
+  }
+  return VideoInfo(
+    container: await p('file-format'),
+    videoCodec: await p('video-format'),
+    audioCodec: await p('audio-codec-name'),
+    pixelFormat: await p('video-params/pixelformat'),
+    gamma: await p('video-params/gamma'),
+    hwdec: await p('hwdec-current'),
+    audioLang: await p('current-tracks/audio/lang'),
+    fileName: fileName,
+    subtitles: subs.join(' · '),
+    width: i(await p('video-params/w')),
+    height: i(await p('video-params/h')),
+    channels: i(await p('audio-params/channel-count')),
+    sampleRate: i(await p('audio-params/samplerate')),
+    videoKbps: i(await p('video-bitrate')) ~/ 1000,
+    audioKbps: i(await p('audio-bitrate')) ~/ 1000,
+    dropped: i(await p('frame-drop-count')) + i(await p('decoder-frame-drop-count')),
+    fileBytes: fileBytes > 0 ? fileBytes : i(await p('file-size')),
+    fps: fps,
+    duration: Duration(milliseconds: (d(await p('duration')) * 1000).round()),
+  );
+}
+
+/// The details as plain lines, for the Copy button.
+String videoInfoText(VideoInfo v) {
+  String mb(int b) => b >= 1 << 30
+      ? '${(b / (1 << 30)).toStringAsFixed(2)} GB'
+      : '${(b / (1 << 20)).toStringAsFixed(1)} MB';
+  return [
+    v.fileName,
+    if (v.fileBytes > 0) 'Size: ${mb(v.fileBytes)}',
+    if (v.container.isNotEmpty) 'Container: ${v.container}',
+    if (v.width > 0) 'Video: ${v.width}x${v.height} ${v.resolution}',
+    if (v.fps > 0) 'Frame rate: ${v.fps.toStringAsFixed(3)} fps',
+    if (v.videoCodec.isNotEmpty) 'Video codec: ${shortCodec(v.videoCodec)} (${v.videoCodec})',
+    if (v.bitDepth > 0) 'Bit depth: ${v.bitDepth}-bit${v.hdr.isEmpty ? '' : ' · ${v.hdr}'}',
+    if (v.videoKbps > 0) 'Video bitrate: ${v.videoKbps} kbps',
+    if (v.audioCodec.isNotEmpty) 'Audio: ${shortCodec(v.audioCodec)} ${v.channelsLabel}${v.sampleRate > 0 ? ' · ${v.sampleRate / 1000} kHz' : ''}',
+    if (v.audioKbps > 0) 'Audio bitrate: ${v.audioKbps} kbps',
+    if (v.audioLang.isNotEmpty) 'Audio language: ${v.audioLang}',
+    if (v.subtitles.isNotEmpty) 'Subtitles: ${v.subtitles}',
+    'Decoder: ${v.hardware ? 'Hardware (${v.hwdec})' : 'Software'}',
+    'Dropped frames: ${v.dropped}',
+  ].join('\n');
 }

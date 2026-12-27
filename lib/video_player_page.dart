@@ -17,6 +17,8 @@ import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
 import 'video_extras.dart';
 
+part 'video_looks.dart';
+
 String _fmt(Duration d) {
   final h = d.inHours;
   final m = (d.inMinutes % 60).toString().padLeft(2, '0');
@@ -98,6 +100,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _subBold = false;
   double _subDelay = 0;
   List<VideoPoint>? _chapters;
+  VideoInfo? _info; // what the playing file is, for the labels and Video info
 
   void _log(String m) => DebugLog.add('player: $m');
 
@@ -214,6 +217,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _watchSourceHasDuration = false;
     _profileStarted = false;
     _chapters = null;
+    _info = null;
     _secondary = 'no';
     final saved = resumeAtMs ?? ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
@@ -328,6 +332,43 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     // at full (it is only turned down to cover the jump to the saved spot).
     _vp.setVolume(_nativeVolume ? 100 : _volume);
     _vp.play();
+    // The picture's size and codecs settle a moment after it starts.
+    Future.delayed(const Duration(milliseconds: 700), _loadInfo);
+  }
+
+  /// Reads what the playing file is; the labels and Video info use it.
+  Future<void> _loadInfo() async {
+    final native = _vp.platform;
+    if (native is! mk.NativePlayer || !mounted) return;
+    final path = widget.paths[_index.clamp(0, widget.paths.length - 1)];
+    var bytes = 0;
+    try {
+      bytes = await File(path).length();
+    } catch (_) {}
+    final generation = _openGen;
+    final info = await readVideoInfo(native.getProperty, fileName: baseName(path), fileBytes: bytes);
+    if (mounted && generation == _openGen) setState(() => _info = info);
+  }
+
+  void _pickLook() {
+    String label(VideoLook l) => switch (l) {
+          VideoLook.classic => 'Classic',
+          VideoLook.capsules => 'Capsules',
+          VideoLook.calm => 'Calm',
+          VideoLook.cinema => 'Cinema panel',
+          VideoLook.sides => 'Side rails',
+        };
+    _openSheet(
+      'Player look',
+      [
+        for (final l in VideoLook.values)
+          _Opt(l.name, label(l), () {
+            setState(() => VideoPrefs.look = l);
+            VideoPrefs.save();
+          }),
+      ],
+      VideoPrefs.look.name,
+    );
   }
 
   /// A file that will not play here: stop trying, and say so in plain words.
@@ -544,8 +585,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       'Audio track',
       [
         for (final t in _vp.state.tracks.audio)
-          _Opt(t.id, _label(t.id, t.title, t.language),
-              () => _vp.setAudioTrack(t)),
+          _Opt(t.id, _label(t.id, t.title, t.language), () async {
+            await _vp.setAudioTrack(t);
+            Future.delayed(const Duration(milliseconds: 500), _loadInfo);
+          }),
       ],
       _vp.state.track.audio.id,
     );
@@ -1107,7 +1150,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   ),
                 ),
               if (_showControls)
-                _locked ? _lockOverlay() : _controlsOverlay(),
+                _locked ? _lockOverlay() : _lookOverlay(),
               // The Report button lives above the video and outside the
               // controls that fade: it stays drawn and tappable the whole time
               // the player is open, and its tap never reaches the surface.
@@ -1132,6 +1175,118 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       ),
     );
   }
+
+
+  /// The ⋮ menu, the same in every look.
+  Widget _moreMenu() => GlassMenuButton<String>(
+      tooltip: tr('More'),
+      icon: const Icon(Icons.more_vert, color: Colors.white),
+      onSelected: (v) {
+        switch (v) {
+          case 'subs':
+            _pickSubtitle();
+          case 'points':
+            _showPoints();
+          case 'audio':
+            _pickAudio();
+          case 'speed':
+            _pickSpeed();
+          case 'window':
+            _enterSmallWindow();
+          case 'windowHome':
+            _toggleSmallWindowOnHome();
+          case 'repeat':
+            _toggleRepeat();
+          case 'decoder':
+            _pickDecoder();
+          case 'frame':
+            _saveFrame();
+          case 'fit':
+            _cycleFit();
+          case 'rotate':
+            _rotate();
+          case 'lock':
+            _lockControls();
+          case 'look':
+            _pickLook();
+          case 'info':
+            _showInfo();
+          case 'badges':
+            setState(() => VideoPrefs.badges = !VideoPrefs.badges);
+            VideoPrefs.save();
+        }
+      },
+      // Only what is left now: the four that moved to the bar are
+      // gone from here rather than duplicated.
+      itemBuilder: (_) => [
+        PopupMenuItem(
+            value: 'info',
+            child: ListTile(
+                leading: const Icon(Icons.info_outline_rounded),
+                title: Text(tr('Video info')))),
+        PopupMenuItem(
+            value: 'look',
+            child: ListTile(
+                leading: const Icon(Icons.style_outlined),
+                title: Text(tr('Player look')))),
+        if (VideoPrefs.look != VideoLook.classic) ...[
+          PopupMenuItem(
+              value: 'badges',
+              child: ListTile(
+                  leading: const Icon(Icons.label_outline_rounded),
+                  title: Text(tr('Quality labels')),
+                  trailing: VideoPrefs.badges ? const Icon(Icons.check) : null)),
+        ],
+        PopupMenuItem(
+            value: 'points',
+            child: ListTile(
+                leading: Icon(Icons.bookmarks_outlined),
+                title: Text(tr('Chapters & bookmarks')))),
+        PopupMenuItem(
+            value: 'audio',
+            child: ListTile(
+                leading: Icon(Icons.audiotrack),
+                title: Text(tr('Audio track')))),
+        PopupMenuItem(
+            value: 'speed',
+            child: ListTile(
+                leading: Icon(Icons.speed),
+                title: Text(tr('Playback speed')))),
+        PopupMenuItem(
+            value: 'repeat',
+            child: ListTile(
+                leading: Icon(VideoPrefs.repeat
+                    ? Icons.repeat_one_rounded
+                    : Icons.repeat_rounded),
+                title: Text(tr('Repeat this video')),
+                trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
+        PopupMenuItem(
+            value: 'decoder',
+            child: ListTile(
+                leading: const Icon(Icons.memory_rounded),
+                title: Text(tr('Decoder')))),
+        PopupMenuItem(
+            value: 'frame',
+            child: ListTile(
+                leading: const Icon(Icons.photo_camera_outlined),
+                title: Text(tr('Save this frame')))),
+        if (_smallWindowOk) ...[
+          PopupMenuItem(
+              value: 'window',
+              child: ListTile(
+                  leading: const Icon(Icons.picture_in_picture_alt_rounded),
+                  title: Text(tr('Small window')))),
+          PopupMenuItem(
+              value: 'windowHome',
+              child: ListTile(
+                  leading: const Icon(Icons.home_outlined),
+                  title: Text(tr('Small window on Home')),
+                  trailing: VideoPrefs.smallWindowOnHome
+                      ? const Icon(Icons.check)
+                      : null)),
+        ],
+      ],
+    );
 
   /// Locking from the bar and from the menu must do the same thing.
   void _lockControls() {
@@ -1216,90 +1371,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                 _barIcon(Icons.screen_rotation, 'Rotate', _rotate),
                 _barIcon(Icons.aspect_ratio, 'Fit to screen', _cycleFit),
                 _barIcon(Icons.subtitles, 'Subtitles', _pickSubtitle),
-                GlassMenuButton<String>(
-                  tooltip: tr('More'),
-                  icon: const Icon(Icons.more_vert, color: white),
-                  onSelected: (v) {
-                    switch (v) {
-                      case 'subs':
-                        _pickSubtitle();
-                      case 'points':
-                        _showPoints();
-                      case 'audio':
-                        _pickAudio();
-                      case 'speed':
-                        _pickSpeed();
-                      case 'window':
-                        _enterSmallWindow();
-                      case 'windowHome':
-                        _toggleSmallWindowOnHome();
-                      case 'repeat':
-                        _toggleRepeat();
-                      case 'decoder':
-                        _pickDecoder();
-                      case 'frame':
-                        _saveFrame();
-                      case 'fit':
-                        _cycleFit();
-                      case 'rotate':
-                        _rotate();
-                      case 'lock':
-                        _lockControls();
-                    }
-                  },
-                  // Only what is left now: the four that moved to the bar are
-                  // gone from here rather than duplicated.
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                        value: 'points',
-                        child: ListTile(
-                            leading: Icon(Icons.bookmarks_outlined),
-                            title: Text(tr('Chapters & bookmarks')))),
-                    PopupMenuItem(
-                        value: 'audio',
-                        child: ListTile(
-                            leading: Icon(Icons.audiotrack),
-                            title: Text(tr('Audio track')))),
-                    PopupMenuItem(
-                        value: 'speed',
-                        child: ListTile(
-                            leading: Icon(Icons.speed),
-                            title: Text(tr('Playback speed')))),
-                    PopupMenuItem(
-                        value: 'repeat',
-                        child: ListTile(
-                            leading: Icon(VideoPrefs.repeat
-                                ? Icons.repeat_one_rounded
-                                : Icons.repeat_rounded),
-                            title: Text(tr('Repeat this video')),
-                            trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
-                    PopupMenuItem(
-                        value: 'decoder',
-                        child: ListTile(
-                            leading: const Icon(Icons.memory_rounded),
-                            title: Text(tr('Decoder')))),
-                    PopupMenuItem(
-                        value: 'frame',
-                        child: ListTile(
-                            leading: const Icon(Icons.photo_camera_outlined),
-                            title: Text(tr('Save this frame')))),
-                    if (_smallWindowOk) ...[
-                      PopupMenuItem(
-                          value: 'window',
-                          child: ListTile(
-                              leading: const Icon(Icons.picture_in_picture_alt_rounded),
-                              title: Text(tr('Small window')))),
-                      PopupMenuItem(
-                          value: 'windowHome',
-                          child: ListTile(
-                              leading: const Icon(Icons.home_outlined),
-                              title: Text(tr('Small window on Home')),
-                              trailing: VideoPrefs.smallWindowOnHome
-                                  ? const Icon(Icons.check)
-                                  : null)),
-                    ],
-                  ],
-                ),
+                _moreMenu(),
               ],
             ),
           ),
