@@ -530,33 +530,53 @@ extension _Looks on _VideoPlayerPageState {
               borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               border: Border(top: BorderSide(color: _glassEdge)),
             ),
-            padding: EdgeInsets.fromLTRB(20 + safe.left, 12, 14 + safe.right, 6 + safe.bottom),
+            padding: EdgeInsets.fromLTRB(16 + safe.left, 2, 10 + safe.right, 4 + safe.bottom),
+            // One low strip: the seek line, then the title on the left, play
+            // in the middle and the tools on the right, all on one row.
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_titleText(16), _badges()]),
-                ),
-                tool(Icons.subtitles_rounded, 'Subtitles', _pickSubtitle),
-                tool(Icons.music_note_rounded, 'Audio track', _pickAudio),
-                if (box.maxWidth > 640) ...[
-                  tool(Icons.speed_rounded, 'Playback speed', _pickSpeed),
-                  tool(Icons.photo_camera_rounded, 'Save this frame', _saveFrame),
-                  tool(Icons.info_outline_rounded, 'Video info', _showInfo),
-                ],
-                tool(Icons.aspect_ratio_rounded, 'Fit to screen', _cycleFit),
-                tool(Icons.lock_rounded, 'Lock the controls', _lockControls),
-              ]),
               _seek(const Color(0xFF4FC3F7)),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                _round(Icons.skip_previous_rounded, 46, 'Previous', _prev, glass: false),
-                const SizedBox(width: 12),
-                _round(Icons.replay_10_rounded, 46, 'Back 10 seconds', () => _seekBy(-10), glass: false),
-                const SizedBox(width: 16),
-                _playButton(54, style: 'white'),
-                const SizedBox(width: 16),
-                _round(Icons.forward_10_rounded, 46, 'Forward 10 seconds', () => _seekBy(10), glass: false),
-                const SizedBox(width: 12),
-                _round(Icons.skip_next_rounded, 46, 'Next', _next, glass: false),
+              Row(children: [
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _titleText(15),
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: FittedBox(fit: BoxFit.scaleDown, child: _badges(short: box.maxWidth < 800)),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _round(Icons.skip_previous_rounded, 42, 'Previous', _prev, glass: false),
+                _round(Icons.replay_10_rounded, 42, 'Back 10 seconds', () => _seekBy(-10), glass: false),
+                const SizedBox(width: 6),
+                _playButton(50, style: 'white'),
+                const SizedBox(width: 6),
+                _round(Icons.forward_10_rounded, 42, 'Forward 10 seconds', () => _seekBy(10), glass: false),
+                _round(Icons.skip_next_rounded, 42, 'Next', _next, glass: false),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        tool(Icons.subtitles_rounded, 'Subtitles', _pickSubtitle),
+                        tool(Icons.music_note_rounded, 'Audio track', _pickAudio),
+                        if (box.maxWidth > 640) ...[
+                          tool(Icons.speed_rounded, 'Playback speed', _pickSpeed),
+                          tool(Icons.photo_camera_rounded, 'Save this frame', _saveFrame),
+                          tool(Icons.info_outline_rounded, 'Video info', _showInfo),
+                        ],
+                        tool(Icons.aspect_ratio_rounded, 'Fit to screen', _cycleFit),
+                        tool(Icons.lock_rounded, 'Lock the controls', _lockControls),
+                      ]),
+                    ),
+                  ),
+                ),
               ]),
             ]),
           ),
