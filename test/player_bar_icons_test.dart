@@ -54,7 +54,7 @@ void main() {
   });
 
   test('the bar hides with the controls like the rest of it', () {
-    expect(source, contains('if (_showControls)\n                _locked ? _lockOverlay() : _controlsOverlay()'),
+    expect(source, contains('if (_showControls)\n                _locked ? _lockOverlay() : _lookOverlay()'),
         reason: 'the whole overlay, bar included, is what shows and hides');
   });
 }
