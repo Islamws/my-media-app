@@ -1113,6 +1113,8 @@ const Map<String, String> arabicWords = {
   'Tracks': 'المسارات',
   'Playback': 'التشغيل',
   'Dropped frames': 'فريمات وقعت',
+  'Search YouTube Music': 'ابحث في يوتيوب ميوزك',
+  'Song, artist or album': 'أغنية أو مطرب أو ألبوم',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the

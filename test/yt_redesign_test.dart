@@ -135,4 +135,11 @@ void main() {
       expect(ytGlassCssJson.contains('\n'), isFalse);
     });
   });
+
+  test('search goes straight to the results page', () {
+    expect(ytSearchUrl('  '), isNull);
+    expect(ytSearchUrl('عمرو دياب')!.toString(),
+        'https://music.youtube.com/search?q=%D8%B9%D9%85%D8%B1%D9%88+%D8%AF%D9%8A%D8%A7%D8%A8');
+    expect(ytSearchUrl('a&b')!.queryParameters['q'], 'a&b');
+  });
 }

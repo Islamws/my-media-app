@@ -360,15 +360,33 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     _web?.runJavaScript(ytRevealNavJs(seconds)).catchError((_) {});
   }
 
-  void _openSearch() {
+  /// Search is asked for here, in Mediora's own box, and the site is sent
+  /// straight to its results page. Typing in the site's own bar needed that
+  /// bar to be showing at the right moment, and too often it was not.
+  Future<void> _openSearch() async {
     _pill(YtPillAction.chipChosen);
-    _web?.loadRequest(Uri.parse('https://music.youtube.com/search'));
-    // The search input lives in the site's top bar: show it long enough
-    // to type, on this page and after the SPA navigation settles.
-    _revealSiteBar(60);
-    Future.delayed(const Duration(milliseconds: 900), () {
-      if (mounted) _revealSiteBar(60);
-    });
+    final text = TextEditingController();
+    final q = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tr('Search YouTube Music')),
+        content: TextField(
+          controller: text,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          decoration: InputDecoration(
+              hintText: tr('Song, artist or album'), prefixIcon: const Icon(Icons.search_rounded)),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, text.text), child: Text(tr('Search'))),
+        ],
+      ),
+    );
+    text.dispose();
+    final url = ytSearchUrl(q ?? '');
+    if (url != null) _web?.loadRequest(url);
   }
 
   void _openAccount() {

@@ -189,6 +189,13 @@ String ytRevealNavJs(int seconds) => '''
 })();
 ''';
 
+/// The site's results page for [query], or null for an empty one.
+Uri? ytSearchUrl(String query) {
+  final q = query.trim();
+  if (q.isEmpty) return null;
+  return Uri.https('music.youtube.com', '/search', {'q': q});
+}
+
 /// The music-hub sections reachable from the floating pill while the hub
 /// tab row is hidden on the YouTube Music section: (section index, label
 /// key, icon name). Index 3 is YouTube Music itself.
