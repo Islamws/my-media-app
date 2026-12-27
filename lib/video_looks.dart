@@ -491,69 +491,77 @@ extension _Looks on _VideoPlayerPageState {
 
   Widget _cinema() {
     return LayoutBuilder(builder: (context, box) {
-      final side = box.maxWidth > 640 ? 48.0 : 10.0;
+      final safe = MediaQuery.paddingOf(context);
       Widget tool(IconData i, String tip, VoidCallback f) => IconButton(
           icon: Icon(i, color: Colors.white, size: 22),
           tooltip: tr(tip),
           visualDensity: VisualDensity.compact,
           onPressed: _keep(f));
-      return SafeArea(
-        child: Stack(children: [
-          Positioned(
-            top: 10,
-            left: 14,
-            child: _round(Icons.arrow_back_rounded, 44, 'Back', () => Navigator.of(context).pop()),
-          ),
-          Positioned(
-            top: 10,
-            right: 50,
-            child: Row(children: [
-              if (_smallWindowOk) ...[
-                _round(Icons.picture_in_picture_alt_rounded, 44, 'Small window', _enterSmallWindow),
-                const SizedBox(width: 6),
-              ],
-              _glass(radius: 22, child: _moreMenu()),
-            ]),
-          ),
-          Positioned(
-            left: side,
-            right: side,
-            bottom: 10,
-            child: _glass(
-              radius: 26,
-              padding: const EdgeInsets.fromLTRB(20, 12, 14, 6),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_titleText(16), _badges()]),
-                  ),
-                  tool(Icons.subtitles_rounded, 'Subtitles', _pickSubtitle),
-                  tool(Icons.music_note_rounded, 'Audio track', _pickAudio),
-                  if (box.maxWidth > 640) ...[
-                    tool(Icons.speed_rounded, 'Playback speed', _pickSpeed),
-                    tool(Icons.photo_camera_rounded, 'Save this frame', _saveFrame),
-                    tool(Icons.info_outline_rounded, 'Video info', _showInfo),
-                  ],
-                  tool(Icons.aspect_ratio_rounded, 'Fit to screen', _cycleFit),
-                  tool(Icons.lock_rounded, 'Lock the controls', _lockControls),
-                ]),
-                _seek(const Color(0xFF4FC3F7)),
-                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                  _round(Icons.skip_previous_rounded, 46, 'Previous', _prev, glass: false),
-                  const SizedBox(width: 12),
-                  _round(Icons.replay_10_rounded, 46, 'Back 10 seconds', () => _seekBy(-10), glass: false),
-                  const SizedBox(width: 16),
-                  _playButton(54, style: 'white'),
-                  const SizedBox(width: 16),
-                  _round(Icons.forward_10_rounded, 46, 'Forward 10 seconds', () => _seekBy(10), glass: false),
-                  const SizedBox(width: 12),
-                  _round(Icons.skip_next_rounded, 46, 'Next', _next, glass: false),
-                ]),
+      return Stack(children: [
+        SafeArea(
+          child: Stack(children: [
+            Positioned(
+              top: 10,
+              left: 14,
+              child: _round(Icons.arrow_back_rounded, 44, 'Back', () => Navigator.of(context).pop()),
+            ),
+            Positioned(
+              top: 10,
+              right: 50,
+              child: Row(children: [
+                if (_smallWindowOk) ...[
+                  _round(Icons.picture_in_picture_alt_rounded, 44, 'Small window', _enterSmallWindow),
+                  const SizedBox(width: 6),
+                ],
+                _glass(radius: 22, child: _moreMenu()),
               ]),
             ),
+          ]),
+        ),
+        // The panel runs from one edge of the screen to the other; only what
+        // is inside it keeps clear of the notch.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Container(
+            decoration: const BoxDecoration(
+              color: _glassFill,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              border: Border(top: BorderSide(color: _glassEdge)),
+            ),
+            padding: EdgeInsets.fromLTRB(20 + safe.left, 12, 14 + safe.right, 6 + safe.bottom),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [_titleText(16), _badges()]),
+                ),
+                tool(Icons.subtitles_rounded, 'Subtitles', _pickSubtitle),
+                tool(Icons.music_note_rounded, 'Audio track', _pickAudio),
+                if (box.maxWidth > 640) ...[
+                  tool(Icons.speed_rounded, 'Playback speed', _pickSpeed),
+                  tool(Icons.photo_camera_rounded, 'Save this frame', _saveFrame),
+                  tool(Icons.info_outline_rounded, 'Video info', _showInfo),
+                ],
+                tool(Icons.aspect_ratio_rounded, 'Fit to screen', _cycleFit),
+                tool(Icons.lock_rounded, 'Lock the controls', _lockControls),
+              ]),
+              _seek(const Color(0xFF4FC3F7)),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                _round(Icons.skip_previous_rounded, 46, 'Previous', _prev, glass: false),
+                const SizedBox(width: 12),
+                _round(Icons.replay_10_rounded, 46, 'Back 10 seconds', () => _seekBy(-10), glass: false),
+                const SizedBox(width: 16),
+                _playButton(54, style: 'white'),
+                const SizedBox(width: 16),
+                _round(Icons.forward_10_rounded, 46, 'Forward 10 seconds', () => _seekBy(10), glass: false),
+                const SizedBox(width: 12),
+                _round(Icons.skip_next_rounded, 46, 'Next', _next, glass: false),
+              ]),
+            ]),
           ),
-        ]),
-      );
+        ),
+      ]);
     });
   }
 
@@ -759,7 +767,7 @@ class _VideoInfoPanel extends StatelessWidget {
               v.videoKbps > 0
                   ? (v.videoKbps >= 1000 ? '${(v.videoKbps / 1000).toStringAsFixed(1)} Mbps' : '${v.videoKbps} kbps')
                   : ''),
-          row('Container', v.container.toUpperCase()),
+          row('Container', v.format),
           section('Sound'),
           row('Codec', v.audioCodec.isEmpty ? '' : shortCodec(v.audioCodec)),
           row(

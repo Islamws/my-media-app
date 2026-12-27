@@ -25,6 +25,12 @@ void main() {
     expect(const VideoInfo(channels: 2).channelsLabel, 'Stereo');
   });
 
+  test('the kind of file is the one it is, not the whole family', () {
+    expect(const VideoInfo(container: 'mov,mp4,m4a,3gp,3g2,mj2', fileName: 'ep 16.mp4').format, 'MP4');
+    expect(const VideoInfo(container: 'mov,mp4,m4a,3gp,3g2,mj2', fileName: 'clip').format, 'MP4');
+    expect(const VideoInfo(container: 'matroska,webm', fileName: 'film.mkv').format, 'MKV');
+  });
+
   test('codecs get their everyday names', () {
     expect(shortCodec('hevc'), 'H.265');
     expect(shortCodec('h264'), 'H.264');
@@ -44,7 +50,7 @@ void main() {
         channels: 6,
         gamma: 'pq',
         pixelFormat: 'yuv420p10');
-    expect(v.badges(), ['MATROSKA,WEBM', '1080p', '60fps', 'H.265', 'AAC 5.1', 'HDR10', '10-bit']);
+    expect(v.badges(), ['MKV', '1080p', '60fps', 'H.265', 'AAC 5.1', 'HDR10', '10-bit']);
     expect(v.badges(short: true), ['1080p', 'H.265', '5.1', 'HDR10']);
   });
 

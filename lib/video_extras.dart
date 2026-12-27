@@ -199,6 +199,23 @@ class VideoInfo {
     this.duration = Duration.zero,
   });
 
+  /// The file's own kind, MP4 or MKV. The player names a whole family
+  /// ("mov,mp4,m4a,3gp,3g2,mj2"), so the file's ending decides.
+  String get format {
+    final dot = fileName.lastIndexOf('.');
+    if (dot > 0 && dot < fileName.length - 1 && fileName.length - dot <= 6) {
+      return fileName.substring(dot + 1).toUpperCase();
+    }
+    final first = container.split(',').first.trim().toLowerCase();
+    return switch (first) {
+      '' => '',
+      'matroska' => 'MKV',
+      'mov' => 'MP4',
+      'mpegts' => 'TS',
+      _ => first.toUpperCase(),
+    };
+  }
+
   /// 4K, 1080p…, from the picture's size (the shorter side, so a portrait
   /// phone video reads right too).
   String get resolution {
@@ -243,7 +260,7 @@ class VideoInfo {
 
   /// The row of small labels under the title.
   List<String> badges({bool short = false}) => [
-        if (!short && container.isNotEmpty) container.toUpperCase(),
+        if (!short && format.isNotEmpty) format,
         if (resolution.isNotEmpty) resolution,
         if (!short && fps >= 40) '${fps.round()}fps',
         if (videoCodec.isNotEmpty) shortCodec(videoCodec),
@@ -333,7 +350,7 @@ String videoInfoText(VideoInfo v) {
   return [
     v.fileName,
     if (v.fileBytes > 0) 'Size: ${mb(v.fileBytes)}',
-    if (v.container.isNotEmpty) 'Container: ${v.container}',
+    if (v.format.isNotEmpty) 'Container: ${v.format}',
     if (v.width > 0) 'Video: ${v.width}x${v.height} ${v.resolution}',
     if (v.fps > 0) 'Frame rate: ${v.fps.toStringAsFixed(3)} fps',
     if (v.videoCodec.isNotEmpty) 'Video codec: ${shortCodec(v.videoCodec)} (${v.videoCodec})',
