@@ -281,4 +281,10 @@ void main() {
     expect(src, contains('displayWithHybridComposition: true'));
     expect(ytHomeTapRescueJs, contains('window.devicePixelRatio'));
   });
+
+  test('a home tap that lands on the bare page finds the song by its box', () {
+    expect(ytHomeTapRescueJs, contains('function byBox(x, y)'));
+    expect(ytHomeTapRescueJs, contains('found by box'));
+    expect(ytHomeTapRescueJs, contains('getBoundingClientRect'));
+  });
 }

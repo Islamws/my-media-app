@@ -467,6 +467,41 @@ const ytHomeTapRescueJs = r'''
     if (hit2) return { url: hit2, via: 'endpoint' };
     return { item: item.tagName.toLowerCase(), url: null };
   }
+  // Only the page itself under the finger: <html> and maybe <body>.
+  function bare(path) {
+    for (var i = 0; i < path.length; i++) {
+      var el = path[i];
+      if (!el || !el.tagName) continue;
+      var t = el.tagName.toUpperCase();
+      if (t !== 'HTML' && t !== 'BODY') return false;
+    }
+    return true;
+  }
+  // The smallest song, button or link whose box holds the point.
+  function byBox(x, y) {
+    if (typeof x !== 'number' || typeof y !== 'number') return null;
+    var list = document.querySelectorAll(
+        'ytmusic-play-button-renderer, a[href], ' +
+        'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer');
+    var best = null, bestArea = Infinity;
+    for (var i = 0; i < list.length; i++) {
+      var r = list[i].getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      if (x < r.left || x > r.right || y < r.top || y > r.bottom) continue;
+      var area = r.width * r.height;
+      if (area < bestArea) { best = list[i]; bestArea = area; }
+    }
+    return best;
+  }
+  function chainOf(el) {
+    var out = [];
+    var n = el;
+    while (n && out.length < 60) {
+      out.push(n);
+      n = n.parentElement || (n.parentNode && n.parentNode.host) || null;
+    }
+    return out;
+  }
   function pathTags(path) {
     var tags = [];
     for (var i = 0; i < path.length && tags.length < 8; i++) {
@@ -496,6 +531,20 @@ const ytHomeTapRescueJs = r'''
       }
       if (!onHome()) return;
       var found = targetOf(path);
+      if (!found && bare(path)) {
+        // The phone's WebView found nothing under the finger but the page
+        // itself, though a song is drawn there (its home page keeps the
+        // shelves inside a zero-height box, which an older WebView does
+        // not hit). Find what is drawn at that spot by its box instead.
+        var pt = (e.changedTouches && e.changedTouches[0]) || e;
+        var hitEl = byBox(pt.clientX, pt.clientY);
+        if (hitEl) {
+          path = chainOf(hitEl);
+          found = targetOf(path);
+          log('yt home tap: found by box ' + pathTags(path) +
+              (found && found.url ? ' -> ' + found.url.slice(0, 100) : ''));
+        }
+      }
       if (!found) {
         log('yt home tap: seen ' + kind + ' but no item in path ' +
             pathTags(path));
