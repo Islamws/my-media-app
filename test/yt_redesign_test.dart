@@ -287,4 +287,11 @@ void main() {
     expect(ytHomeTapRescueJs, contains('found by box'));
     expect(ytHomeTapRescueJs, contains('getBoundingClientRect'));
   });
+
+  test('the page tells the shell its scroll, so the bottom bar follows it', () {
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('const _scrollJs'));
+    expect(src, contains('ScrollUpdateNotification(metrics: metrics'));
+    expect(src, contains('c.runJavaScript(_scrollJs)'));
+  });
 }
