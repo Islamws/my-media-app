@@ -76,7 +76,11 @@ String? hwdecFor(VideoDecoder d) => switch (d) {
 /// How the player's controls look. Classic is the one it has always had.
 enum VideoLook { classic, capsules, calm, cinema, sides }
 
+/// What happens when a video plays to its end ("Repeat this video" still wins).
+enum VideoEnd { next, stop, askDelete }
+
 class VideoPrefs {
+  static VideoEnd end = VideoEnd.next;
   static VideoLook look = VideoLook.classic;
   static bool badges = true;
   static bool repeat = false;
@@ -100,6 +104,8 @@ class VideoPrefs {
         look = VideoLook.values.firstWhere((d) => d.name == m['look'],
             orElse: () => VideoLook.classic);
         badges = m['badges'] != false;
+        end = VideoEnd.values.firstWhere((d) => d.name == m['end'],
+            orElse: () => VideoEnd.next);
       }
     } catch (_) {/* A bad file just means the defaults. */}
   }
@@ -110,7 +116,7 @@ class VideoPrefs {
     try {
       await f.writeAsString(jsonEncode(
           {'repeat': repeat, 'smallWindowOnHome': smallWindowOnHome, 'decoder': decoder.name,
-           'look': look.name, 'badges': badges}));
+           'look': look.name, 'badges': badges, 'end': end.name}));
     } catch (_) {}
   }
 
@@ -120,6 +126,7 @@ class VideoPrefs {
     decoder = VideoDecoder.auto;
     look = VideoLook.classic;
     badges = true;
+    end = VideoEnd.next;
     _loaded = false;
     _file = null;
   }
@@ -363,4 +370,17 @@ String videoInfoText(VideoInfo v) {
     'Decoder: ${v.hardware ? 'Hardware (${v.hwdec})' : 'Software'}',
     'Dropped frames: ${v.dropped}',
   ].join('\n');
+}
+
+/// The address he typed for "Play from a link", cleaned up, or null when it
+/// is not a web address the player can open.
+String? videoLink(String typed) {
+  var t = typed.trim();
+  if (t.isEmpty) return null;
+  if (!t.contains('://')) t = 'https://$t';
+  final u = Uri.tryParse(t);
+  if (u == null || u.host.isEmpty) return null;
+  final scheme = u.scheme.toLowerCase();
+  if (scheme != 'http' && scheme != 'https' && scheme != 'rtsp' && scheme != 'rtmp') return null;
+  return u.toString();
 }

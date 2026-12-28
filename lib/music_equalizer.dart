@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'library.dart' show player;
 import 'glass_sheet.dart';
+import 'music_sound.dart' show MusicSoundSettings;
 import 'app_language.dart' show tr;
 
 const _channel = MethodChannel('allinone/music-equalizer');
@@ -221,6 +222,7 @@ class _EqualizerSheetState extends State<_EqualizerSheet> {
                       Text(_error!,
                           style: TextStyle(
                               color: Theme.of(context).colorScheme.error)),
+                    const MusicSoundSettings(),
                   ]),
             ));
       });

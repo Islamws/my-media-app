@@ -1115,6 +1115,22 @@ const Map<String, String> arabicWords = {
   'Dropped frames': 'فريمات وقعت',
   'Search YouTube Music': 'ابحث في يوتيوب ميوزك',
   'Song, artist or album': 'أغنية أو مطرب أو ألبوم',
+  'Show on map': 'اعرضها على الخريطة',
+  'Even volume': 'صوت موحّد',
+  'This phone does not offer it.': 'الموبايل ده مش بيدعمها.',
+  'Quiet songs louder, loud songs softer, so they play at one level.': 'الأغاني الواطية تعلى والعالية توطى، فكلهم يطلعوا بنفس المستوى.',
+  'Skip silence': 'تخطي السكوت',
+  'Jumps over quiet stretches, good for podcasts and talks.': 'يعدّي الأجزاء الساكتة، مفيد للبودكاست والمحاضرات.',
+  'Fade between songs': 'تداخل بين الأغاني',
+  'sec': 'ث',
+  'Delete this video?': 'تمسح الفيديو ده؟',
+  'It goes to the Recycle Bin, where it can be brought back.': 'هيروح سلة المحذوفات وتقدر ترجعه منها.',
+  'Keep': 'سيبه',
+  'Play the next video': 'شغّل اللي بعده',
+  'Ask to delete it': 'اسألني أمسحه',
+  'When a video ends': 'لما الفيديو يخلص',
+  'Play from a link': 'شغّل من لينك',
+  'That is not a web address.': 'ده مش لينك صحيح.',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
