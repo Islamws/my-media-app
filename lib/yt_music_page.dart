@@ -203,6 +203,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
       // the spoof/guard injections; put them back.
       _web?.runJavaScript(_visibleJs).catchError((_) {});
       _web?.runJavaScript(ytAdGuardJs).catchError((_) {});
+      _web?.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
     }
   }
 
@@ -306,22 +307,31 @@ class YtMusicWebViewState extends State<YtMusicWebView>
           if (mounted) setState(() => _progress = p);
         },
         onPageStarted: (_) {
+          // Each injection is its own evaluate call with its own guard,
+          // rescue first: one script throwing (e.g. the glass style
+          // before <head> exists) can never take the others with it.
+          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
-          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           if (mounted) setState(() => _failed = false);
         },
         onPageFinished: (_) {
+          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
-          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           if (mounted) setState(() => _everLoaded = true);
           _updateBack();
         },
-        onUrlChange: (_) => _updateBack(),
+        onUrlChange: (_) {
+          // Single-page navigations do not re-fire page started/finished;
+          // the rescue script is idempotent, so re-offer it here in case
+          // the page context was rebuilt underneath us.
+          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
+          _updateBack();
+        },
         onWebResourceError: (e) {
           if (e.isForMainFrame == true && mounted) setState(() => _failed = true);
         },

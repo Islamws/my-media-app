@@ -126,17 +126,25 @@ a, .title, yt-formatted-string.title { letter-spacing: .1px; }
 String get ytGlassJs => '''
 (function () {
   function apply() {
-    if (document.getElementById('mediora-glass')) return;
-    var s = document.createElement('style');
-    s.id = 'mediora-glass';
-    s.textContent = ${ytGlassCssJson};
-    (document.head || document.documentElement).appendChild(s);
+    try {
+      if (document.getElementById('mediora-glass')) return;
+      // Injected at page start, head (and even documentElement) may not
+      // exist yet; appending to null threw an uncaught TypeError on the
+      // device and, because the watch interval was armed after apply(),
+      // killed the retry too. Bail out and let the interval retry.
+      var host = document.head || document.documentElement;
+      if (!host) return;
+      var s = document.createElement('style');
+      s.id = 'mediora-glass';
+      s.textContent = ${ytGlassCssJson};
+      host.appendChild(s);
+    } catch (e) {}
   }
-  apply();
   if (!window.__medioraGlassWatch) {
     window.__medioraGlassWatch = true;
     setInterval(apply, 3000);
   }
+  apply();
 })();
 ''';
 
@@ -285,58 +293,214 @@ Uri? ytIntentToHttps(String url) {
 }
 
 /// Last-resort rescue for a dead home-page tap. Search results navigate
-/// inside the page and play; home shelves sometimes swallow the tap
-/// entirely (the page scrolls, nothing else happens). This only watches:
-/// a tap on a home/browse item that the site has not acted on within
-/// 800 ms — same address, nothing playing — is followed by opening that
-/// item's own link directly, which is where the tap was headed anyway.
-/// Menu buttons, chips, the nav bar and the player bar are never touched,
-/// a newer tap cancels an older rescue, and every rescue is written to
-/// the report log so a still-dead home can be told apart from a rescued
-/// one. It does not intercept or preventDefault anything, so a working
-/// site behaves exactly as before.
+/// inside the page and play; home shelves swallow the tap entirely (the
+/// page scrolls, nothing else happens).
+///
+/// Build 408 listened for `click` only and logged nothing on Islam's
+/// phone, so either the tap never became a click (the site's Polymer
+/// gesture layer handles touch/pointer and suppresses the synthetic
+/// click on shelf items) or it died silently in one of the early
+/// returns. This version therefore:
+///  - listens to pointerup/touchend as well as click (deduped, and a
+///    moved finger is a scroll, not a tap),
+///  - walks e.composedPath() so shadow-DOM retargeting cannot hide the
+///    tapped item or its link,
+///  - does not require an <a>: home items often carry only a
+///    watchEndpoint/browseEndpoint in their element data, so the video
+///    or browse id is read from there and the watch/browse address is
+///    built directly,
+///  - logs every stage to the report (listener installed, tap seen,
+///    target found or not, site acted, rescue navigated) so a still-dead
+///    home is diagnosable from the log alone.
+/// It only watches — no preventDefault/stopPropagation — and acts only
+/// when the site has done nothing within 800 ms: same address and the
+/// same media source as before the tap (a song already playing no
+/// longer cancels the rescue; a different song starting does). Menu
+/// buttons, chips, the nav bar and the player bar are never touched,
+/// and a newer tap cancels an older rescue.
 const ytHomeTapRescueJs = r'''
 (function () {
   if (window.__medioraHomeTap) return;
   window.__medioraHomeTap = true;
   var tapToken = 0;
+  var downX = null, downY = null, lastSeen = 0, lastKey = '';
   function log(m) {
     try { AllInOne.postMessage(JSON.stringify({ log: m })); } catch (e) {}
   }
-  document.addEventListener('click', function (e) {
+  log('yt home tap: listener installed ' + location.pathname);
+  function onHome() {
+    var p = location.pathname;
+    return p === '/' || p === '/home' || p.indexOf('/browse') === 0 ||
+        p === '/explore' || p === '/new_releases' || p === '/charts' ||
+        p === '/library';
+  }
+  var ITEM_TAGS = {
+    'YTMUSIC-TWO-ROW-ITEM-RENDERER': 1,
+    'YTMUSIC-RESPONSIVE-LIST-ITEM-RENDERER': 1,
+    'YTMUSIC-PLAYLIST-SHELF-RENDERER': 0,
+    'YTMUSIC-CAROUSEL-SHELF-RENDERER': 0,
+    'YTMUSIC-SHELF-RENDERER': 0,
+    'YTMUSIC-CARD-SHELF-RENDERER': 0,
+    'YTMUSIC-ITEM-SECTION-RENDERER': 0,
+    'YTMUSIC-GRID-RENDERER': 0
+  };
+  var SKIP_TAGS = {
+    'YTMUSIC-MENU-RENDERER': 1,
+    'YTMUSIC-CHIP-CLOUD-CHIP-RENDERER': 1,
+    'YT-CHIP-CLOUD-CHIP-RENDERER': 1,
+    'YTMUSIC-NAV-BAR': 1,
+    'YTMUSIC-PLAYER-BAR': 1
+  };
+  // Find a watch/browse endpoint anywhere in an element's data graph.
+  // Polymer renderers keep the item payload on .data (sometimes
+  // .__data.data); endpoints look like
+  // {watchEndpoint:{videoId,playlistId}} or {browseEndpoint:{browseId}}.
+  function endpointIn(obj, depth, seen) {
+    if (!obj || typeof obj !== 'object' || depth > 6) return null;
+    if (seen.indexOf(obj) !== -1) return null;
+    seen.push(obj);
     try {
-      var p = location.pathname;
-      if (p !== '/' && p.indexOf('/browse') !== 0 && p !== '/explore' &&
-          p !== '/new_releases' && p !== '/charts' && p !== '/library') {
+      var w = obj.watchEndpoint;
+      if (w && w.videoId) {
+        return 'https://music.youtube.com/watch?v=' +
+            encodeURIComponent(w.videoId) +
+            (w.playlistId
+                ? '&list=' + encodeURIComponent(w.playlistId) : '');
+      }
+      var b = obj.browseEndpoint;
+      if (b && b.browseId) {
+        return 'https://music.youtube.com/browse/' +
+            encodeURIComponent(b.browseId);
+      }
+      if (typeof obj.videoId === 'string' && obj.videoId &&
+          (obj.playlistId || obj.watchEndpoint !== undefined ||
+           obj.navigationEndpoint !== undefined)) {
+        return 'https://music.youtube.com/watch?v=' +
+            encodeURIComponent(obj.videoId) +
+            (obj.playlistId
+                ? '&list=' + encodeURIComponent(obj.playlistId) : '');
+      }
+      for (var k in obj) {
+        if (k === 'thumbnail' || k === 'thumbnails' || k === 'menu' ||
+            k === 'badges' || k === 'subtitle' || k === 'title' ||
+            k === 'flexColumns' || k === 'fixedColumns') continue;
+        var hit = endpointIn(obj[k], depth + 1, seen);
+        if (hit) return hit;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function targetOf(path) {
+    var item = null;
+    for (var i = 0; i < path.length; i++) {
+      var el = path[i];
+      if (!el || !el.tagName) continue;
+      var tag = el.tagName.toUpperCase();
+      if (SKIP_TAGS[tag]) return { skip: tag };
+      if (tag === 'A' && el.href &&
+          el.href.indexOf('https://music.youtube.com/') === 0 &&
+          (el.href.indexOf('/watch') !== -1 ||
+           el.href.indexOf('/browse/') !== -1 ||
+           el.href.indexOf('/playlist') !== -1)) {
+        return { url: el.href, via: 'anchor' };
+      }
+      if (ITEM_TAGS[tag] === 1 && !item) item = el;
+      if (item && el === item) break;
+    }
+    if (!item) return null;
+    // Anchor inside the item (light DOM, then shadow root).
+    try {
+      var a = item.querySelector &&
+          item.querySelector('a[href*="/watch"],a[href*="/browse/"],' +
+              'a[href*="/playlist"]');
+      if (a && a.href) return { url: a.href, via: 'item-anchor' };
+      if (item.shadowRoot) {
+        var sa = item.shadowRoot.querySelector(
+            'a[href*="/watch"],a[href*="/browse/"],a[href*="/playlist"]');
+        if (sa && sa.href) return { url: sa.href, via: 'shadow-anchor' };
+      }
+    } catch (e) {}
+    // Endpoint in the element's own data.
+    var bags = [item.data, item.__data && item.__data.data,
+        item.navigationEndpoint, item.endpoint, item.item];
+    for (var j = 0; j < bags.length; j++) {
+      var hit = endpointIn(bags[j], 0, []);
+      if (hit) return { url: hit, via: 'endpoint' };
+    }
+    return { item: item.tagName.toLowerCase(), url: null };
+  }
+  function handle(e, kind) {
+    try {
+      if (!onHome()) return;
+      var path = (e.composedPath && e.composedPath()) || [];
+      if (!path.length && e.target) {
+        var n = e.target;
+        while (n) { path.push(n); n = n.parentElement || n.host; }
+      }
+      var found = targetOf(path);
+      if (!found) return;
+      if (found.skip) return;
+      var key = (found.url || found.item || '') + '|' + location.href;
+      var now = Date.now();
+      // pointerup + touchend + click can all fire for one tap.
+      if (key === lastKey && now - lastSeen < 900) return;
+      lastKey = key; lastSeen = now;
+      if (!found.url) {
+        log('yt home tap: seen ' + kind + ' on ' + found.item +
+            ' but no link or endpoint found');
         return;
       }
-      var t = e.target;
-      if (!t || !t.closest) return;
-      if (t.closest('ytmusic-menu-renderer, ytmusic-chip-cloud-chip-renderer,' +
-          'ytmusic-nav-bar, ytmusic-player-bar')) return;
-      var item = t.closest('ytmusic-two-row-item-renderer,' +
-          'ytmusic-responsive-list-item-renderer');
-      if (!item) return;
-      var a = t.closest('a[href]') || item.querySelector('a[href]');
-      if (!a || !a.href) {
-        log('yt home tap: item has no link');
-        return;
-      }
-      var href = a.href;
-      if (href.indexOf('https://music.youtube.com/') !== 0) return;
+      log('yt home tap: seen ' + kind + ' via ' + found.via + ' -> ' +
+          found.url.slice(0, 140));
       var before = location.href;
+      var v0 = document.querySelector('video');
+      var src0 = v0 ? (v0.currentSrc || v0.src || '') : '';
       var mine = ++tapToken;
       setTimeout(function () {
         try {
           if (mine !== tapToken) return;
-          if (location.href !== before) return;
+          if (location.href !== before) {
+            log('yt home tap: site acted, no rescue needed');
+            return;
+          }
           var v = document.querySelector('video');
-          if (v && !v.paused) return;
-          log('yt home tap rescue: ' + href.slice(0, 160));
-          location.href = href;
-        } catch (err) {}
+          var src = v ? (v.currentSrc || v.src || '') : '';
+          if (v && !v.paused && src && src !== src0) {
+            log('yt home tap: new song playing, no rescue needed');
+            return;
+          }
+          log('yt home tap rescue: ' + found.url.slice(0, 160));
+          location.href = found.url;
+        } catch (err) {
+          log('yt home tap: rescue failed ' + err);
+        }
       }, 800);
-    } catch (err) {}
+    } catch (err) {
+      log('yt home tap: handler error ' + err);
+    }
+  }
+  function down(x, y) { downX = x; downY = y; }
+  function moved(x, y) {
+    if (downX === null) return false;
+    var dx = x - downX, dy = y - downY;
+    return dx * dx + dy * dy > 144;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    down(e.clientX, e.clientY);
+  }, true);
+  document.addEventListener('touchstart', function (e) {
+    var t = e.changedTouches && e.changedTouches[0];
+    if (t) down(t.clientX, t.clientY);
+  }, true);
+  document.addEventListener('pointerup', function (e) {
+    if (!moved(e.clientX, e.clientY)) handle(e, 'pointerup');
+  }, true);
+  document.addEventListener('touchend', function (e) {
+    var t = e.changedTouches && e.changedTouches[0];
+    if (t && !moved(t.clientX, t.clientY)) handle(e, 'touchend');
+  }, true);
+  document.addEventListener('click', function (e) {
+    handle(e, 'click');
   }, true);
 })();
 ''';

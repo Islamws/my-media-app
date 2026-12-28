@@ -199,9 +199,9 @@ void main() {
     expect(ytHomeTapRescueJs.contains('__medioraHomeTap'), isTrue);
     expect(ytHomeTapRescueJs.contains('preventDefault'), isFalse);
     expect(ytHomeTapRescueJs.contains('stopPropagation'), isFalse);
-    expect(ytHomeTapRescueJs.contains('ytmusic-two-row-item-renderer'),
+    expect(ytHomeTapRescueJs.contains('YTMUSIC-TWO-ROW-ITEM-RENDERER'),
         isTrue);
-    expect(ytHomeTapRescueJs.contains('ytmusic-menu-renderer'), isTrue);
+    expect(ytHomeTapRescueJs.contains('YTMUSIC-MENU-RENDERER'), isTrue);
     expect(ytHomeTapRescueJs.contains('location.href !== before'), isTrue);
     expect(ytHomeTapRescueJs.contains('yt home tap rescue'), isTrue);
     final src = File('lib/yt_music_page.dart').readAsStringSync();
@@ -210,5 +210,40 @@ void main() {
     expect(src, contains('ytAdGuardJs'));
     expect(src, contains('_visibleJs'));
     expect(src, contains('ytResumeJs'));
+  });
+
+  test('home rescue sees taps the site never turns into clicks', () {
+    // Build 408 listened for click only and logged nothing on the
+    // device: shelf taps are handled by the site's gesture layer and
+    // may never become clicks, items may have no anchor (endpoint data
+    // only), and shadow DOM retargets event.target. All three are
+    // covered, and every stage logs so the report can tell them apart.
+    expect(ytHomeTapRescueJs.contains("'pointerup'"), isTrue);
+    expect(ytHomeTapRescueJs.contains("'touchend'"), isTrue);
+    expect(ytHomeTapRescueJs.contains('composedPath'), isTrue);
+    expect(ytHomeTapRescueJs.contains('watchEndpoint'), isTrue);
+    expect(ytHomeTapRescueJs.contains('browseEndpoint'), isTrue);
+    expect(ytHomeTapRescueJs.contains('shadowRoot'), isTrue);
+    expect(ytHomeTapRescueJs.contains('listener installed'), isTrue);
+    expect(ytHomeTapRescueJs.contains('yt home tap: seen'), isTrue);
+    expect(ytHomeTapRescueJs.contains('no link or endpoint'), isTrue);
+    // A scroll is not a tap, and a song already playing must not cancel
+    // the rescue (only a different song starting does).
+    expect(ytHomeTapRescueJs.contains('moved('), isTrue);
+    expect(ytHomeTapRescueJs.contains('src !== src0'), isTrue);
+    // Re-offered on SPA navigation and on return to the foreground.
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('onUrlChange'));
+    expect('ytHomeTapRescueJs'.allMatches(src).length,
+        greaterThanOrEqualTo(4));
+  });
+
+  test('glass injection cannot throw before the page has a head', () {
+    // The device report showed an uncaught appendChild TypeError at
+    // page start; the style host is null-checked and the retry interval
+    // is armed before the first attempt, so it cannot die with it.
+    expect(ytGlassJs.contains('if (!host) return'), isTrue);
+    expect(ytGlassJs.indexOf('setInterval(apply'),
+        lessThan(ytGlassJs.lastIndexOf('apply();')));
   });
 }
