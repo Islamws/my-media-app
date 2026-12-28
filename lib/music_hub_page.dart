@@ -53,7 +53,9 @@ class MusicHubPage extends StatefulWidget {
 }
 
 class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderStateMixin {
-  int _section = 0;
+  // Library left the row (it is the Music tab's job), so the hub opens on
+  // Radio. The section numbers stay as they were.
+  int _section = 1;
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 260),
@@ -85,7 +87,6 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    final scheme = Theme.of(context).colorScheme;
     // On the YouTube Music section the hub row hides entirely so the site
     // gets the full height; switching sections (and opening the real app)
     // lives in the floating pill panel there. Other sections keep the row.
@@ -111,7 +112,7 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 4),
                       children: [
-                        for (var i = 0; i < _sections.length; i++)
+                        for (var i = 1; i < _sections.length; i++)
                           Padding(
                             padding: const EdgeInsets.only(right: 8),
                             child: _HubChip(
@@ -124,11 +125,6 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                       ],
                     ),
                   ),
-                ),
-                IconButton(
-                  tooltip: tr('Open the YouTube Music app'),
-                  icon: Icon(Icons.open_in_new_rounded, size: 20, color: scheme.primary),
-                  onPressed: () => openYouTubeMusic(),
                 ),
               ],
             ),
@@ -151,7 +147,6 @@ class _MusicHubPageState extends State<MusicHubPage> with SingleTickerProviderSt
                     YtMusicWebView(
                       isActive: widget.isActive && _section == 3,
                       onSelectHubSection: _go,
-                      onOpenExternalApp: () => openYouTubeMusic(),
                     ),
                   ],
                 ),

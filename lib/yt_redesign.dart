@@ -642,7 +642,6 @@ Uri? ytSearchUrl(String query) {
 /// tab row is hidden on the YouTube Music section: (section index, label
 /// key, icon name). Index 3 is YouTube Music itself.
 const ytHubSections = <(int, String, String)>[
-  (0, 'yt.hubLibrary', 'library'),
   (1, 'yt.hubRadio', 'radio'),
   (2, 'yt.hubPodcasts', 'podcasts'),
   (3, 'yt.hubYouTube', 'youtube'),
