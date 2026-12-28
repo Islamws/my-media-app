@@ -77,6 +77,32 @@ if (!window.__allInOne) {
 }
 ''';
 
+/// Tells the app how far the page is scrolled, so Mediora's bottom bar can
+/// slide away and come back with the scroll as it does on the other tabs.
+const _scrollJs = '''
+(function () {
+  if (window.__medioraScroll) return;
+  window.__medioraScroll = true;
+  var last = -1, timer = null;
+  function send() {
+    timer = null;
+    var y = Math.max(window.scrollY || 0,
+        (document.scrollingElement && document.scrollingElement.scrollTop) || 0,
+        window.__medioraInnerY || 0);
+    if (Math.abs(y - last) < 2) return;
+    last = y;
+    try { AllInOne.postMessage(JSON.stringify({ sy: Math.round(y) })); } catch (e) {}
+  }
+  document.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (t && t !== document && t.scrollHeight > t.clientHeight + 40) {
+      window.__medioraInnerY = t.scrollTop;
+    }
+    if (!timer) timer = setTimeout(send, 80);
+  }, true);
+})();
+''';
+
 /// Play/Pause from the notification.
 const _toggleJs = '''
 (function () {
@@ -249,6 +275,11 @@ class YtMusicWebViewState extends State<YtMusicWebView>
       final j = jsonDecode(msg) as Map;
       // Diagnostics from injected scripts (e.g. a rescued home tap) are
       // not playback state and must never pause or resume anything.
+      final sy = j['sy'];
+      if (sy is num) {
+        _pageScrolled(sy.toDouble());
+        return;
+      }
       final log = j['log'];
       if (log is String) {
         DebugLog.add(log);
@@ -284,6 +315,28 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     _lastNote = note;
     _bg.invokeMethod('update', {'title': title, 'artist': artist, 'playing': playing})
         .catchError((_) => null);
+  }
+
+  DateTime _lastScroll = DateTime(2000);
+
+  /// The page's scroll, told to the app's shell the way a Flutter list would
+  /// tell it, so the bottom bar follows it here too.
+  void _pageScrolled(double y) {
+    if (!mounted || !widget.isActive) return;
+    final metrics = FixedScrollMetrics(
+      minScrollExtent: 0,
+      maxScrollExtent: double.infinity,
+      pixels: y,
+      viewportDimension: MediaQuery.sizeOf(context).height,
+      axisDirection: AxisDirection.down,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+    );
+    final now = DateTime.now();
+    if (now.difference(_lastScroll) > const Duration(milliseconds: 400)) {
+      ScrollStartNotification(metrics: metrics, context: context).dispatch(context);
+    }
+    _lastScroll = now;
+    ScrollUpdateNotification(metrics: metrics, context: context).dispatch(context);
   }
 
   /// Takes the site back to its home page.
@@ -322,6 +375,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
           c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
+          c.runJavaScript(_scrollJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
           if (mounted) setState(() => _everLoaded = true);
           _updateBack();
