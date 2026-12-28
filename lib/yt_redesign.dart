@@ -189,27 +189,157 @@ String ytRevealNavJs(int seconds) => '''
 })();
 ''';
 
-/// A YouTube link meant for the app (intent://… or vnd.youtube:…) as the
-/// same page on music.youtube.com, or null when it is anything else.
+/// A YouTube link meant for the app, as the same page on
+/// music.youtube.com, or null when it is anything else.
+///
+/// Home-page shelves hand a tap to the YouTube Music app far more often
+/// than search results do (which navigate inside the page), and the hand
+/// -off comes in more shapes than the first fix covered: intent:// with
+/// the real scheme in its fragment (scheme=youtubemusic, a bare
+/// watch?v=… body, or an S.browser_fallback_url), youtubemusic:// and
+/// youtube:// app links, and vnd.youtube[.music]: ids. Every shape that
+/// names a YouTube page is kept inside Mediora; anything else (market://,
+/// another host, a bare id with no page) stays refused.
 Uri? ytIntentToHttps(String url) {
-  final lower = url.toLowerCase();
-  if (lower.startsWith('intent://')) {
-    final hash = url.indexOf('#Intent');
-    final body = url.substring('intent://'.length, hash < 0 ? url.length : hash);
-    final u = Uri.tryParse('https://$body');
-    if (u == null || !(u.host.endsWith('youtube.com') || u.host == 'youtu.be')) return null;
+  final trimmed = url.trim();
+  final lower = trimmed.toLowerCase();
+
+  Uri? asMusic(Uri? u) {
+    if (u == null) return null;
     if (u.host == 'youtu.be') {
-      return Uri.https('music.youtube.com', '/watch', {'v': u.pathSegments.isEmpty ? '' : u.pathSegments.first});
+      final id = u.pathSegments.isEmpty ? '' : u.pathSegments.first;
+      if (id.isEmpty) return null;
+      return Uri.https('music.youtube.com', '/watch', {'v': id});
     }
-    return u.replace(host: 'music.youtube.com');
+    if (u.host == 'youtube.com' || u.host.endsWith('.youtube.com')) {
+      return u.replace(scheme: 'https', host: 'music.youtube.com');
+    }
+    return null;
   }
-  if (lower.startsWith('vnd.youtube:')) {
-    final id = url.substring('vnd.youtube:'.length).split(RegExp(r'[?&#/]')).firstWhere((p) => p.isNotEmpty, orElse: () => '');
-    if (id.isEmpty) return null;
-    return Uri.https('music.youtube.com', '/watch', {'v': id});
+
+  // A body like watch?v=… or browse/MPRE… is a page on the music site.
+  Uri? asPage(String body) {
+    final b = body.startsWith('/') ? body.substring(1) : body;
+    if (b.isEmpty) return null;
+    return asMusic(Uri.tryParse('https://music.youtube.com/$b'));
+  }
+
+  if (lower.startsWith('intent://')) {
+    final hash = trimmed.indexOf('#Intent');
+    final body = trimmed.substring(
+        'intent://'.length, hash < 0 ? trimmed.length : hash);
+    final fragment = hash < 0 ? '' : trimmed.substring(hash);
+    String? param(String key) {
+      for (final part in fragment.split(';')) {
+        if (part.startsWith('$key=')) {
+          return Uri.decodeComponent(part.substring(key.length + 1));
+        }
+      }
+      return null;
+    }
+
+    // The fallback is the exact page the site wanted opened.
+    final fallback = param('S.browser_fallback_url');
+    if (fallback != null) {
+      final kept = asMusic(Uri.tryParse(fallback));
+      if (kept != null) return kept;
+    }
+    final scheme = (param('scheme') ?? '').toLowerCase();
+    if (scheme == 'https' || scheme == 'http' ||
+        body.split('/').first.contains('.')) {
+      return asMusic(Uri.tryParse('https://$body'));
+    }
+    // scheme=youtubemusic (or no scheme) with a bare page body.
+    return asPage(body);
+  }
+
+  for (final prefix in [
+    'youtubemusic://',
+    'youtube://',
+    'vnd.youtube.music://',
+    'vnd.youtube://',
+  ]) {
+    if (lower.startsWith(prefix)) {
+      final rest = trimmed.substring(prefix.length);
+      if (rest.split('/').first.contains('.')) {
+        return asMusic(Uri.tryParse('https://$rest'));
+      }
+      return asPage(rest);
+    }
+  }
+
+  for (final prefix in ['vnd.youtube.music:', 'vnd.youtube:']) {
+    if (lower.startsWith(prefix)) {
+      final rest = trimmed.substring(prefix.length);
+      if (rest.contains('?') || rest.contains('/')) return asPage(rest);
+      final id = rest.split(RegExp(r'[?&#]')).first;
+      if (id.isEmpty) return null;
+      return Uri.https('music.youtube.com', '/watch', {'v': id});
+    }
+  }
+
+  if (lower.startsWith('http://')) {
+    return asMusic(Uri.tryParse(trimmed));
   }
   return null;
 }
+
+/// Last-resort rescue for a dead home-page tap. Search results navigate
+/// inside the page and play; home shelves sometimes swallow the tap
+/// entirely (the page scrolls, nothing else happens). This only watches:
+/// a tap on a home/browse item that the site has not acted on within
+/// 800 ms — same address, nothing playing — is followed by opening that
+/// item's own link directly, which is where the tap was headed anyway.
+/// Menu buttons, chips, the nav bar and the player bar are never touched,
+/// a newer tap cancels an older rescue, and every rescue is written to
+/// the report log so a still-dead home can be told apart from a rescued
+/// one. It does not intercept or preventDefault anything, so a working
+/// site behaves exactly as before.
+const ytHomeTapRescueJs = r'''
+(function () {
+  if (window.__medioraHomeTap) return;
+  window.__medioraHomeTap = true;
+  var tapToken = 0;
+  function log(m) {
+    try { AllInOne.postMessage(JSON.stringify({ log: m })); } catch (e) {}
+  }
+  document.addEventListener('click', function (e) {
+    try {
+      var p = location.pathname;
+      if (p !== '/' && p.indexOf('/browse') !== 0 && p !== '/explore' &&
+          p !== '/new_releases' && p !== '/charts' && p !== '/library') {
+        return;
+      }
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('ytmusic-menu-renderer, ytmusic-chip-cloud-chip-renderer,' +
+          'ytmusic-nav-bar, ytmusic-player-bar')) return;
+      var item = t.closest('ytmusic-two-row-item-renderer,' +
+          'ytmusic-responsive-list-item-renderer');
+      if (!item) return;
+      var a = t.closest('a[href]') || item.querySelector('a[href]');
+      if (!a || !a.href) {
+        log('yt home tap: item has no link');
+        return;
+      }
+      var href = a.href;
+      if (href.indexOf('https://music.youtube.com/') !== 0) return;
+      var before = location.href;
+      var mine = ++tapToken;
+      setTimeout(function () {
+        try {
+          if (mine !== tapToken) return;
+          if (location.href !== before) return;
+          var v = document.querySelector('video');
+          if (v && !v.paused) return;
+          log('yt home tap rescue: ' + href.slice(0, 160));
+          location.href = href;
+        } catch (err) {}
+      }, 800);
+    } catch (err) {}
+  }, true);
+})();
+''';
 
 /// The site's results page for [query], or null for an empty one.
 Uri? ytSearchUrl(String query) {

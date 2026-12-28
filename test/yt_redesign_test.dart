@@ -161,4 +161,54 @@ void main() {
     expect(ytIntentToHttps('intent://evil.example/x#Intent;end'), isNull);
     expect(ytIntentToHttps('market://details?id=x'), isNull);
   });
+
+  test('every app hand-off shape from the home shelves stays inside', () {
+    // intent:// whose real scheme lives in the fragment, bare page body.
+    expect(
+        ytIntentToHttps('intent://watch?v=abc&list=RD1#Intent;scheme=youtubemusic;package=com.google.android.apps.youtube.music;end')
+            .toString(),
+        'https://music.youtube.com/watch?v=abc&list=RD1');
+    // intent:// carrying the exact page as its browser fallback.
+    expect(
+        ytIntentToHttps('intent://watch?v=abc#Intent;scheme=youtubemusic;S.browser_fallback_url=https%3A%2F%2Fmusic.youtube.com%2Fwatch%3Fv%3Dabc%26list%3DRD9;end')
+            .toString(),
+        'https://music.youtube.com/watch?v=abc&list=RD9');
+    // App-scheme links, with a page or with a host.
+    expect(ytIntentToHttps('youtubemusic://watch?v=abc')!.queryParameters['v'],
+        'abc');
+    expect(
+        ytIntentToHttps('youtubemusic://music.youtube.com/browse/MPRE1')!.path,
+        '/browse/MPRE1');
+    expect(ytIntentToHttps('youtube://watch?v=abc')!.host,
+        'music.youtube.com');
+    expect(ytIntentToHttps('vnd.youtube.music:abc')!.queryParameters['v'],
+        'abc');
+    expect(ytIntentToHttps('vnd.youtube.music://watch?v=abc')!
+        .queryParameters['v'], 'abc');
+    expect(ytIntentToHttps('http://music.youtube.com/watch?v=abc')!.scheme,
+        'https');
+    // Look-alike hosts and other apps stay refused.
+    expect(ytIntentToHttps('intent://fakeyoutube.com/watch?v=abc#Intent;scheme=https;end'),
+        isNull);
+    expect(ytIntentToHttps('youtubemusic://evil.example/watch?v=abc'), isNull);
+  });
+
+  test('a dead home tap is rescued, a working one is left alone', () {
+    // Watches only: no interception that could break the site, menus and
+    // chips untouched, and only when the site did nothing with the tap.
+    expect(ytHomeTapRescueJs.contains('__medioraHomeTap'), isTrue);
+    expect(ytHomeTapRescueJs.contains('preventDefault'), isFalse);
+    expect(ytHomeTapRescueJs.contains('stopPropagation'), isFalse);
+    expect(ytHomeTapRescueJs.contains('ytmusic-two-row-item-renderer'),
+        isTrue);
+    expect(ytHomeTapRescueJs.contains('ytmusic-menu-renderer'), isTrue);
+    expect(ytHomeTapRescueJs.contains('location.href !== before'), isTrue);
+    expect(ytHomeTapRescueJs.contains('yt home tap rescue'), isTrue);
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('ytHomeTapRescueJs'));
+    // Ad guard and background playback are still injected as before.
+    expect(src, contains('ytAdGuardJs'));
+    expect(src, contains('_visibleJs'));
+    expect(src, contains('ytResumeJs'));
+  });
 }

@@ -245,6 +245,13 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     String state = msg, title = '', artist = '';
     try {
       final j = jsonDecode(msg) as Map;
+      // Diagnostics from injected scripts (e.g. a rescued home tap) are
+      // not playback state and must never pause or resume anything.
+      final log = j['log'];
+      if (log is String) {
+        DebugLog.add(log);
+        return;
+      }
       state = j['s'] as String? ?? '';
       title = j['t'] as String? ?? '';
       artist = j['a'] as String? ?? '';
@@ -302,6 +309,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
           c.runJavaScript(_visibleJs).catchError((_) {});
           c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
+          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           if (mounted) setState(() => _failed = false);
         },
         onPageFinished: (_) {
@@ -309,6 +317,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
           c.runJavaScript(ytAdGuardJs).catchError((_) {});
           c.runJavaScript(_hookJs).catchError((_) {});
           c.runJavaScript(ytGlassJs).catchError((_) {});
+          c.runJavaScript(ytHomeTapRescueJs).catchError((_) {});
           if (mounted) setState(() => _everLoaded = true);
           _updateBack();
         },
