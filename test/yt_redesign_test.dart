@@ -246,4 +246,33 @@ void main() {
     expect(ytGlassJs.indexOf('setInterval(apply'),
         lessThan(ytGlassJs.lastIndexOf('apply();')));
   });
+
+  test('home rescue logs raw taps and needs no known item tag', () {
+    // Build 410: listener installed on `/`, home tap still dead, and
+    // no 'seen' line — every early return was silent and only two
+    // item tags were recognised. Capture on window is the earliest a
+    // page script can see a tap; raw taps log their tag path; any
+    // element carrying an endpoint is a target; moved taps log too.
+    expect(ytHomeTapRescueJs.contains("window.addEventListener('pointerup'"),
+        isTrue);
+    expect(ytHomeTapRescueJs.contains("window.addEventListener('touchend'"),
+        isTrue);
+    expect(ytHomeTapRescueJs.contains("window.addEventListener('click'"),
+        isTrue);
+    expect(ytHomeTapRescueJs.contains('yt home tap: raw'), isTrue);
+    expect(ytHomeTapRescueJs.contains('no item in path'), isTrue);
+    expect(ytHomeTapRescueJs.contains('ignored moved'), isTrue);
+    expect(ytHomeTapRescueJs.contains('path-endpoint'), isTrue);
+    expect(ytHomeTapRescueJs.contains('preventDefault'), isFalse);
+    expect(ytHomeTapRescueJs.contains('stopPropagation'), isFalse);
+    // Flutter-side tap logging distinguishes an overlay absorbing the
+    // tap from the page swallowing it; it claims no gesture itself.
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('yt flutter tap at'));
+    expect(src, contains('HitTestBehavior.translucent'));
+    expect(src, contains('EagerGestureRecognizer'));
+    // Ad guard and background playback stay injected.
+    expect(src, contains('ytAdGuardJs'));
+    expect(src, contains('ytResumeJs'));
+  });
 }
