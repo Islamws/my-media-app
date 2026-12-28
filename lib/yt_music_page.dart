@@ -729,22 +729,16 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     );
   }
 
-  /// The page as a real Android view (hybrid composition) on Android. Drawn
-  /// the default way, the page received every tap but placed it wrong: the
-  /// report showed taps landing on bare <html> where a song was drawn.
+  /// The page, drawn the default way (not hybrid composition). Shown as a
+  /// real Android view, the WebView learnt when the app left the screen and
+  /// stopped the song until he came back, which is the background and
+  /// screen-off playback this section exists for. Home taps that the phone's
+  /// WebView cannot place are found by their box in [ytHomeTapRescueJs].
   Widget _webView(WebViewController web) {
-    const touches = {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)};
-    final android = web.platform;
-    if (android is AndroidWebViewController) {
-      return WebViewWidget.fromPlatformCreationParams(
-        params: AndroidWebViewWidgetCreationParams(
-          controller: android,
-          gestureRecognizers: touches,
-          displayWithHybridComposition: true,
-        ),
-      );
-    }
-    return WebViewWidget(controller: web, gestureRecognizers: touches);
+    return WebViewWidget(
+      controller: web,
+      gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+    );
   }
 
   Widget _webArea(WebViewController web) {
