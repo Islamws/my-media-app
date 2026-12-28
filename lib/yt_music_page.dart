@@ -320,9 +320,15 @@ class YtMusicWebViewState extends State<YtMusicWebView>
         // even though the radio player is allowed to reach it. Links that
         // want another app (intent://, market://...) are ignored; the site
         // works fine without them.
-        onNavigationRequest: (r) => r.url.toLowerCase().startsWith('https://')
-            ? NavigationDecision.navigate
-            : NavigationDecision.prevent,
+        onNavigationRequest: (r) {
+          if (r.url.toLowerCase().startsWith('https://')) return NavigationDecision.navigate;
+          // On a phone the site may hand a tap on a song to the YouTube Music
+          // app (intent://music.youtube.com/watch?v=…). Play it here instead.
+          final here = ytIntentToHttps(r.url);
+          DebugLog.add('yt music: ${here == null ? 'blocked' : 'kept inside'} ${r.url.length > 160 ? r.url.substring(0, 160) : r.url}');
+          if (here != null) c.loadRequest(here);
+          return NavigationDecision.prevent;
+        },
       ))
       ..loadRequest(Uri.parse(_home));
     // The page's own errors go to the report log, so a page that stops

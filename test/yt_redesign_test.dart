@@ -152,4 +152,13 @@ void main() {
     expect(src, contains("prop('visibilityState', 'visible')"));
     expect(src, contains('setMediaPlaybackRequiresUserGesture(false)'));
   });
+
+  test('a song handed to the YouTube Music app plays here instead', () {
+    expect(ytIntentToHttps('intent://music.youtube.com/watch?v=abc&list=RD1#Intent;scheme=https;package=com.google.android.apps.youtube.music;end').toString(),
+        'https://music.youtube.com/watch?v=abc&list=RD1');
+    expect(ytIntentToHttps('intent://www.youtube.com/watch?v=xyz#Intent;end')!.host, 'music.youtube.com');
+    expect(ytIntentToHttps('vnd.youtube:xyz')!.queryParameters['v'], 'xyz');
+    expect(ytIntentToHttps('intent://evil.example/x#Intent;end'), isNull);
+    expect(ytIntentToHttps('market://details?id=x'), isNull);
+  });
 }

@@ -189,6 +189,28 @@ String ytRevealNavJs(int seconds) => '''
 })();
 ''';
 
+/// A YouTube link meant for the app (intent://… or vnd.youtube:…) as the
+/// same page on music.youtube.com, or null when it is anything else.
+Uri? ytIntentToHttps(String url) {
+  final lower = url.toLowerCase();
+  if (lower.startsWith('intent://')) {
+    final hash = url.indexOf('#Intent');
+    final body = url.substring('intent://'.length, hash < 0 ? url.length : hash);
+    final u = Uri.tryParse('https://$body');
+    if (u == null || !(u.host.endsWith('youtube.com') || u.host == 'youtu.be')) return null;
+    if (u.host == 'youtu.be') {
+      return Uri.https('music.youtube.com', '/watch', {'v': u.pathSegments.isEmpty ? '' : u.pathSegments.first});
+    }
+    return u.replace(host: 'music.youtube.com');
+  }
+  if (lower.startsWith('vnd.youtube:')) {
+    final id = url.substring('vnd.youtube:'.length).split(RegExp(r'[?&#/]')).firstWhere((p) => p.isNotEmpty, orElse: () => '');
+    if (id.isEmpty) return null;
+    return Uri.https('music.youtube.com', '/watch', {'v': id});
+  }
+  return null;
+}
+
 /// The site's results page for [query], or null for an empty one.
 Uri? ytSearchUrl(String query) {
   final q = query.trim();
