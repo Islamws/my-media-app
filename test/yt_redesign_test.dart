@@ -125,8 +125,8 @@ void main() {
       expect(ytResumeJs.contains('#play-pause-button'), isTrue);
     });
 
-    test('hub sections cover Library, Radio, Podcasts, YouTube', () {
-      expect(ytHubSections.map((e) => e.$1), [0, 1, 2, 3]);
+    test('hub sections cover Radio, Podcasts, YouTube (Library left the hub)', () {
+      expect(ytHubSections.map((e) => e.$1), [1, 2, 3]);
     });
 
     test('JS embeds the CSS as a valid quoted literal', () {

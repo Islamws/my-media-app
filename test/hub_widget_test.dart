@@ -27,13 +27,15 @@ void main() {
     );
   });
 
-  testWidgets('the hub shows its four sections and each one opens',
+  testWidgets('the hub shows its sections without Library and each one opens',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold(body: MusicHubPage(isActive: true))));
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Library'), findsOneWidget);
+    expect(find.text('Library'), findsNothing);
+    expect(find.byIcon(Icons.open_in_new_rounded), findsNothing);
     expect(find.text('Radio'), findsOneWidget);
+    expect(find.text('Search stations'), findsOneWidget, reason: 'it opens on Radio');
     expect(find.text('Podcasts'), findsOneWidget);
     expect(find.text('YouTube'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -52,10 +54,5 @@ void main() {
 
     // The YouTube section is the web view, which has no platform
     // implementation in a test run, so it is not opened here.
-
-    await tester.tap(find.text('Library'));
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.takeException(), isNull);
-    expect(find.text('Search your songs'), findsOneWidget);
   });
 }
