@@ -401,6 +401,8 @@ class MainActivity : AudioServiceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private var musicEq: android.media.audiofx.Equalizer? = null
     private var eqSession = 0
+    private var musicLevel: android.media.audiofx.AudioEffect? = null
+    private var levelSession = 0
     private var pdf: PdfRenderer? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -542,7 +544,10 @@ class MainActivity : AudioServiceActivity() {
     }
 
     override fun onDestroy() {
-        worker.execute { musicEq?.release(); musicEq = null; eqSession = 0 }
+        worker.execute {
+            musicEq?.release(); musicEq = null; eqSession = 0
+            musicLevel?.release(); musicLevel = null; levelSession = 0
+        }
         mediaWorker.shutdown()
         try { volumeReceiver?.let { unregisterReceiver(it) } } catch (_: Exception) {}
         volumeReceiver = null
@@ -1019,6 +1024,32 @@ __OPEN_WITH_MIMES__
                             val eq = musicEq ?: throw IllegalStateException("No audio session")
                             check(eq.setEnabled(call.argument<Boolean>("enabled") == true) == 0)
                             true
+                        }
+                        // Even volume: one compressor band over the whole range,
+                        // lifted afterwards, with a limiter on top so nothing clips.
+                        "level" -> {
+                            val session = call.argument<Int>("session") ?: 0
+                            val on = call.argument<Boolean>("on") == true
+                            if (!on || session != levelSession) {
+                                musicLevel?.release()
+                                musicLevel = null
+                                levelSession = 0
+                            }
+                            if (on && session > 0 && musicLevel == null &&
+                                android.os.Build.VERSION.SDK_INT >= 28) {
+                                val config = android.media.audiofx.DynamicsProcessing.Config.Builder(
+                                    android.media.audiofx.DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                                    2, false, 0, true, 1, false, 0, true).build()
+                                val dp = android.media.audiofx.DynamicsProcessing(0, session, config)
+                                dp.setMbcBandAllChannelsTo(0, android.media.audiofx.DynamicsProcessing.MbcBand(
+                                    true, 20000f, 15f, 400f, 3.5f, -30f, 8f, -90f, 1f, 0f, 9f))
+                                dp.setLimiterAllChannelsTo(android.media.audiofx.DynamicsProcessing.Limiter(
+                                    true, true, 0, 1f, 80f, 10f, -1.5f, 0f))
+                                dp.setEnabled(true)
+                                musicLevel = dp
+                                levelSession = session
+                            }
+                            on && musicLevel != null
                         }
                         "gain" -> {
                             val eq = musicEq ?: throw IllegalStateException("No audio session")

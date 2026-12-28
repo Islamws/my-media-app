@@ -38,6 +38,7 @@ import 'startup.dart';
 import 'frame_watch.dart';
 import 'recent_media.dart';
 import 'music_equalizer.dart' show startMusicEqualizer;
+import 'music_sound.dart' show startMusicSound;
 import 'glass_sheet.dart';
 import 'app_strings.dart';
 import 'app_language.dart';
@@ -209,6 +210,7 @@ void _afterFirstFrame({required bool audioReady}) {
     }
     try {
       startMusicEqualizer();
+      startMusicSound();
     } catch (e) {
       ErrorLog.add('Could not start the equaliser: $e');
     }

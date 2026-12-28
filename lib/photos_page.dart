@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:exif/exif.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'tab_home.dart';
 import 'storage_roots.dart';
 import 'package:flutter/material.dart';
@@ -2072,6 +2073,21 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
   int? _w, _h;
   Map<String, String> _exif = {};
   bool _loading = true;
+  double? _lat, _lon;
+
+  /// Shows where the photo was taken in the phone's map app, or in Google
+  /// Maps on the web when no map app takes it.
+  Future<void> _openMap() async {
+    final lat = _lat, lon = _lon;
+    if (lat == null || lon == null) return;
+    final opened = await launchUrl(Uri.parse(photoMapUri(lat, lon)),
+            mode: LaunchMode.externalApplication)
+        .catchError((_) => false);
+    if (opened) return;
+    await launchUrl(Uri.parse(photoMapWebUrl(lat, lon)),
+            mode: LaunchMode.externalApplication)
+        .catchError((_) => false);
+  }
 
   @override
   void initState() {
@@ -2118,6 +2134,8 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
       final lat = _gps(tags['GPS GPSLatitude'], t('GPS GPSLatitudeRef'));
       final lon = _gps(tags['GPS GPSLongitude'], t('GPS GPSLongitudeRef'));
       if (lat != null && lon != null) {
+        _lat = lat;
+        _lon = lon;
         out['Location'] = '${lat.toStringAsFixed(5)}, ${lon.toStringAsFixed(5)}';
       }
       _exif = out;
@@ -2202,6 +2220,15 @@ class _PhotoDetailsState extends State<_PhotoDetails> {
             _row(tr('Modified'), _fmtDate(p.modified)),
             for (final e in _exif.entries)
               _row(e.key, e.value, copy: e.key == 'Location'),
+            if (_lat != null && _lon != null)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(tr('Show on map')),
+                  onPressed: _openMap,
+                ),
+              ),
             if (_loading)
               const Padding(
                 padding: EdgeInsets.all(12),
@@ -2531,5 +2558,12 @@ class _FileThumb extends StatelessWidget {
   }
 }
 
+/// The address that opens a map app at a photo's place.
+String photoMapUri(double lat, double lon) {
+  final at = '${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}';
+  return 'geo:$at?q=$at';
+}
 
-
+/// The same place in Google Maps on the web.
+String photoMapWebUrl(double lat, double lon) =>
+    'https://www.google.com/maps/search/?api=1&query=${lat.toStringAsFixed(6)},${lon.toStringAsFixed(6)}';

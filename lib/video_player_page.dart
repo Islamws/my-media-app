@@ -14,6 +14,7 @@ import 'video_bookmarks.dart';
 import 'activity_profile.dart';
 import 'diagnostics.dart';
 import 'glass_sheet.dart';
+import 'delete_flow.dart' show binPaths;
 import 'app_language.dart' show tr;
 import 'video_extras.dart';
 
@@ -146,7 +147,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
           _vp.play();
           return;
         }
-        _next();
+        _afterEnd();
       }
     }));
     _subs.add(_vp.stream.error.listen((e) {
@@ -411,6 +412,65 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   }
 
   void _next() => _openAt(_index + 1);
+
+  /// The end of a video: on to the next one, stay, or offer to delete it.
+  Future<void> _afterEnd() async {
+    switch (VideoPrefs.end) {
+      case VideoEnd.next:
+        _next();
+      case VideoEnd.stop:
+        setState(() {
+          _showControls = true;
+          _hideTimer?.cancel();
+        });
+      case VideoEnd.askDelete:
+        final path = widget.paths[_index];
+        if (!File(path).existsSync()) {
+          _next();
+          return;
+        }
+        final yes = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(tr('Delete this video?')),
+            content: Text('${baseName(path)}\n\n${tr('It goes to the Recycle Bin, where it can be brought back.')}'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(tr('Keep'))),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(tr('Delete'))),
+            ],
+          ),
+        );
+        if (!mounted) return;
+        if (yes == true) {
+          await binPaths(context, [path]);
+          if (!mounted) return;
+        }
+        if (_index + 1 < widget.paths.length) {
+          _next();
+        } else if (yes == true) {
+          Navigator.of(context).maybePop();
+        }
+    }
+  }
+
+  void _pickEnd() {
+    final labels = {
+      VideoEnd.next: tr('Play the next video'),
+      VideoEnd.stop: tr('Stop'),
+      VideoEnd.askDelete: tr('Ask to delete it'),
+    };
+    _openSheet(
+      'When a video ends',
+      [
+        for (final e in VideoEnd.values)
+          _Opt(e.name, labels[e]!, () {
+            setState(() => VideoPrefs.end = e);
+            VideoPrefs.save();
+          }),
+      ],
+      VideoPrefs.end.name,
+    );
+  }
   void _prev() => _openAt(_index - 1);
 
   void _savePosition() {
@@ -1199,6 +1259,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             _toggleRepeat();
           case 'decoder':
             _pickDecoder();
+          case 'end':
+            _pickEnd();
           case 'frame':
             _saveFrame();
           case 'fit':
@@ -1260,6 +1322,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     : Icons.repeat_rounded),
                 title: Text(tr('Repeat this video')),
                 trailing: VideoPrefs.repeat ? const Icon(Icons.check) : null)),
+        PopupMenuItem(
+            value: 'end',
+            child: ListTile(
+                leading: const Icon(Icons.last_page_rounded),
+                title: Text(tr('When a video ends')))),
         PopupMenuItem(
             value: 'decoder',
             child: ListTile(
