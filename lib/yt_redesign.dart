@@ -488,7 +488,11 @@ const ytHomeTapRescueJs = r'''
       var nowRaw = Date.now();
       if (onHome() && nowRaw - lastRaw > 900) {
         lastRaw = nowRaw;
-        log('yt home tap: raw ' + kind + ' on ' + pathTags(path));
+        var pt = (e.changedTouches && e.changedTouches[0]) || e;
+        log('yt home tap: raw ' + kind + ' on ' + pathTags(path) +
+            ' at ' + Math.round(pt.clientX) + ',' + Math.round(pt.clientY) +
+            ' in ' + window.innerWidth + 'x' + window.innerHeight +
+            ' dpr ' + window.devicePixelRatio);
       }
       if (!onHome()) return;
       var found = targetOf(path);
