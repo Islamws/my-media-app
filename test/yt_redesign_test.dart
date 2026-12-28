@@ -275,4 +275,10 @@ void main() {
     expect(src, contains('ytAdGuardJs'));
     expect(src, contains('ytResumeJs'));
   });
+
+  test('the page is a real Android view, so taps land where they are drawn', () {
+    final src = File('lib/yt_music_page.dart').readAsStringSync();
+    expect(src, contains('displayWithHybridComposition: true'));
+    expect(ytHomeTapRescueJs, contains('window.devicePixelRatio'));
+  });
 }

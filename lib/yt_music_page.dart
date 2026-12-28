@@ -729,6 +729,24 @@ class YtMusicWebViewState extends State<YtMusicWebView>
     );
   }
 
+  /// The page as a real Android view (hybrid composition) on Android. Drawn
+  /// the default way, the page received every tap but placed it wrong: the
+  /// report showed taps landing on bare <html> where a song was drawn.
+  Widget _webView(WebViewController web) {
+    const touches = {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)};
+    final android = web.platform;
+    if (android is AndroidWebViewController) {
+      return WebViewWidget.fromPlatformCreationParams(
+        params: AndroidWebViewWidgetCreationParams(
+          controller: android,
+          gestureRecognizers: touches,
+          displayWithHybridComposition: true,
+        ),
+      );
+    }
+    return WebViewWidget(controller: web, gestureRecognizers: touches);
+  }
+
   Widget _webArea(WebViewController web) {
     return Stack(
       children: [
@@ -752,10 +770,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
                   '${e.localPosition.dx.round()},'
                   '${e.localPosition.dy.round()}');
             },
-            child: WebViewWidget(
-              controller: web,
-              gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
-            ),
+            child: _webView(web),
           ),
         ),
         if (_progress < 100)
