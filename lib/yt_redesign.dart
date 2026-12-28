@@ -312,6 +312,23 @@ Uri? ytIntentToHttps(String url) {
 ///  - logs every stage to the report (listener installed, tap seen,
 ///    target found or not, site acted, rescue navigated) so a still-dead
 ///    home is diagnosable from the log alone.
+///
+/// Build 410 still logged no tap at all on the device, with the
+/// listener installed on `/`. The Flutter stack has no full-screen
+/// overlay over the site when the pill is closed (and search taps work
+/// in the same stack), so the remaining suspects are inside the page:
+/// the handler's own silent early returns (an item tag this script
+/// does not know, a tap classified as a scroll, a skip tag in the
+/// path) or a site layer swallowing the tap before it becomes a
+/// click. This version therefore also:
+///  - listens in the capture phase on `window`, the earliest point a
+///    page script can see a tap, before any site handler can stop it,
+///  - logs every raw tap on the home page with the tag path it landed
+///    on, including the ones it then ignores and why, so no exit is
+///    silent any more,
+///  - does not require a known item tag: any element under the finger
+///    (up to the shelf boundary) whose data carries a watch/browse
+///    endpoint is a target, whatever YouTube named it this month.
 /// It only watches — no preventDefault/stopPropagation — and acts only
 /// when the site has done nothing within 800 ms: same address and the
 /// same media source as before the tap (a song already playing no
@@ -323,7 +340,7 @@ const ytHomeTapRescueJs = r'''
   if (window.__medioraHomeTap) return;
   window.__medioraHomeTap = true;
   var tapToken = 0;
-  var downX = null, downY = null, lastSeen = 0, lastKey = '';
+  var downX = null, downY = null, lastSeen = 0, lastKey = '', lastRaw = 0;
   function log(m) {
     try { AllInOne.postMessage(JSON.stringify({ log: m })); } catch (e) {}
   }
@@ -390,6 +407,15 @@ const ytHomeTapRescueJs = r'''
     } catch (e) {}
     return null;
   }
+  function endpointOf(el) {
+    var bags = [el.data, el.__data && el.__data.data,
+        el.navigationEndpoint, el.endpoint, el.item];
+    for (var j = 0; j < bags.length; j++) {
+      var hit = endpointIn(bags[j], 0, []);
+      if (hit) return hit;
+    }
+    return null;
+  }
   function targetOf(path) {
     var item = null;
     for (var i = 0; i < path.length; i++) {
@@ -404,7 +430,23 @@ const ytHomeTapRescueJs = r'''
            el.href.indexOf('/playlist') !== -1)) {
         return { url: el.href, via: 'anchor' };
       }
+      // A shelf/section container is the boundary: its own data holds
+      // the whole shelf, and reading an endpoint out of it could play
+      // the first song for a tap on the shelf header.
+      if (ITEM_TAGS[tag] === 0 || tag === 'YTMUSIC-APP' ||
+          tag === 'YTMUSIC-APP-LAYOUT' ||
+          tag === 'YTMUSIC-BROWSE-RESPONSE' || tag === 'BODY' ||
+          tag === 'HTML') break;
       if (ITEM_TAGS[tag] === 1 && !item) item = el;
+      // Whatever YouTube named the item this month: if the element
+      // under the finger carries a watch/browse endpoint in its data,
+      // it is the target even if its tag is not in ITEM_TAGS.
+      if (!item && (tag.indexOf('YTMUSIC-') === 0 ||
+          tag.indexOf('YT-') === 0)) {
+        var hit = endpointOf(el);
+        if (hit) return { url: hit, via: 'path-endpoint:' +
+            tag.toLowerCase() };
+      }
       if (item && el === item) break;
     }
     if (!item) return null;
@@ -421,25 +463,45 @@ const ytHomeTapRescueJs = r'''
       }
     } catch (e) {}
     // Endpoint in the element's own data.
-    var bags = [item.data, item.__data && item.__data.data,
-        item.navigationEndpoint, item.endpoint, item.item];
-    for (var j = 0; j < bags.length; j++) {
-      var hit = endpointIn(bags[j], 0, []);
-      if (hit) return { url: hit, via: 'endpoint' };
-    }
+    var hit2 = endpointOf(item);
+    if (hit2) return { url: hit2, via: 'endpoint' };
     return { item: item.tagName.toLowerCase(), url: null };
+  }
+  function pathTags(path) {
+    var tags = [];
+    for (var i = 0; i < path.length && tags.length < 8; i++) {
+      var el = path[i];
+      if (el && el.tagName) tags.push(el.tagName.toLowerCase());
+    }
+    return tags.join('>');
   }
   function handle(e, kind) {
     try {
-      if (!onHome()) return;
       var path = (e.composedPath && e.composedPath()) || [];
       if (!path.length && e.target) {
         var n = e.target;
         while (n) { path.push(n); n = n.parentElement || n.host; }
       }
+      // Every raw tap on the home page is logged with where it landed,
+      // even one this script then ignores: build 410's silence could
+      // not tell a swallowed tap from a misclassified one.
+      var nowRaw = Date.now();
+      if (onHome() && nowRaw - lastRaw > 900) {
+        lastRaw = nowRaw;
+        log('yt home tap: raw ' + kind + ' on ' + pathTags(path));
+      }
+      if (!onHome()) return;
       var found = targetOf(path);
-      if (!found) return;
-      if (found.skip) return;
+      if (!found) {
+        log('yt home tap: seen ' + kind + ' but no item in path ' +
+            pathTags(path));
+        return;
+      }
+      if (found.skip) {
+        log('yt home tap: seen ' + kind + ' on skipped ' +
+            found.skip.toLowerCase());
+        return;
+      }
       var key = (found.url || found.item || '') + '|' + location.href;
       var now = Date.now();
       // pointerup + touchend + click can all fire for one tap.
@@ -485,21 +547,32 @@ const ytHomeTapRescueJs = r'''
     var dx = x - downX, dy = y - downY;
     return dx * dx + dy * dy > 144;
   }
-  document.addEventListener('pointerdown', function (e) {
+  // Capture phase on window: the earliest a page script can see the
+  // tap, before the site's own handlers can stop it travelling.
+  window.addEventListener('pointerdown', function (e) {
     down(e.clientX, e.clientY);
   }, true);
-  document.addEventListener('touchstart', function (e) {
+  window.addEventListener('touchstart', function (e) {
     var t = e.changedTouches && e.changedTouches[0];
     if (t) down(t.clientX, t.clientY);
   }, true);
-  document.addEventListener('pointerup', function (e) {
-    if (!moved(e.clientX, e.clientY)) handle(e, 'pointerup');
+  window.addEventListener('pointerup', function (e) {
+    if (moved(e.clientX, e.clientY)) {
+      if (onHome()) log('yt home tap: ignored moved pointerup');
+      return;
+    }
+    handle(e, 'pointerup');
   }, true);
-  document.addEventListener('touchend', function (e) {
+  window.addEventListener('touchend', function (e) {
     var t = e.changedTouches && e.changedTouches[0];
-    if (t && !moved(t.clientX, t.clientY)) handle(e, 'touchend');
+    if (!t) return;
+    if (moved(t.clientX, t.clientY)) {
+      if (onHome()) log('yt home tap: ignored moved touchend');
+      return;
+    }
+    handle(e, 'touchend');
   }, true);
-  document.addEventListener('click', function (e) {
+  window.addEventListener('click', function (e) {
     handle(e, 'click');
   }, true);
 })();

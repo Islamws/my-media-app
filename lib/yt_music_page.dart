@@ -149,6 +149,7 @@ class YtMusicWebViewState extends State<YtMusicWebView>
   // starting): a pause that follows is theirs, not the site enforcing
   // its background rules, and must not be auto-resumed.
   bool _userPaused = false;
+  Offset? _tapDown;
   Timer? _bgWatch;
 
   @override
@@ -735,9 +736,26 @@ class YtMusicWebViewState extends State<YtMusicWebView>
         // got the touches nothing else in the app claimed, and a tap on a
         // song in the home page's sideways rows never reached it.
         Positioned.fill(
-          child: WebViewWidget(
-            controller: web,
-            gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+          // Diagnostic only: a translucent Listener claims no gesture,
+          // it just notes taps Flutter itself sees over the page, so
+          // the report can tell a tap absorbed above the WebView from
+          // one the page received and swallowed. The page still gets
+          // every touch first (EagerGestureRecognizer below).
+          child: Listener(
+            behavior: HitTestBehavior.translucent,
+            onPointerDown: (e) => _tapDown = e.localPosition,
+            onPointerUp: (e) {
+              final d = _tapDown;
+              _tapDown = null;
+              if (d == null || (e.localPosition - d).distance > 24) return;
+              DebugLog.add('yt flutter tap at '
+                  '${e.localPosition.dx.round()},'
+                  '${e.localPosition.dy.round()}');
+            },
+            child: WebViewWidget(
+              controller: web,
+              gestureRecognizers: const {Factory<OneSequenceGestureRecognizer>(EagerGestureRecognizer.new)},
+            ),
           ),
         ),
         if (_progress < 100)
