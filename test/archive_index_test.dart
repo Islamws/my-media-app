@@ -60,7 +60,7 @@ void main() {
       add('folder/photo.jpg', 'not really a photo');
       add('../escape.txt', 'should never be written outside');
       final out = File('${dir.path}/test.zip');
-      out.writeAsBytesSync(ZipEncoder().encode(archive)!);
+      out.writeAsBytesSync(ZipEncoder().encode(archive));
       zipPath = out.path;
     });
     tearDown(() => dir.deleteSync(recursive: true));
@@ -106,7 +106,7 @@ void main() {
         archive.addFile(ArchiveFile(name, bytes.length, bytes));
       }
       final tar = TarEncoder().encode(archive);
-      final gz = GZipEncoder().encode(tar)!;
+      final gz = GZipEncoder().encode(tar);
       final path = '${dir.path}/bundle.tar.gz';
       File(path).writeAsBytesSync(gz);
 
