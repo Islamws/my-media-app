@@ -34,6 +34,7 @@ import 'trash.dart';
 import 'collage_page.dart';
 import 'album_grid.dart';
 import 'glass_sheet.dart';
+import 'photo_compress_sheet.dart';
 import 'photo_editor_page.dart';
 import 'global_search_page.dart';
 import 'peek.dart';
@@ -1317,10 +1318,21 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
       SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
       SelAction(Icons.delete_outline, 'Delete', _deleteSelected, danger: true),
       SelAction(Icons.picture_as_pdf_outlined, 'PDF', () => _pdfSelected(folder)),
+      SelAction(Icons.compress, 'Compress', _compressSelected),
       SelAction(Icons.visibility_off_outlined, 'Hide', _hideSelected),
       if (_selected.length == 1)
         SelAction(Icons.drive_file_rename_outline, 'Rename', () => _renamePhoto(_selected.first)),
     ];
+  }
+
+  /// Makes smaller copies of everything selected, next to the originals.
+  Future<void> _compressSelected() async {
+    final list = _selected.toList();
+    if (list.isEmpty) return;
+    await startPhotoCompress(context, list, onDone: () {
+      if (mounted) setState(() {});
+    });
+    if (mounted && _selected.isNotEmpty) setState(_leaveSelection);
   }
 
   /// PDF pages follow the order the photos have on screen.

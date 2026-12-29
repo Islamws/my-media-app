@@ -1241,6 +1241,14 @@ __OPEN_WITH_MIMES__
                         extractArchive(call.argument<String>("path")!!, call.argument<String>("out")!!,
                             call.argument<String>("password"), call.argument<Number>("maxBytes")?.toLong())
                     }
+                    "list" -> background(result) {
+                        listArchive(call.argument<String>("path")!!, call.argument<String>("password"))
+                    }
+                    "extractOne" -> background(result) {
+                        extractArchive(call.argument<String>("path")!!, call.argument<String>("out")!!,
+                            call.argument<String>("password"), call.argument<Number>("maxBytes")?.toLong(),
+                            call.argument<String>("entry"))
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -1379,7 +1387,35 @@ __OPEN_WITH_MIMES__
 
     /// Extracts a rar / 7z archive with 7-Zip. Returns "ok", "password",
     /// "wrongpassword" or an error message.
-    private fun extractArchive(path: String, outDir: String, password: String?, maxBytes: Long?): String {
+    /// The entries of a rar / 7z archive, so one can be picked without
+    /// unpacking the whole thing.
+    private fun listArchive(path: String, password: String?): List<Map<String, Any?>> {
+        val raf = RandomAccessFile(path, "r")
+        var archive: IInArchive? = null
+        try {
+            val input = RandomAccessFileInStream(raf)
+            archive = try {
+                if (password != null) SevenZip.openInArchive(null, input, password)
+                else SevenZip.openInArchive(null, input)
+            } catch (e: Throwable) {
+                throw IllegalStateException(if (password == null) "password" else "wrongpassword")
+            }
+            val a = archive!!
+            val out = ArrayList<Map<String, Any?>>()
+            for (i in 0 until a.numberOfItems) {
+                val name = (a.getProperty(i, PropID.PATH) as? String)?.replace('\\', '/') ?: continue
+                val folder = a.getProperty(i, PropID.IS_FOLDER) == true
+                val size = (a.getProperty(i, PropID.SIZE) as? Number)?.toLong() ?: 0L
+                out.add(mapOf("name" to name, "size" to size, "folder" to folder))
+            }
+            return out
+        } finally {
+            try { archive?.close() } catch (e: Throwable) { }
+            try { raf.close() } catch (e: Throwable) { }
+        }
+    }
+
+    private fun extractArchive(path: String, outDir: String, password: String?, maxBytes: Long?, only: String? = null): String {
         val out = File(outDir)
         out.mkdirs()
         val root = out.canonicalPath + File.separator
@@ -1403,8 +1439,19 @@ __OPEN_WITH_MIMES__
             }
             if (maxBytes != null && count > 100_000) return "Archive has too many entries"
             val cb = Extract(a, out, root, password, maxBytes)
+            val which = if (only == null) {
+                IntArray(count) { it }
+            } else {
+                var found = -1
+                for (i in 0 until count) {
+                    val name = (a.getProperty(i, PropID.PATH) as? String)?.replace('\\', '/')
+                    if (name == only) { found = i; break }
+                }
+                if (found < 0) return "No such file in the archive"
+                intArrayOf(found)
+            }
             try {
-                a.extract(IntArray(count) { it }, false, cb)
+                a.extract(which, false, cb)
             } finally {
                 cb.close()
             }

@@ -226,6 +226,12 @@ jobs:
         run: flutter test test/music_menu_test.dart
       - name: Video menu
         run: flutter test test/video_menu_test.dart
+      - name: Photos compress in a batch
+        run: flutter test test/photo_compress_test.dart
+      - name: Inside an archive
+        run: flutter test test/archive_index_test.dart
+      - name: The way into both
+        run: flutter test test/photo_batch_archive_entry_test.dart
       - name: Editor zoom
         run: flutter test test/editor_zoom_test.dart
       - name: Photo viewer scrolling

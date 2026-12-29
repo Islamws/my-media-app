@@ -17,6 +17,7 @@ import 'share_sheet.dart';
 import 'about_page.dart';
 import 'package:path_provider/path_provider.dart';
 import 'apps_page.dart';
+import 'archive_page.dart';
 import 'archive_ops.dart';
 import 'converter.dart' show sourceTypeOf;
 import 'converter_page.dart';
@@ -996,6 +997,9 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                   ..add(e.path);
                 _copyOrCut(true);
               }),
+              if (!e.isDir && canExtract(e.path))
+                item(Icons.folder_open, 'Browse',
+                    () => ArchivePage.open(context, e.path)),
               if (!e.isDir && canExtract(e.path))
                 item(Icons.unarchive_outlined, 'Extract', () => _extract(e.path)),
               item(Icons.folder_zip_outlined, 'ZIP', () => _compress([e.path])),

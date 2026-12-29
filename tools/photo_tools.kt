@@ -78,6 +78,13 @@ class PhotoTools(private val activity: Activity, private val channel: MethodChan
                 jpeg(call.argument<String>("in")!!, call.argument<String>("out")!!,
                     call.argument<Int>("quality") ?: 92)
             }
+            "compressPhoto" -> background(result) {
+                compressPhoto(
+                    call.argument<String>("in")!!,
+                    call.argument<String>("out")!!,
+                    call.argument<Int>("quality") ?: 80,
+                    call.argument<Int>("maxSide") ?: 0)
+            }
             "display" -> background(result) {
                 display(call.argument<String>("in")!!, call.argument<String>("out")!!,
                     call.argument<Int>("max") ?: 0)
@@ -161,6 +168,73 @@ class PhotoTools(private val activity: Activity, private val channel: MethodChan
             try { File(input).delete() } catch (e: Exception) { }
         }
         return "ok"
+    }
+
+    /// Writes a smaller copy of a photo: its long side down to at most
+    /// [maxSide] pixels (0 keeps the size), turned the right way up from the
+    /// camera's EXIF rotation, encoded as JPEG at [quality]. The original file
+    /// is never touched. Returns "ok" or why it failed.
+    private fun compressPhoto(input: String, output: String, quality: Int, maxSide: Int): String {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(input, bounds)
+        val w = bounds.outWidth
+        val h = bounds.outHeight
+        if (w <= 0 || h <= 0) return "Couldn't read the picture"
+        val long = if (w > h) w else h
+        val opts = BitmapFactory.Options()
+        if (maxSide > 0 && long > maxSide) {
+            // Decode a step smaller first, so a 50 megapixel photo never lands
+            // in memory whole.
+            var sample = 1
+            while (long / (sample * 2) >= maxSide) sample *= 2
+            opts.inSampleSize = sample
+        }
+        var bmp = try {
+            BitmapFactory.decodeFile(input, opts)
+        } catch (e: Exception) {
+            null
+        } ?: return "Couldn't read the picture"
+        try {
+            val rotation = try {
+                val exif = ExifInterface(input)
+                when (exif.getAttributeInt(ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL)) {
+                    ExifInterface.ORIENTATION_ROTATE_90 -> 90
+                    ExifInterface.ORIENTATION_ROTATE_180 -> 180
+                    ExifInterface.ORIENTATION_ROTATE_270 -> 270
+                    else -> 0
+                }
+            } catch (e: Exception) {
+                0
+            }
+            if (rotation != 0) {
+                val m = Matrix()
+                m.postRotate(rotation.toFloat())
+                val turned = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
+                if (turned != bmp) {
+                    bmp.recycle()
+                    bmp = turned
+                }
+            }
+            val longNow = if (bmp.width > bmp.height) bmp.width else bmp.height
+            if (maxSide > 0 && longNow > maxSide) {
+                val scale = maxSide.toFloat() / longNow
+                val scaled = Bitmap.createScaledBitmap(bmp,
+                    Math.round(bmp.width * scale).coerceAtLeast(1),
+                    Math.round(bmp.height * scale).coerceAtLeast(1), true)
+                if (scaled != bmp) {
+                    bmp.recycle()
+                    bmp = scaled
+                }
+            }
+            File(output).parentFile?.mkdirs()
+            FileOutputStream(output).use { bmp.compress(Bitmap.CompressFormat.JPEG, quality, it) }
+            return "ok"
+        } catch (e: Throwable) {
+            return e.message ?: "Couldn't compress the picture"
+        } finally {
+            bmp.recycle()
+        }
     }
 
     private fun contentUri(path: String): Uri? {
