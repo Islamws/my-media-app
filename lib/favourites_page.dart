@@ -369,5 +369,6 @@ Future<void> toggleFavourite(BuildContext context, String path, {FavKind? kind})
         label: tr('Favourites'),
         onPressed: () => openFavourites(context),
       ),
+      persist: false,
     ));
 }

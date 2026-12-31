@@ -139,6 +139,7 @@ class AppUpdater {
       SnackBar(
         content: Text(tr('Mediora ${release.versionLabel} (build ${release.build}) is ready')),
         duration: const Duration(seconds: 8),
+        persist: false,
         action: SnackBarAction(
           label: tr('Update'),
           onPressed: () {
