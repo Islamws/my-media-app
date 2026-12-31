@@ -801,6 +801,10 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           ..showSnackBar(SnackBar(
             content: Text(tr('Extracted to "${baseName(target)}"')),
             action: SnackBarAction(label: tr('Open'), onPressed: () => _go(target)),
+            // A note with a button no longer goes by itself on new Flutter:
+            // this one is told to, after half a second.
+            persist: false,
+            duration: const Duration(milliseconds: 500),
           ));
       } else {
         _removeIfEmpty(target);
