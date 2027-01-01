@@ -461,6 +461,27 @@ Future<T?> showGlassMenu<T>({
   );
 }
 
+/// Where a menu opened from a button in a list row goes: beside the button,
+/// its corner at the button's, below it when the button is in the top half of
+/// the screen and above it in the bottom half, so it never runs off.
+(Alignment, EdgeInsets) menuBesideButton(Rect button, Size screen) {
+  final right = !menuOpensRight(button.left, button.width, screen.width);
+  final below = button.center.dy < screen.height / 2;
+  final alignment = below
+      ? (right ? Alignment.topRight : Alignment.topLeft)
+      : (right ? Alignment.bottomRight : Alignment.bottomLeft);
+  final side = right ? screen.width - button.right + 4 : button.left + 4;
+  return (
+    alignment,
+    EdgeInsets.only(
+      left: right ? 16 : side,
+      right: right ? side : 16,
+      top: below ? button.bottom : 24,
+      bottom: below ? 24 : screen.height - button.top,
+    ),
+  );
+}
+
 /// True when a menu under a button that starts at [buttonLeft] should grow to
 /// the right: the button sits in the left half of the screen.
 bool menuOpensRight(double buttonLeft, double buttonWidth, double screenWidth) =>
