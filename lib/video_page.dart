@@ -12,7 +12,6 @@ import 'media_view.dart';
 import 'video_player_page.dart';
 import 'folder_highlight.dart';
 import 'video_watch_store.dart';
-import 'editor/editor_home.dart';
 import 'editor/editor_native.dart' show videoPoster, Poster;
 import 'editor/editor_model.dart' show fmtMs;
 import 'diagnostics.dart';
@@ -337,59 +336,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   }
 
   /// Plays a video straight from a web address (mp4, m3u8 and the like).
-  Future<void> _openLink() async {
-    final field = TextEditingController();
-    String? error;
-    final url = await showDialog<String>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setInner) {
-          void go() {
-            final u = videoLink(field.text);
-            if (u == null) {
-              setInner(() => error = tr('That is not a web address.'));
-              return;
-            }
-            Navigator.pop(ctx, u);
-          }
-
-          return AlertDialog(
-            title: Text(tr('Play from a link')),
-            content: TextField(
-              controller: field,
-              autofocus: true,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.go,
-              onSubmitted: (_) => go(),
-              decoration: InputDecoration(
-                hintText: 'https://…/video.mp4',
-                errorText: error,
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.content_paste_rounded),
-                  tooltip: tr('Paste'),
-                  onPressed: () async {
-                    final clip = await Clipboard.getData(Clipboard.kTextPlain);
-                    final text = clip?.text?.trim();
-                    if (text != null && text.isNotEmpty) field.text = text;
-                  },
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
-              FilledButton(onPressed: go, child: Text(tr('Play'))),
-            ],
-          );
-        },
-      ),
-    );
-    field.dispose();
-    if (url == null || !mounted) return;
-    DebugLog.add('video link opened: ${Uri.parse(url).host}');
-    Navigator.of(context).push(MaterialPageRoute(
-        builder: (_) => VideoPlayerPage(paths: [url], index: 0)));
-  }
-
   void _playFile(List<VideoFile> sorted, String path, {int? resumeAtMs}) {
     final index = sorted.indexWhere((f) => f.path == path);
     if (index < 0) return;
@@ -857,14 +803,10 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 case 'folder':
                   showVideoFolderActions(context, openFolder!,
                       onChanged: (to) => setState(() => openFolder = to));
-                case 'editor':
-                  openVideoEditor(context);
                 case 'sort':
                   _pickSort();
                 case 'settings':
                   openSettings(context);
-                case 'link':
-                  _openLink();
               }
             },
             itemBuilder: (_) => [
@@ -872,15 +814,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   value: 'search',
                   child: ListTile(
                       leading: Icon(Icons.search), title: Text(tr('Search')))),
-              PopupMenuItem(
-                  value: 'link',
-                  child: ListTile(
-                      leading: const Icon(Icons.link_rounded),
-                      title: Text(tr('Play from a link')))),
-              PopupMenuItem(
-                  value: 'editor',
-                  child: ListTile(
-                      leading: Icon(Icons.movie_edit), title: Text(tr('Editor')))),
               PopupMenuItem(
                   value: 'settings',
                   child: ListTile(
@@ -1040,4 +973,58 @@ class VideoCover extends StatelessWidget {
       },
     );
   }
+}
+
+/// Asks for a web address and plays the video there.
+Future<void> openVideoLink(BuildContext context) async {
+  final field = TextEditingController();
+  String? error;
+  final url = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setInner) {
+        void go() {
+          final u = videoLink(field.text);
+          if (u == null) {
+            setInner(() => error = tr('That is not a web address.'));
+            return;
+          }
+          Navigator.pop(ctx, u);
+        }
+
+        return AlertDialog(
+          title: Text(tr('Play from a link')),
+          content: TextField(
+            controller: field,
+            autofocus: true,
+            keyboardType: TextInputType.url,
+            textInputAction: TextInputAction.go,
+            onSubmitted: (_) => go(),
+            decoration: InputDecoration(
+              hintText: 'https://…/video.mp4',
+              errorText: error,
+              suffixIcon: IconButton(
+                icon: const Icon(Icons.content_paste_rounded),
+                tooltip: tr('Paste'),
+                onPressed: () async {
+                  final clip = await Clipboard.getData(Clipboard.kTextPlain);
+                  final text = clip?.text?.trim();
+                  if (text != null && text.isNotEmpty) field.text = text;
+                },
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Cancel'))),
+            FilledButton(onPressed: go, child: Text(tr('Play'))),
+          ],
+        );
+      },
+    ),
+  );
+  field.dispose();
+  if (url == null || !context.mounted) return;
+  DebugLog.add('video link opened: ${Uri.parse(url).host}');
+  Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => VideoPlayerPage(paths: [url], index: 0)));
 }

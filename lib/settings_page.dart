@@ -7,6 +7,10 @@ import 'app_language.dart' show tr;
 import 'app_look.dart';
 import 'backup.dart';
 import 'diagnostics.dart';
+import 'drive_access.dart' show showDriveSpeedTest;
+import 'send_page.dart' show openSendPage;
+import 'storage_analyzer_page.dart';
+import 'storage_roots.dart';
 import 'file_manager_page.dart' show FmPrefs, showFilesLookPicker, filesLookStore;
 import 'glass_sheet.dart';
 import 'language_picker.dart';
@@ -21,7 +25,8 @@ import 'favourites_page.dart' show openFavourites;
 import 'private_files.dart' show openPrivateFolder;
 import 'sort_order.dart';
 import 'sort_sheet.dart';
-import 'video_page.dart' show videoView, videoLibrary;
+import 'video_page.dart' show videoView, videoLibrary, openVideoLink;
+import 'editor/editor_home.dart' show openVideoEditor;
 
 /// One line of Settings: a coloured sign, a name, what is inside, an arrow.
 class SettingsEntry {
@@ -135,7 +140,16 @@ Future<void> _restore(BuildContext context) async {
 
 /// The groups of Settings, in order: what is the same everywhere first, then
 /// each part of the app.
-List<SettingsGroup> settingsGroups() => [
+/// What only the Files screen can do, for the folder it has open: handed in
+/// when Settings is opened from there.
+class FilesHere {
+  final Future<void> Function() view;
+  final Future<void> Function() newFolder;
+  final Future<void> Function() analyzer;
+  const FilesHere({required this.view, required this.newFolder, required this.analyzer});
+}
+
+List<SettingsGroup> settingsGroups({FilesHere? files}) => [
       SettingsGroup('General', [
         SettingsEntry(Icons.palette_outlined, _pink, 'Appearance',
             'Theme, colour, glass, background', (c) async => openAppearance(c)),
@@ -187,8 +201,55 @@ List<SettingsGroup> settingsGroups() => [
         SettingsEntry(Icons.tune_rounded, _red, 'View', 'List or grid, icon size, order',
             (c) async => showMediaViewSettings(c, videoView),
             value: () => videoView.layout == MediaLayout.grid ? tr('Grid') : tr('List')),
+        SettingsEntry(Icons.link_rounded, _blue, 'Play from a link', 'A video from a web address',
+            (c) => openVideoLink(c)),
+        SettingsEntry(Icons.movie_edit, _violet, 'Editor', 'Cut, join and change videos',
+            (c) async => openVideoEditor(c)),
       ]),
+      if (files != null)
+        SettingsGroup('This folder', [
+          SettingsEntry(Icons.create_new_folder_outlined, _teal, 'New',
+              'A new folder in the one that is open', (c) => files.newFolder()),
+          SettingsEntry(Icons.grid_view_rounded, _blue, 'View', 'List or grid, icon size',
+              (c) => files.view()),
+        ]),
       SettingsGroup('Files', [
+        SettingsEntry(Icons.speed_rounded, _amber, 'Test drive speed',
+            'How fast a USB drive really writes', (c) => showDriveSpeedTest(c, sdRoots)),
+        SettingsEntry(Icons.wifi_tethering_rounded, _teal, 'Mediora Send',
+            'Files to and from phones and computers nearby', (c) => openSendPage(c)),
+        SettingsEntry(Icons.sort_rounded, _blue, 'Sort', 'The order of files and folders',
+            (c) async {
+          final picked = await showSortSheet(c, current: SortPrefs.of('files'), options: const [
+            SortOrder.nameNatural,
+            SortOrder.newest,
+            SortOrder.oldest,
+            SortOrder.largest,
+            SortOrder.smallest,
+            SortOrder.type,
+          ]);
+          if (picked != null) await SortPrefs.set('files', picked);
+        }, value: () => tr(sortLabel(SortPrefs.of('files')))),
+        SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Deleted files, kept for a while',
+            (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
+        SettingsEntry(Icons.visibility_outlined, _teal, 'Show', 'Hidden files and folders',
+            (c) => _now(() {
+                  FmPrefs.showHidden = !FmPrefs.showHidden;
+                  FmPrefs.save();
+                }),
+            value: () => FmPrefs.showHidden ? tr('On') : tr('Off'), action: true),
+        SettingsEntry(Icons.star_border_rounded, _amber, 'Favorites', 'Everything you starred',
+            (c) => openFavourites(c)),
+        SettingsEntry(Icons.storage_rounded, _violet, 'Analyzer', 'What takes space on the phone',
+            (c) async {
+          if (files != null) return files.analyzer();
+          final roots = await findStorageRoots();
+          if (roots.isEmpty || !c.mounted) return;
+          await Navigator.of(c).push(MaterialPageRoute(
+              builder: (_) => StorageAnalyzerPage(roots: roots, initialRoot: roots.first)));
+        }),
+        SettingsEntry(Icons.lock_outline_rounded, _pink, 'Private', 'Files behind your fingerprint',
+            (c) => openPrivateFolder(c)),
         SettingsEntry(Icons.dashboard_customize_outlined, _violet, 'Files look',
             'How folders and files are drawn', showFilesLookPicker,
             value: () => tr(filesLookStore.look.label)),
@@ -210,13 +271,15 @@ List<SettingsGroup> settingsGroups() => [
       ]),
     ];
 
-Future<void> openSettings(BuildContext context) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsPage()));
+Future<void> openSettings(BuildContext context, {FilesHere? files}) =>
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => SettingsPage(files: files)));
 
 /// Settings, laid out like Prism's: a search field, then rounded groups of
 /// lines, each with a coloured sign, a name, what is inside and an arrow.
 class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+  /// Set when opened from Files: the open folder's own lines show too.
+  final FilesHere? files;
+  const SettingsPage({super.key, this.files});
 
   @override
   State<SettingsPage> createState() => _SettingsPageState();
@@ -235,7 +298,7 @@ class _SettingsPageState extends State<SettingsPage> {
         [g.title, e.title, e.detail]
             .any((s) => s.toLowerCase().contains(q) || tr(s).toLowerCase().contains(q));
     final groups = [
-      for (final g in settingsGroups()) (g, g.entries.where((e) => hit(g, e)).toList()),
+      for (final g in settingsGroups(files: widget.files)) (g, g.entries.where((e) => hit(g, e)).toList()),
     ].where((x) => x.$2.isNotEmpty).toList();
     return Scaffold(
       appBar: AppBar(

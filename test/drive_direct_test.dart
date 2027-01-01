@@ -46,9 +46,9 @@ void main() {
     expect(kt, contains('"speedTest" ->'));
     expect(kt, contains('it.fd.sync()'), reason: 'the figure includes the drive really taking it');
     expect(kt, contains('file.delete()'), reason: 'the test file is removed');
-    final files = File('lib/file_manager_page.dart').readAsStringSync();
-    expect(files, contains("case 'speedtest':"));
-    expect(files, contains('showDriveSpeedTest(context, sdRoots)'));
+    final settings = File('lib/settings_page.dart').readAsStringSync();
+    expect(settings, contains("'Test drive speed'"));
+    expect(settings, contains('showDriveSpeedTest(c, sdRoots)'));
   });
 
   test('no "waiting for the drive" note while a slow drive is busy', () {
