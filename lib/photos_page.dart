@@ -39,8 +39,6 @@ import 'global_search_page.dart';
 import 'peek.dart';
 import 'photo_display.dart';
 import 'photo_tools.dart';
-import 'private_files.dart';
-import 'storage_analyzer_page.dart';
 import 'app_language.dart' show tr;
 import 'settings_page.dart';
 
@@ -272,6 +270,10 @@ Future<String?> openPhotoEditor(BuildContext context, String path) async {
 
 
 /// Look of the Photos tab (list/grid, size, shape, order).
+/// Whether hidden albums show on the Photos page; set from Settings, for as
+/// long as the app is open.
+final ValueNotifier<bool> photosShowHidden = ValueNotifier(false);
+
 final MediaView photoView =
     MediaView('photo_view.json', 'photos', layout: MediaLayout.grid)..order = FolderOrder.newest;
 
@@ -350,7 +352,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   bool granted = false;
   String? openFolder;
   final Set<String> _selected = {};
-  bool _showHidden = false;
+  bool get _showHidden => photosShowHidden.value;
   final Set<String> _unlocked = {}; // locked albums opened this time
 
   /// Selection mode on with nothing ticked yet, so the Select button can start
@@ -389,6 +391,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     });
     _check();
     _home = tabHome.listen('photos', () => _openFolder(null));
+    photosShowHidden.addListener(_hiddenChanged);
   }
 
   late final VoidCallback _home;
@@ -396,8 +399,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     tabHome.removeListener(_home);
+    photosShowHidden.removeListener(_hiddenChanged);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _hiddenChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
@@ -499,20 +507,10 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   /// here too. One word a line.
   List<GlassMenuItem<String>> _pageMenuItems() => [
         const GlassMenuItem('search', 'Search', icon: Icons.search),
-        GlassMenuItem('sort', 'Sort',
-            icon: Icons.sort, detail: sortLabel(_albumSort)),
         const GlassMenuItem('collage', 'Collage',
             icon: Icons.auto_awesome_mosaic_outlined),
         const GlassMenuItem('similar', 'Similar photos',
             icon: Icons.burst_mode_outlined),
-        const GlassMenuItem.divider(),
-        const GlassMenuItem('bin', 'Bin', icon: Icons.delete_sweep_outlined),
-        GlassMenuItem('hidden', 'Show',
-            icon: Icons.visibility_outlined, checked: _showHidden),
-        const GlassMenuItem('favourites', 'Favorites', icon: Icons.star_border),
-        const GlassMenuItem('private', 'Private', icon: Icons.lock_outline),
-        const GlassMenuItem.divider(),
-        const GlassMenuItem('report', 'Report', icon: Icons.bug_report_outlined),
         const GlassMenuItem.divider(),
         const GlassMenuItem('settings', 'Settings', icon: Icons.settings_outlined),
       ];
@@ -521,47 +519,18 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
     switch (pick) {
       case 'search':
         openGlobalSearch(context);
-      case 'sort':
-        _pickAlbumSort();
       case 'collage':
         _openCollage();
       case 'similar':
         await Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => const SimilarPhotosPage()));
         if (mounted) setState(() {});
-      case 'favourites':
-        // His photo favourites, not the whole list the Files menu opens.
-        openFavourites(context, kind: FavKind.photo);
-      case 'private':
-        // The pictures in the private folder, after the fingerprint.
-        await openPrivateFolder(context, photosOnly: true);
-        if (mounted) setState(() {});
-      case 'hidden':
-        setState(() => _showHidden = !_showHidden);
-      case 'bin':
-        _openTrash();
-      case 'storage':
-        await _openStorage();
-      case 'report':
-        showDiagnostics(context);
       case 'settings':
-        openSettings(context);
+        await openSettings(context);
+        if (!mounted) return;
+        // Settings may have changed the album order or what is hidden.
+        setState(() => _albumSort = SortPrefs.of('photosAlbums'));
     }
-  }
-
-  Future<void> _openStorage() async {
-    final roots = await findStorageRoots();
-    if (!mounted) return;
-    if (roots.isEmpty) {
-      _snack(tr('No storage to look at'));
-      return;
-    }
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => StorageAnalyzerPage(
-        roots: roots,
-        initialRoot: roots.contains(internalRoot) ? internalRoot : roots.first,
-      ),
-    ));
   }
 
   // ------------------------------------------------------ album actions
@@ -827,21 +796,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
   // The order of the albums on the Photos page itself, remembered separately
   // from the order of the photos inside an album.
   SortOrder _albumSort = defaultSort;
-
-  /// The order of the albums themselves, from the Photos page, without
-  /// opening a folder first.
-  Future<void> _pickAlbumSort() async {
-    final picked = await showSortSheet(context, current: _albumSort, asMenu: true, options: const [
-      SortOrder.nameNatural,
-      SortOrder.newest,
-      SortOrder.oldest,
-      SortOrder.largest,
-      SortOrder.smallest,
-    ]);
-    if (picked == null || !mounted) return;
-    setState(() => _albumSort = picked);
-    await SortPrefs.set('photosAlbums', picked);
-  }
 
   Future<void> _pickSort() async {
     final picked = await showSortSheet(context, current: _sort, asMenu: true, options: const [

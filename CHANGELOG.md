@@ -7,6 +7,11 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Photos menu trimmed to Search, Collage, Similar photos and Settings.
+  Sort (album order), Bin, Show (hidden albums), Favorites and Private
+  moved to Settings → Photos; Report left the menu (it is in the top bar
+  and in Settings). One Rescan in Settings → General now looks for new
+  songs, photos and videos at once, in place of one per part.
 - Settings now holds the Photos, Video and Files settings too, with a
   General group (Appearance, Language) at the top and Data & help
   (Backup, Restore, About) at the end. Photos drops Appearance, View,

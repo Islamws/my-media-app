@@ -13,8 +13,7 @@ void main() {
         m.group(1)!
     ];
     expect(labels, [
-      'Search', 'Sort', 'Collage', 'Similar photos', 'Bin',
-      'Show', 'Favorites', 'Private', 'Report', 'Settings',
+      'Search', 'Collage', 'Similar photos', 'Settings',
     ]);
   });
 
