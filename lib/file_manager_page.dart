@@ -1,3 +1,4 @@
+import 'send_page.dart';
 import 'activity_profile.dart';
 import 'open_elsewhere.dart';
 import 'open_in_sheets.dart';
@@ -46,7 +47,6 @@ import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
 import 'drive_access.dart' show showDriveSpeedTest;
 import 'language_picker.dart';
-import 'wifi_transfer.dart';
 import 'video_page.dart' show videoLibrary;
 import 'app_language.dart' show tr;
 
@@ -1009,6 +1009,9 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               item(Icons.folder_zip_outlined, 'ZIP', () => _compress([e.path])),
               item(Icons.edit, 'Rename', () => _rename(e.path)),
               if (!e.isDir) item(Icons.share, 'Share', () => _share([e.path])),
+              if (!e.isDir)
+                item(Icons.send_rounded, 'Send nearby',
+                    () => openSendPage(context, files: [e.path]).then((_) => _load(keepScroll: true))),
               item(Icons.info_outline, 'Details', () => _details(e)),
               item(
                   favourites.has(e.path) ? Icons.star : Icons.star_border,
@@ -1040,6 +1043,12 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       SelAction(Icons.copy, 'Copy', () => _copyOrCut(false)),
       SelAction(Icons.content_cut, 'Cut', () => _copyOrCut(true)),
       SelAction(Icons.share_outlined, 'Share', () => _share(_selected.toList())),
+      if (_selected.every((p) => FileSystemEntity.isFileSync(p)))
+        SelAction(Icons.send_rounded, 'Send nearby', () {
+          final files = _selected.toList();
+          _leaveSelection();
+          openSendPage(context, files: files).then((_) => _load(keepScroll: true));
+        }),
       SelAction(Icons.delete_outline, 'Delete', () => _delete(_selected.toList()), danger: true),
       SelAction(Icons.folder_zip_outlined, 'ZIP', () => _compress(_selected.toList())),
       SelAction(Icons.lock_outline, 'Private', () => _moveToPrivate(_selected.toList())),
@@ -1174,7 +1183,7 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               case 'speedtest':
                 showDriveSpeedTest(context, sdRoots);
               case 'wifi':
-                openWifiTransfer(context).then((_) => _load(keepScroll: true));
+                openSendPage(context).then((_) => _load(keepScroll: true));
               case 'about':
                 openAbout(context);
               case 'search':
@@ -1208,8 +1217,8 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 value: 'wifi',
                 child: ListTile(
                     leading: Icon(Icons.wifi_tethering),
-                    title: Text(tr('Wi-Fi transfer')),
-                    subtitle: Text(tr('Send files to and from a computer')))),
+                    title: Text(tr('Mediora Send')),
+                    subtitle: Text(tr('Files to and from phones and computers nearby')))),
             PopupMenuItem(
                 value: 'sort',
                 child: ListTile(

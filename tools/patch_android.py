@@ -13,6 +13,8 @@ perms = '''
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
@@ -1171,6 +1173,35 @@ __OPEN_WITH_MIMES__
         val share = ShareTools(this)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/share")
             .setMethodCallHandler { call, result -> share.handle(call, result) }
+
+        // Mediora Send: the Wi-Fi drops the packets devices find each other
+        // with unless it is asked to keep them while the screen is open.
+        var multicastLock: android.net.wifi.WifiManager.MulticastLock? = null
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/multicast")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "hold" -> {
+                            if (multicastLock == null) {
+                                val wifi = applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+                                multicastLock = wifi.createMulticastLock("mediora-send").apply {
+                                    setReferenceCounted(false)
+                                    acquire()
+                                }
+                            }
+                            result.success(true)
+                        }
+                        "release" -> {
+                            multicastLock?.let { if (it.isHeld) it.release() }
+                            multicastLock = null
+                            result.success(true)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.success(false)
+                }
+            }
 
         // YouTube Music: keep the song going when the app is left or the screen locks.
         val ytChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "allinone/ytbg")
