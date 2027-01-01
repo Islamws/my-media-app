@@ -955,9 +955,18 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
 
   /// Menu for one item, opened by a hold. A hold brings up the centred card,
   /// one word a line: the same family as the hold menus in Photos.
-  void _itemMenu(Entry e) {
+  Rect? _rectOf(BuildContext c) {
+    final box = c.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  void _itemMenu(Entry e, {Rect? from}) {
+    final place = from == null ? null : menuBesideButton(from, MediaQuery.sizeOf(context));
     showGlassMenu<void>(
       context: context,
+      alignment: place?.$1 ?? Alignment.center,
+      margin: place?.$2,
       header: ListTile(
         leading: FileEntryIcon(entry: e, size: 40),
         title: Text(e.name, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -1379,7 +1388,11 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         trailing: _selecting
             ? Icon(sel ? Icons.check_circle : Icons.radio_button_unchecked,
                 color: sel ? scheme.primary : null)
-            : IconButton(icon: const Icon(Icons.more_vert), onPressed: () => _itemMenu(e)),
+            : Builder(
+                builder: (dots) => IconButton(
+                    icon: const Icon(Icons.more_vert),
+                    onPressed: () => _itemMenu(e, from: _rectOf(dots))),
+              ),
         onTap: onTap,
         onLongPress: onLong,
         ),

@@ -7,6 +7,10 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Files: the three dots on a file or folder row open its menu beside the
+  dots (under them near the top of the screen, above them near the
+  bottom) instead of in the middle. A hold still brings up the centred
+  card.
 - Files and Video menus trimmed to Search and Settings. Settings → Files
   gains Test drive speed, Mediora Send, Sort, Bin, Show (hidden files),
   Favorites, Analyzer and Private; opened from Files, a "This folder"
