@@ -1,3 +1,4 @@
+import 'music_equalizer.dart';
 import 'diagnostics.dart';
 import 'dart:async';
 import 'dart:math' as math;
@@ -283,6 +284,11 @@ class NowPlayingPage extends StatelessWidget {
                 icon: const Icon(Icons.style_outlined),
                 tooltip: tr('Player style'),
                 onPressed: () => _showStylePicker(context),
+              ),
+              IconButton(
+                icon: const Icon(Icons.graphic_eq),
+                tooltip: tr('Equalizer'),
+                onPressed: () => openMusicEqualizer(context),
               ),
               if (pure == null) ...[
                 IconButton(

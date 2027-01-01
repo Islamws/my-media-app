@@ -6,6 +6,13 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Changed
+- Settings: a new Settings screen, laid out like Prism's (a search
+  field, then rounded groups with a coloured sign, what is inside and an
+  arrow). The Music menu now holds only Search and Settings; Tabs,
+  Appearance, View and Rescan moved into Settings → Music, and the
+  equalizer moved to a button in Now playing.
+
 ### Added
 - Mediora Send: the Wi-Fi transfer screen is now a radar, in the spirit of
   Prism's phone app. This phone sits in the middle, the phones and
