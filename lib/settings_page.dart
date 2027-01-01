@@ -20,7 +20,6 @@ import 'music_page.dart' show showMusicViewSettings;
 import 'music_tabs.dart';
 import 'photos_model.dart';
 import 'photos_page.dart' show photoView, photosShowHidden, TrashPage;
-import 'favourites.dart' show FavKind;
 import 'favourites_page.dart' show openFavourites;
 import 'private_files.dart' show openPrivateFolder;
 import 'sort_order.dart';
@@ -166,6 +165,12 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
                   _say(c, 'Looking for new songs, photos and videos…');
                 }),
             action: true),
+        SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Everything you deleted, kept for a while',
+            (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
+        SettingsEntry(Icons.star_border_rounded, _amber, 'Favorites', 'Everything you starred',
+            (c) => openFavourites(c)),
+        SettingsEntry(Icons.lock_outline_rounded, _pink, 'Private', 'Photos and files behind your fingerprint',
+            (c) => openPrivateFolder(c)),
       ]),
       SettingsGroup('Music', [
         SettingsEntry(Icons.tab_rounded, _violet, 'Tabs', 'Which tabs show, and their order',
@@ -191,15 +196,9 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
         SettingsEntry(Icons.burst_mode_outlined, _pink, 'Similar photos',
             'Near copies you can clear away', (c) =>
                 Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SimilarPhotosPage()))),
-        SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Deleted photos, kept for a while',
-            (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
-        SettingsEntry(Icons.visibility_outlined, _teal, 'Show', 'Hidden albums on the Photos page',
+        SettingsEntry(Icons.visibility_outlined, _teal, 'Hidden albums', 'Show the albums you hid',
             (c) => _now(() => photosShowHidden.value = !photosShowHidden.value),
             value: () => photosShowHidden.value ? tr('On') : tr('Off'), action: true),
-        SettingsEntry(Icons.star_border_rounded, _amber, 'Favorites', 'The photos you starred',
-            (c) => openFavourites(c, kind: FavKind.photo)),
-        SettingsEntry(Icons.lock_outline_rounded, _violet, 'Private', 'Pictures behind your fingerprint',
-            (c) => openPrivateFolder(c, photosOnly: true)),
       ]),
       SettingsGroup('Video', [
         SettingsEntry(Icons.tune_rounded, _red, 'View', 'List or grid, icon size, order',
@@ -234,16 +233,12 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
           ]);
           if (picked != null) await SortPrefs.set('files', picked);
         }, value: () => tr(sortLabel(SortPrefs.of('files')))),
-        SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Deleted files, kept for a while',
-            (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
-        SettingsEntry(Icons.visibility_outlined, _teal, 'Show', 'Hidden files and folders',
+        SettingsEntry(Icons.visibility_outlined, _teal, 'Hidden files', 'Show hidden files and folders',
             (c) => _now(() {
                   FmPrefs.showHidden = !FmPrefs.showHidden;
                   FmPrefs.save();
                 }),
             value: () => FmPrefs.showHidden ? tr('On') : tr('Off'), action: true),
-        SettingsEntry(Icons.star_border_rounded, _amber, 'Favorites', 'Everything you starred',
-            (c) => openFavourites(c)),
         SettingsEntry(Icons.storage_rounded, _violet, 'Analyzer', 'What takes space on the phone',
             (c) async {
           if (files != null) return files.analyzer();
@@ -252,8 +247,6 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
           await Navigator.of(c).push(MaterialPageRoute(
               builder: (_) => StorageAnalyzerPage(roots: roots, initialRoot: roots.first)));
         }),
-        SettingsEntry(Icons.lock_outline_rounded, _pink, 'Private', 'Files behind your fingerprint',
-            (c) => openPrivateFolder(c)),
         SettingsEntry(Icons.dashboard_customize_outlined, _violet, 'Files look',
             'How folders and files are drawn', showFilesLookPicker,
             value: () => tr(filesLookStore.look.label)),

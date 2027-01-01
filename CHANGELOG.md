@@ -7,6 +7,10 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Settings: Bin, Favorites and Private were listed twice, under Photos and
+  under Files, and opened the same places. They are now once each, under
+  General. The two Show switches, which do different things, are now named
+  Hidden albums and Hidden files.
 - No more three-dot menus in the top bars: Photos shows Search, Collage
   and Settings as buttons, Video shows Search and Settings (and Folder
   inside a folder), Music shows Search and Settings, and Files adds a
