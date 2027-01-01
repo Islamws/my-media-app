@@ -1149,6 +1149,27 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       actions: [
         const ReportAction(),
         IconButton(
+          icon: const Icon(Icons.settings_outlined),
+          tooltip: tr('Settings'),
+          onPressed: () {
+            openSettings(context,
+                    files: FilesHere(
+                      view: () async => _viewMenu(),
+                      newFolder: _newFolder,
+                      analyzer: _openStorageAnalyzer,
+                    ))
+                .then((_) {
+              if (!mounted) return;
+              // Settings may have changed the order or what is hidden.
+              setState(() {
+                _sort = SortPrefs.of('files');
+                _showHidden = FmPrefs.showHidden;
+              });
+              _load(keepScroll: true);
+            });
+          },
+        ),
+        IconButton(
           icon: const Icon(Icons.search),
           tooltip: tr('Search everything'),
           onPressed: () => openGlobalSearch(context, folder: _dir),
@@ -1157,40 +1178,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
           icon: Icon(_selecting ? Icons.check_box : Icons.check_box_outlined),
           tooltip: _selecting ? 'Stop selecting' : 'Select',
           onPressed: _toggleSelectMode,
-        ),
-        GlassMenuButton<String>(
-          onSelected: (v) {
-            switch (v) {
-              case 'search':
-                openGlobalSearch(context);
-              case 'settings':
-                openSettings(context,
-                        files: FilesHere(
-                          view: () async => _viewMenu(),
-                          newFolder: _newFolder,
-                          analyzer: _openStorageAnalyzer,
-                        ))
-                    .then((_) {
-                  if (!mounted) return;
-                  // Settings may have changed the order or what is hidden.
-                  setState(() {
-                    _sort = SortPrefs.of('files');
-                    _showHidden = FmPrefs.showHidden;
-                  });
-                  _load(keepScroll: true);
-                });
-            }
-          },
-          itemBuilder: (_) => [
-            // The order and names the owner chose: the rest lives in Settings.
-            PopupMenuItem(
-                value: 'search',
-                child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
-            PopupMenuItem(
-                value: 'settings',
-                child: ListTile(
-                    leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
-          ],
         ),
       ],
     );

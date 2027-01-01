@@ -27,8 +27,6 @@ import 'video_feed_page.dart';
 import 'video_folder_actions.dart';
 import 'file_clipboard.dart';
 import 'sort_order.dart';
-import 'sort_sheet.dart';
-import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
 import 'settings_page.dart';
 
@@ -231,13 +229,6 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
   String? openFolder;
 
   SortOrder _sort = defaultSort;
-
-  Future<void> _pickSort() async {
-    final picked = await showSortSheet(context, current: _sort);
-    if (picked == null || !mounted) return;
-    setState(() => _sort = picked);
-    SortPrefs.set('videos', picked);
-  }
 
   @override
   void initState() {
@@ -793,39 +784,23 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                 }
               }),
             ),
-          GlassMenuButton<String>(
-            tooltip: tr('More'),
-            icon: const Icon(Icons.more_vert),
-            onSelected: (v) {
-              switch (v) {
-                case 'search':
-                  openGlobalSearch(context, folder: inFolder ? openFolder : null);
-                case 'folder':
-                  showVideoFolderActions(context, openFolder!,
-                      onChanged: (to) => setState(() => openFolder = to));
-                case 'sort':
-                  _pickSort();
-                case 'settings':
-                  openSettings(context);
-              }
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                  value: 'search',
-                  child: ListTile(
-                      leading: Icon(Icons.search), title: Text(tr('Search')))),
-              PopupMenuItem(
-                  value: 'settings',
-                  child: ListTile(
-                      leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
-              // The folder's own actions stay, at the end, and only inside one.
-              if (inFolder)
-                PopupMenuItem(
-                    value: 'folder',
-                    child: ListTile(
-                        leading: Icon(Icons.folder_outlined),
-                        title: Text(tr('Folder')))),
-            ],
+          // Each thing the bar does is its own button; no menu behind dots.
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: tr('Search'),
+            onPressed: () => openGlobalSearch(context, folder: inFolder ? openFolder : null),
+          ),
+          if (inFolder)
+            IconButton(
+              icon: const Icon(Icons.folder_outlined),
+              tooltip: tr('Folder'),
+              onPressed: () => showVideoFolderActions(context, openFolder!,
+                  onChanged: (to) => setState(() => openFolder = to)),
+            ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: tr('Settings'),
+            onPressed: () => openSettings(context),
           ),
         ],
       );

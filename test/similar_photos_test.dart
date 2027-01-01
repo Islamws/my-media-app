@@ -29,8 +29,8 @@ void main() {
     expect(groupSimilar({'/x': base, '/y': base ^ 0x7F}), isEmpty);
   });
 
-  test('Photos menu opens it, and nothing is ticked for him', () {
-    expect(File('lib/photos_page.dart').readAsStringSync(), contains('SimilarPhotosPage()'));
+  test('Settings opens it, and nothing is ticked for him', () {
+    expect(File('lib/settings_page.dart').readAsStringSync(), contains('SimilarPhotosPage()'));
     final page = File('lib/similar_photos.dart').readAsStringSync();
     expect(page, contains('afterDelete: photoLibrary.remove'));
     expect(page.contains('_ticked.addAll'), isFalse);

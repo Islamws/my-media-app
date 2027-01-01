@@ -4,29 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The Photos page menu lists its entries in the order the owner chose.
 void main() {
-  test('photos page menu order and names', () {
+  test('photos page bar: search, collage, settings, no menu', () {
     final src = File('lib/photos_page.dart').readAsStringSync();
-    final start = src.indexOf('List<GlassMenuItem<String>> _pageMenuItems()');
-    final body = src.substring(start, src.indexOf('];', start));
-    final labels = [
-      for (final m in RegExp(r"GlassMenuItem\('\w+',\s*'([^']+)'").allMatches(body))
-        m.group(1)!
-    ];
-    expect(labels, [
-      'Search', 'Collage', 'Similar photos', 'Settings',
-    ]);
+    final s = src.indexOf("_pageMenuPicked('search')");
+    final c = src.indexOf("_pageMenuPicked('collage')");
+    final t = src.indexOf("_pageMenuPicked('settings')");
+    expect(s, isNonNegative);
+    expect(s, lessThan(c));
+    expect(c, lessThan(t));
   });
 
-  test('files page menu order and names', () {
+  test('files page bar: settings, then search; one search, no menu', () {
     final src = File('lib/file_manager_page.dart').readAsStringSync();
-    final start = src.indexOf("// The order and names the owner chose.");
-    final body = src.substring(start, src.indexOf('          ],', start));
-    final labels = [
-      for (final m in RegExp(r"(?<!sub)title: (?:const )?Text\(tr\('([^']+)'\)\)").allMatches(body))
-        m.group(1)!
-    ];
-    expect(labels, [
-      'Search', 'Settings',
-    ]);
+    expect(src, isNot(contains("value: 'search'")));
+    expect(src.indexOf("tooltip: tr('Settings')"), lessThan(src.indexOf("tooltip: tr('Search everything')")));
   });
 }

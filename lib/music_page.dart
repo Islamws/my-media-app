@@ -77,33 +77,22 @@ class MusicBarTitle extends StatelessWidget {
   }
 }
 
-/// The Music top bar carries one menu; everything, search included, lives in it.
+/// The Music top bar: Search and Settings, each its own button.
 List<Widget> musicBarActions(BuildContext context) {
   // While songs are ticked the top bar only carries the count and the X.
   if (musicSelection.selecting) return const [];
   return [
     const ReportAction(),
-    GlassMenuButton<String>(
-      tooltip: tr('More'),
-      icon: const Icon(Icons.more_vert),
-      onSelected: (v) {
-        switch (v) {
-          case 'search':
-            openGlobalSearch(context,
-                folder: musicNav.path == musicRoot ? null : musicNav.path);
-          case 'settings':
-            openSettings(context);
-        }
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-            value: 'search',
-            child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
-        PopupMenuItem(
-            value: 'settings',
-            child: ListTile(
-                leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
-      ],
+    IconButton(
+      icon: const Icon(Icons.search),
+      tooltip: tr('Search'),
+      onPressed: () => openGlobalSearch(context,
+          folder: musicNav.path == musicRoot ? null : musicNav.path),
+    ),
+    IconButton(
+      icon: const Icon(Icons.settings_outlined),
+      tooltip: tr('Settings'),
+      onPressed: () => openSettings(context),
     ),
   ];
 }

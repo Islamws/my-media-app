@@ -24,6 +24,7 @@ import 'favourites.dart' show FavKind;
 import 'favourites_page.dart' show openFavourites;
 import 'private_files.dart' show openPrivateFolder;
 import 'sort_order.dart';
+import 'similar_photos.dart' show SimilarPhotosPage;
 import 'sort_sheet.dart';
 import 'video_page.dart' show videoView, videoLibrary, openVideoLink;
 import 'editor/editor_home.dart' show openVideoEditor;
@@ -187,6 +188,9 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
           ]);
           if (picked != null) await SortPrefs.set('photosAlbums', picked);
         }, value: () => tr(sortLabel(SortPrefs.of('photosAlbums')))),
+        SettingsEntry(Icons.burst_mode_outlined, _pink, 'Similar photos',
+            'Near copies you can clear away', (c) =>
+                Navigator.of(c).push(MaterialPageRoute(builder: (_) => const SimilarPhotosPage()))),
         SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Deleted photos, kept for a while',
             (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
         SettingsEntry(Icons.visibility_outlined, _teal, 'Show', 'Hidden albums on the Photos page',
