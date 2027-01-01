@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The Music top bar is one menu. Search lives inside it, in the order he
-/// asked for, one word a line, and the menu drops down from the dots.
+/// The Music top bar is one menu: Search and Settings. Tabs, Appearance,
+/// View and Rescan moved into Settings; the equalizer into Now playing.
 
 void main() {
   final music = File('lib/music_page.dart').readAsStringSync();
@@ -24,34 +24,22 @@ void main() {
     expect(music, contains("icon: const Icon(Icons.more_vert)"));
   });
 
-  test('the order is search, tabs, appearance, view, rescan, equalizer', () {
-    final search = at("value: 'search'");
-    final tabs = at("value: 'tabs'");
-    final look = at("value: 'look'");
-    final view = at("value: 'view'");
-    final rescan = at("value: 'rescan'");
-    final eq = at("value: 'eq'");
-    expect(search, lessThan(tabs));
-    expect(tabs, lessThan(look));
-    expect(look, lessThan(view));
-    expect(view, lessThan(rescan));
-    expect(rescan, lessThan(eq));
+  test('the menu is search, then settings; the rest lives in Settings', () {
+    expect(at("value: 'search'"), lessThan(at("value: 'settings'")));
+    expect(music, contains("Text(tr('Search'))"));
+    expect(music, contains("Text(tr('Settings'))"));
+    for (final gone in ['tabs', 'look', 'view', 'rescan', 'eq']) {
+      expect(music, isNot(contains("value: '$gone'")), reason: gone);
+    }
+    final settings = File('lib/settings_page.dart').readAsStringSync();
+    for (final moved in ["'Tabs'", "'Appearance'", "'View'", "'Rescan'"]) {
+      expect(settings, contains(moved), reason: moved);
+    }
   });
 
-  test('every line is one word', () {
-    for (final label in [
-      "Text(tr('Search'))",
-      "Text(tr('Tabs'))",
-      "Text(tr('Appearance'))",
-      "Text(tr('View'))",
-      "Text(tr('Rescan'))",
-      "Text(tr('Equalizer'))",
-    ]) {
-      expect(music, contains(label), reason: label);
-    }
-    for (final gone in ['Rescan songs', 'Music tabs', 'View & sort']) {
-      expect(music, isNot(contains("Text(tr('$gone'))")), reason: gone);
-    }
+  test('the equalizer sits in Now playing', () {
+    final now = File('lib/now_playing_page.dart').readAsStringSync();
+    expect(now, contains('openMusicEqualizer(context)'));
   });
 
   test('search still searches the folder he is in', () {

@@ -1,5 +1,5 @@
 import 'drag_select.dart';
-import 'music_equalizer.dart';
+import 'settings_page.dart';
 import 'global_search_page.dart';
 import 'dart:math' as math;
 import 'tab_home.dart';
@@ -91,16 +91,8 @@ List<Widget> musicBarActions(BuildContext context) {
           case 'search':
             openGlobalSearch(context,
                 folder: musicNav.path == musicRoot ? null : musicNav.path);
-          case 'tabs':
-            showMusicTabsSheet(context);
-          case 'look':
-            openAppearance(context);
-          case 'view':
-            showMusicViewSettings(context);
-          case 'rescan':
-            musicLibrary.scan();
-          case 'eq':
-            openMusicEqualizer(context);
+          case 'settings':
+            openSettings(context);
         }
       },
       itemBuilder: (_) => [
@@ -108,23 +100,9 @@ List<Widget> musicBarActions(BuildContext context) {
             value: 'search',
             child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
         PopupMenuItem(
-            value: 'tabs',
-            child: ListTile(leading: Icon(Icons.tab), title: Text(tr('Tabs')))),
-        PopupMenuItem(
-            value: 'look',
+            value: 'settings',
             child: ListTile(
-                leading: Icon(Icons.palette_outlined),
-                title: Text(tr('Appearance')))),
-        PopupMenuItem(
-            value: 'view',
-            child: ListTile(leading: Icon(Icons.tune), title: Text(tr('View')))),
-        PopupMenuItem(
-            value: 'rescan',
-            child: ListTile(leading: Icon(Icons.refresh), title: Text(tr('Rescan')))),
-        PopupMenuItem(
-            value: 'eq',
-            child: ListTile(
-                leading: Icon(Icons.graphic_eq), title: Text(tr('Equalizer')))),
+                leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
       ],
     ),
   ];
