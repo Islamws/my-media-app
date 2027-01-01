@@ -1209,6 +1209,12 @@ const Map<String, String> arabicWords = {
   'Everything you starred': 'كل حاجة عليها نجمة',
   'What takes space on the phone': 'إيه اللي واخد مساحة في الموبايل',
   'Files behind your fingerprint': 'الملفات اللي ورا بصمتك',
+  'Everything you deleted, kept for a while': 'كل حاجة مسحتها، محفوظة فترة',
+  'Photos and files behind your fingerprint': 'الصور والملفات اللي ورا بصمتك',
+  'Hidden albums': 'الألبومات المخفية',
+  'Show the albums you hid': 'اعرض الألبومات اللي خبيتها',
+  'Hidden files': 'الملفات المخفية',
+  'Show hidden files and folders': 'اعرض الملفات والفولدرات المخفية',
   'A video from a web address': 'فيديو من عنوان على النت',
   'Cut, join and change videos': 'قص ودمج وتعديل الفيديوهات',
 };

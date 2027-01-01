@@ -105,18 +105,25 @@ void main() {
         expect(photos, contains(b), reason: b);
       }
       final settings = File('lib/settings_page.dart').readAsStringSync();
-      for (final moved in ["'Similar photos'", "'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'"]) {
+      for (final moved in ["'Similar photos'", "'Sort'", "'Bin'", "'Hidden albums'", "'Favorites'", "'Private'"]) {
         expect(settings, contains(moved), reason: moved);
       }
       expect(RegExp("'Rescan'").allMatches(settings).length, 1, reason: 'one Rescan, in General');
     });
 
-    test('the shared entries do the Photos thing, not the Files one', () {
+    test('Bin, Favorites and Private are one each, in General', () {
       final settings = File('lib/settings_page.dart').readAsStringSync();
-      expect(settings, contains('openFavourites(c, kind: FavKind.photo)'),
-          reason: 'his photo favourites, not every kind');
-      expect(settings, contains('openPrivateFolder(c, photosOnly: true)'),
-          reason: 'the pictures in the private folder');
+      for (final once in ["'Bin'", "'Favorites'", "'Private'"]) {
+        expect(RegExp(once).allMatches(settings).length, 1, reason: once);
+      }
+      final general = settings.substring(
+          settings.indexOf("SettingsGroup('General'"), settings.indexOf("SettingsGroup('Music'"));
+      expect(general, contains("'Bin'"));
+      expect(general, contains('openFavourites(c)'), reason: 'every favourite, photos among them');
+      expect(general, contains('openPrivateFolder(c)'), reason: 'the whole private folder');
+      // The two switches that look alike do different things, so both stay, named apart.
+      expect(settings, contains("'Hidden albums'"));
+      expect(settings, contains("'Hidden files'"));
     });
 
     test('a row that is a switch says what it is set to on its second line', () {
