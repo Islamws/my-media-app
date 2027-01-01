@@ -23,19 +23,19 @@ void main() {
     expect(video, contains("icon: const Icon(Icons.more_vert)"));
   });
 
-  test('the order is search, link, editor, settings; the rest lives in Settings', () {
-    expect(at("value: 'search'"), lessThan(at("value: 'link'")));
-    expect(at("value: 'link'"), lessThan(at("value: 'editor'")));
-    expect(at("value: 'editor'"), lessThan(at("value: 'settings'")));
-    for (final gone in ['look', 'view', 'rescan']) {
+  test('the menu is search and settings; the rest lives in Settings', () {
+    expect(at("value: 'search'"), lessThan(at("value: 'settings'")));
+    for (final gone in ['look', 'view', 'rescan', 'link', 'editor']) {
       expect(video, isNot(contains("value: '$gone'")), reason: gone);
     }
+    final settings = File('lib/settings_page.dart').readAsStringSync();
+    expect(settings, contains('openVideoLink(c)'));
+    expect(settings, contains('openVideoEditor(c)'));
   });
 
   test('every line is one word', () {
     for (final label in [
       "Text(tr('Search'))",
-      "Text(tr('Editor'))",
       "Text(tr('Settings'))",
     ]) {
       expect(video, contains(label), reason: label);

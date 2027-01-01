@@ -7,6 +7,11 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Files and Video menus trimmed to Search and Settings. Settings → Files
+  gains Test drive speed, Mediora Send, Sort, Bin, Show (hidden files),
+  Favorites, Analyzer and Private; opened from Files, a "This folder"
+  group adds New and View for the open folder. Settings → Video gains
+  Play from a link and Editor.
 - Photos menu trimmed to Search, Collage, Similar photos and Settings.
   Sort (album order), Bin, Show (hidden albums), Favorites and Private
   moved to Settings → Photos; Report left the menu (it is in the top bar

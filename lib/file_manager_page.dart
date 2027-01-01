@@ -45,7 +45,6 @@ import 'video_player_page.dart';
 import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
-import 'drive_access.dart' show showDriveSpeedTest;
 import 'video_page.dart' show videoLibrary;
 import 'app_language.dart' show tr;
 
@@ -1153,90 +1152,32 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
         GlassMenuButton<String>(
           onSelected: (v) {
             switch (v) {
-              case 'sort':
-                _pickSort();
-              case 'view':
-                _viewMenu();
-              case 'new':
-                _newFolder();
-              case 'storage':
-                _openStorageAnalyzer();
-              case 'hidden':
-                setState(() => _showHidden = !_showHidden);
-                FmPrefs.showHidden = _showHidden;
-                FmPrefs.save();
-                _load(keepScroll: true);
-              case 'speedtest':
-                showDriveSpeedTest(context, sdRoots);
-              case 'wifi':
-                openSendPage(context).then((_) => _load(keepScroll: true));
               case 'search':
                 openGlobalSearch(context);
               case 'settings':
-                openSettings(context).then((_) {
+                openSettings(context,
+                        files: FilesHere(
+                          view: () async => _viewMenu(),
+                          newFolder: _newFolder,
+                          analyzer: _openStorageAnalyzer,
+                        ))
+                    .then((_) {
                   if (!mounted) return;
+                  // Settings may have changed the order or what is hidden.
+                  setState(() {
+                    _sort = SortPrefs.of('files');
+                    _showHidden = FmPrefs.showHidden;
+                  });
                   _load(keepScroll: true);
                 });
-              case 'favourites':
-                openFavourites(context);
-              case 'private':
-                openPrivateFolder(context).then((_) => _load(keepScroll: true));
-              case 'bin':
-                Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const TrashPage()))
-                    .then((_) => _load(keepScroll: true));
             }
           },
           itemBuilder: (_) => [
-            // The order and names the owner chose.
+            // The order and names the owner chose: the rest lives in Settings.
             PopupMenuItem(
                 value: 'search',
                 child: ListTile(leading: Icon(Icons.search), title: Text(tr('Search')))),
             PopupMenuItem(
-                value: 'speedtest',
-                child: ListTile(
-                    leading: Icon(Icons.speed),
-                    title: Text(tr('Test drive speed')),
-                    subtitle: Text(tr('How fast a USB drive really writes')))),
-            PopupMenuItem(
-                value: 'wifi',
-                child: ListTile(
-                    leading: Icon(Icons.wifi_tethering),
-                    title: Text(tr('Mediora Send')),
-                    subtitle: Text(tr('Files to and from phones and computers nearby')))),
-            PopupMenuItem(
-                value: 'sort',
-                child: ListTile(
-                    leading: const Icon(Icons.sort),
-                    title: Text(tr('Sort')),
-                    trailing: Text(sortLabel(_sort),
-                        style: _theme.textTheme.bodySmall))),
-            PopupMenuItem(
-                value: 'view',
-                child: ListTile(
-                    leading: Icon(_grid ? Icons.grid_view : Icons.view_list),
-                    title: Text(tr('View')),
-                    trailing: Text(_grid ? 'Grid' : 'List',
-                        style: _theme.textTheme.bodySmall))),
-            PopupMenuItem(value: 'new', child: ListTile(leading: Icon(Icons.create_new_folder_outlined), title: Text(tr('New')))),
-            PopupMenuItem(value: 'bin', child: ListTile(leading: Icon(Icons.delete_sweep_outlined), title: Text(tr('Bin')))),
-            // Same leading icon slot as the rows around it, so the label lines
-            // up with theirs, and the tick at the far right when it is on.
-            PopupMenuItem(
-                value: 'hidden',
-                child: ListTile(
-                    leading: const Icon(Icons.visibility_outlined),
-                    title: Text(tr('Show')),
-                    trailing: _showHidden ? const Icon(Icons.check) : null)),
-            PopupMenuItem(
-                value: 'favourites',
-                child: ListTile(
-                    leading: Icon(Icons.star_border), title: Text(tr('Favorites')))),
-            PopupMenuItem(value: 'storage', child: ListTile(leading: Icon(Icons.storage), title: Text(tr('Analyzer')))),
-            PopupMenuItem(
-                value: 'private',
-                child: ListTile(
-                    leading: Icon(Icons.lock_outline), title: Text(tr('Private')))),            PopupMenuItem(
                 value: 'settings',
                 child: ListTile(
                     leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),

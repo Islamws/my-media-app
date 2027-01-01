@@ -123,8 +123,8 @@ void main() {
   });
 
   test('the Files menu opens it', () {
-    final src = File('lib/file_manager_page.dart').readAsStringSync();
-    expect(src, contains("case 'wifi':"));
-    expect(src, contains('openSendPage(context)'));
+    final src = File('lib/settings_page.dart').readAsStringSync();
+    expect(src, contains("'Mediora Send'"));
+    expect(src, contains('openSendPage(c)'));
   });
 }

@@ -26,8 +26,7 @@ void main() {
         m.group(1)!
     ];
     expect(labels, [
-      'Search', 'Test drive speed', 'Mediora Send', 'Sort', 'View', 'New', 'Bin', 'Show',
-      'Favorites', 'Analyzer', 'Private', 'Settings',
+      'Search', 'Settings',
     ]);
   });
 }

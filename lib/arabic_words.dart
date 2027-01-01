@@ -1200,6 +1200,17 @@ const Map<String, String> arabicWords = {
   'Hidden albums on the Photos page': 'الألبومات المخفية في صفحة الصور',
   'The photos you starred': 'الصور اللي عليها نجمة',
   'Pictures behind your fingerprint': 'الصور اللي ورا بصمتك',
+  'This folder': 'الفولدر ده',
+  'A new folder in the one that is open': 'فولدر جديد جوه الفولدر المفتوح',
+  'List or grid, icon size': 'قايمة ولا شبكة، حجم الأيقونات',
+  'The order of files and folders': 'ترتيب الملفات والفولدرات',
+  'Deleted files, kept for a while': 'الملفات المحذوفة، محفوظة فترة',
+  'Hidden files and folders': 'الملفات والفولدرات المخفية',
+  'Everything you starred': 'كل حاجة عليها نجمة',
+  'What takes space on the phone': 'إيه اللي واخد مساحة في الموبايل',
+  'Files behind your fingerprint': 'الملفات اللي ورا بصمتك',
+  'A video from a web address': 'فيديو من عنوان على النت',
+  'Cut, join and change videos': 'قص ودمج وتعديل الفيديوهات',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the

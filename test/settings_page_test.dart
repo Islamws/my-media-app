@@ -4,7 +4,7 @@ import 'package:all_in_one/settings_page.dart';
 
 void main() {
   testWidgets('Settings shows every part, and search narrows it', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(420, 2400));
+    await tester.binding.setSurfaceSize(const Size(420, 6000));
     await tester.pumpWidget(const MaterialApp(home: SettingsPage()));
     for (final g in ['General', 'Music', 'Photos', 'Video', 'Files', 'Data & help']) {
       expect(find.text(g), findsOneWidget, reason: g);
