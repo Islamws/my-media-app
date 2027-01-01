@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:all_in_one/settings_page.dart';
@@ -13,5 +14,12 @@ void main() {
     await tester.pump();
     expect(find.text('Backup'), findsOneWidget);
     expect(find.text('Music'), findsNothing);
+  });
+
+  test('the Report button switch lives in Data & help', () {
+    final src = File('lib/settings_page.dart').readAsStringSync();
+    final help = src.substring(src.indexOf("SettingsGroup('Data & help'"));
+    expect(help, contains("'Report button'"));
+    expect(RegExp("'Report button'").allMatches(src).length, 1);
   });
 }

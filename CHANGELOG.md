@@ -7,6 +7,7 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Settings: Report button moves from Files to Data & help.
 - Settings: Bin, Favorites and Private were listed twice, under Photos and
   under Files, and opened the same places. They are now once each, under
   General. The two Show switches, which do different things, are now named
