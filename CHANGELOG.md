@@ -7,6 +7,11 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- No more three-dot menus in the top bars: Photos shows Search, Collage
+  and Settings as buttons, Video shows Search and Settings (and Folder
+  inside a folder), Music shows Search and Settings, and Files adds a
+  Settings button beside its own Search (the second Search is gone).
+  Similar photos moved to Settings → Photos.
 - Files: the three dots on a file or folder row open its menu beside the
   dots (under them near the top of the screen, above them near the
   bottom) instead of in the middle. A hold still brings up the centred

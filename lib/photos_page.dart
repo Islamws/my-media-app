@@ -1,5 +1,4 @@
 import 'activity_profile.dart';
-import 'similar_photos.dart';
 import 'open_elsewhere.dart';
 import 'dart:async';
 import 'dart:io';
@@ -502,29 +501,13 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
 
   // ------------------------------------------------------ the page menu
 
-  /// Everything the Photos page can do, in one list, as complete as the Files
-  /// menu: the Photos-only entries stay, and the ones that make sense here are
-  /// here too. One word a line.
-  List<GlassMenuItem<String>> _pageMenuItems() => [
-        const GlassMenuItem('search', 'Search', icon: Icons.search),
-        const GlassMenuItem('collage', 'Collage',
-            icon: Icons.auto_awesome_mosaic_outlined),
-        const GlassMenuItem('similar', 'Similar photos',
-            icon: Icons.burst_mode_outlined),
-        const GlassMenuItem.divider(),
-        const GlassMenuItem('settings', 'Settings', icon: Icons.settings_outlined),
-      ];
-
+  /// The Photos page's top bar: each thing it does is its own button, no menu.
   Future<void> _pageMenuPicked(String pick) async {
     switch (pick) {
       case 'search':
         openGlobalSearch(context);
       case 'collage':
         _openCollage();
-      case 'similar':
-        await Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const SimilarPhotosPage()));
-        if (mounted) setState(() {});
       case 'settings':
         await openSettings(context);
         if (!mounted) return;
@@ -1327,13 +1310,23 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             itemBuilder: (ctx) => glassMenuEntries(ctx, _albumMenuItems(folder)),
             onSelected: (v) => _albumPicked(folder, v),
           )
-        else
-          GlassMenuButton<String>(
-            icon: const Icon(Icons.more_vert),
-            tooltip: tr('More'),
-            itemBuilder: (ctx) => glassMenuEntries(ctx, _pageMenuItems()),
-            onSelected: _pageMenuPicked,
+        else ...[
+          IconButton(
+            icon: const Icon(Icons.search),
+            tooltip: tr('Search'),
+            onPressed: () => _pageMenuPicked('search'),
           ),
+          IconButton(
+            icon: const Icon(Icons.auto_awesome_mosaic_outlined),
+            tooltip: tr('Collage'),
+            onPressed: () => _pageMenuPicked('collage'),
+          ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: tr('Settings'),
+            onPressed: () => _pageMenuPicked('settings'),
+          ),
+        ],
       ],
     );
   }

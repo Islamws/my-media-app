@@ -14,10 +14,8 @@ void main() {
 
   group('the shape follows how the menu is opened', () {
     test('a three-dot button drops its menu down', () {
-      expect(RegExp(r'GlassMenuButton<String>').allMatches(photos).length,
-          greaterThanOrEqualTo(2),
-          reason: 'the page dots and the dots inside an album');
-      expect(photos, contains('glassMenuEntries(ctx, _pageMenuItems())'));
+      expect(photos, contains('GlassMenuButton<String>('),
+          reason: 'the dots inside an album');
       expect(photos, contains('glassMenuEntries(ctx, _albumMenuItems(folder))'));
     });
 
@@ -30,7 +28,6 @@ void main() {
     });
 
     test('one list feeds both shapes, so they cannot drift apart', () {
-      expect(photos, contains('List<GlassMenuItem<String>> _pageMenuItems()'));
       expect(photos, contains('List<GlassMenuItem<String>> _albumMenuItems('));
       expect(photos, contains('glassMenuRows('));
       expect(glass, contains('List<PopupMenuEntry<T>> glassMenuEntries<T>('));
@@ -102,17 +99,13 @@ void main() {
       }
     });
 
-    test('the page menu has the entries the owner chose', () {
-      final start = photos.indexOf('List<GlassMenuItem<String>> _pageMenuItems()');
-      final menu = photos.substring(start, photos.indexOf('];', start));
-      for (final entry in ["'Search'", "'Collage'", "'Similar photos'", "'Settings'"]) {
-        expect(menu, contains(entry), reason: entry);
-      }
-      for (final gone in ["'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'", "'Report'"]) {
-        expect(menu, isNot(contains(gone)), reason: 'moved to Settings: $gone');
+    test('the page bar is buttons, the rest lives in Settings', () {
+      expect(photos, isNot(contains('_pageMenuItems')));
+      for (final b in ["_pageMenuPicked('search')", "_pageMenuPicked('collage')", "_pageMenuPicked('settings')"]) {
+        expect(photos, contains(b), reason: b);
       }
       final settings = File('lib/settings_page.dart').readAsStringSync();
-      for (final moved in ["'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'"]) {
+      for (final moved in ["'Similar photos'", "'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'"]) {
         expect(settings, contains(moved), reason: moved);
       }
       expect(RegExp("'Rescan'").allMatches(settings).length, 1, reason: 'one Rescan, in General');
