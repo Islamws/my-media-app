@@ -107,17 +107,12 @@ void main() {
         "'Search'",
         "'Sort'",
         "'Collage'",
-        "'Appearance'",
-        "'View'",
-        "'Rescan'",
         "'Bin'",
         "'Show'",
         "'Favorites'",
         "'Private'",
         "'Report'",
-        "'Backup'",
-        "'Restore'",
-        "'About'",
+        "'Settings'",
       ]) {
         expect(photos, contains(entry), reason: entry);
       }

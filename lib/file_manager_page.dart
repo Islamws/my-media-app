@@ -1,4 +1,5 @@
 import 'send_page.dart';
+import 'settings_page.dart';
 import 'activity_profile.dart';
 import 'open_elsewhere.dart';
 import 'open_in_sheets.dart';
@@ -15,7 +16,6 @@ import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'selection_bar.dart';
 import 'share_sheet.dart';
-import 'about_page.dart';
 import 'package:path_provider/path_provider.dart';
 import 'apps_page.dart';
 import 'archive_page.dart';
@@ -46,7 +46,6 @@ import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
 import 'drive_access.dart' show showDriveSpeedTest;
-import 'language_picker.dart';
 import 'video_page.dart' show videoLibrary;
 import 'app_language.dart' show tr;
 
@@ -192,7 +191,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   File? _viewFile;
   bool get _grid => _gridFor[_dir] ?? widget.grid ?? false;
   bool _showHidden = false;
-  bool _showReport = false;
   SortOrder _sort = defaultSort;
   bool _searching = false;
   String _query = '';
@@ -243,7 +241,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       if (!mounted) return;
       setState(() {
         _showHidden = FmPrefs.showHidden;
-        _showReport = FmPrefs.reportButton;
       });
       _load(keepScroll: true);
     });
@@ -1169,31 +1166,19 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                 FmPrefs.showHidden = _showHidden;
                 FmPrefs.save();
                 _load(keepScroll: true);
-              case 'report':
-                setState(() => _showReport = !_showReport);
-                FmPrefs.reportButton = _showReport;
-                FmPrefs.save();
-                saveReportPref(_showReport);
-              case 'look':
-                openAppearance(context);
-              case 'fileslook':
-                showFilesLookPicker(context);
-              case 'language':
-                showLanguagePicker(context);
               case 'speedtest':
                 showDriveSpeedTest(context, sdRoots);
               case 'wifi':
                 openSendPage(context).then((_) => _load(keepScroll: true));
-              case 'about':
-                openAbout(context);
               case 'search':
                 openGlobalSearch(context);
+              case 'settings':
+                openSettings(context).then((_) {
+                  if (!mounted) return;
+                  _load(keepScroll: true);
+                });
               case 'favourites':
                 openFavourites(context);
-              case 'backup':
-                _exportBackup();
-              case 'restore':
-                _restoreBackup();
               case 'private':
                 openPrivateFolder(context).then((_) => _load(keepScroll: true));
               case 'bin':
@@ -1226,14 +1211,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
                     title: Text(tr('Sort')),
                     trailing: Text(sortLabel(_sort),
                         style: _theme.textTheme.bodySmall))),
-            PopupMenuItem(value: 'look', child: ListTile(leading: Icon(Icons.palette_outlined), title: Text(tr('Appearance')))),
-            PopupMenuItem(
-                value: 'fileslook',
-                child: ListTile(
-                    leading: const Icon(Icons.dashboard_customize_outlined),
-                    title: Text(tr('Files look')),
-                    trailing: Text(filesLookStore.look.label,
-                        style: _theme.textTheme.bodySmall))),
             PopupMenuItem(
                 value: 'view',
                 child: ListTile(
@@ -1259,29 +1236,10 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
             PopupMenuItem(
                 value: 'private',
                 child: ListTile(
-                    leading: Icon(Icons.lock_outline), title: Text(tr('Private')))),
-            PopupMenuItem(
-                value: 'report',
+                    leading: Icon(Icons.lock_outline), title: Text(tr('Private')))),            PopupMenuItem(
+                value: 'settings',
                 child: ListTile(
-                    leading: const Icon(Icons.bug_report_outlined),
-                    title: Text(tr('Report')),
-                    trailing: _showReport ? const Icon(Icons.check) : null)),
-            PopupMenuItem(
-                value: 'backup',
-                child: ListTile(
-                    leading: Icon(Icons.save_alt), title: Text(tr('Backup')))),
-            PopupMenuItem(
-                value: 'restore',
-                child: ListTile(
-                    leading: Icon(Icons.settings_backup_restore),
-                    title: Text(tr('Restore')))),
-            PopupMenuItem(
-                value: 'language',
-                child: ListTile(
-                    leading: Icon(Icons.translate),
-                    title: Text(tr('Language')),
-                    subtitle: Text(languageChoiceLabel()))),
-            PopupMenuItem(value: 'about', child: ListTile(leading: Icon(Icons.info_outline), title: Text(tr('About')))),
+                    leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
           ],
         ),
       ],
@@ -1311,62 +1269,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       _say("Couldn't write the backup: $e");
     }
   }
-
-  Future<void> _restoreBackup() async {
-    List<BackupFile> backups;
-    try {
-      backups = await findBackups();
-    } catch (_) {
-      backups = const [];
-    }
-    if (!mounted) return;
-    if (backups.isEmpty) {
-      _say(tr('No backup files found. Backups are saved in the Download folder.'));
-      return;
-    }
-    final picked = await showGlassSheet<BackupFile>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            ListTile(
-              title: Text(tr('Restore from a backup')),
-              subtitle: Text(tr('Playlists and favourites are merged with what is on the phone. '
-                  'Everything else is replaced.')),
-            ),
-            for (final backup in backups.take(20))
-              ListTile(
-                leading: const Icon(Icons.settings_backup_restore),
-                title: Text(backup.name),
-                subtitle: Text(backup.error ??
-                    '${backup.playlists} playlists · ${backup.stars} favourites · ${_dateText(backup.modified)}'),
-                enabled: backup.error == null,
-                onTap: () => Navigator.of(context).pop(backup),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final result = await importBackup(File(picked.path));
-    if (!mounted) return;
-    if (result.error != null) {
-      _say(result.error!);
-      return;
-    }
-    final parts = [
-      if (result.playlists > 0) '${result.playlists} new playlists',
-      if (result.stars > 0) '${result.stars} new favourites',
-    ];
-    _say(parts.isEmpty
-        ? 'Restored. Everything was already on the phone.'
-        : 'Restored ${parts.join(' and ')}. Reopen the app to see the restored look settings.');
-  }
-
-  String _dateText(DateTime d) =>
-      '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   void _say(String text) {
     if (!mounted) return;

@@ -7,6 +7,14 @@ release they first shipped in, newest first.
 ## Unreleased
 
 ### Changed
+- Settings now holds the Photos, Video and Files settings too, with a
+  General group (Appearance, Language) at the top and Data & help
+  (Backup, Restore, About) at the end. Photos drops Appearance, View,
+  Rescan, Backup, Restore and About from its menu; Video drops
+  Appearance, View and Rescan; Files drops Appearance, Files look, the
+  Report button switch, Language, Backup, Restore and About. Each menu
+  gets a Settings line instead. The Files "View" stays in its menu,
+  since grid or list is chosen per folder.
 - Settings: a new Settings screen, laid out like Prism's (a search
   field, then rounded groups with a coloured sign, what is inside and an
   arrow). The Music menu now holds only Search and Settings; Tabs,

@@ -23,25 +23,20 @@ void main() {
     expect(video, contains("icon: const Icon(Icons.more_vert)"));
   });
 
-  test('the order is search, editor, appearance, view, rescan', () {
-    final search = at("value: 'search'");
-    final editor = at("value: 'editor'");
-    final look = at("value: 'look'");
-    final view = at("value: 'view'");
-    final rescan = at("value: 'rescan'");
-    expect(search, lessThan(editor));
-    expect(editor, lessThan(look));
-    expect(look, lessThan(view));
-    expect(view, lessThan(rescan));
+  test('the order is search, link, editor, settings; the rest lives in Settings', () {
+    expect(at("value: 'search'"), lessThan(at("value: 'link'")));
+    expect(at("value: 'link'"), lessThan(at("value: 'editor'")));
+    expect(at("value: 'editor'"), lessThan(at("value: 'settings'")));
+    for (final gone in ['look', 'view', 'rescan']) {
+      expect(video, isNot(contains("value: '$gone'")), reason: gone);
+    }
   });
 
   test('every line is one word', () {
     for (final label in [
       "Text(tr('Search'))",
       "Text(tr('Editor'))",
-      "Text(tr('Appearance'))",
-      "Text(tr('View'))",
-      "Text(tr('Rescan'))",
+      "Text(tr('Settings'))",
     ]) {
       expect(video, contains(label), reason: label);
     }
