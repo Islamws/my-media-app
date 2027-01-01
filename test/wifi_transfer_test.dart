@@ -125,6 +125,6 @@ void main() {
   test('the Files menu opens it', () {
     final src = File('lib/file_manager_page.dart').readAsStringSync();
     expect(src, contains("case 'wifi':"));
-    expect(src, contains('openWifiTransfer(context)'));
+    expect(src, contains('openSendPage(context)'));
   });
 }

@@ -6,6 +6,18 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Added
+- Mediora Send: the Wi-Fi transfer screen is now a radar, in the spirit of
+  Prism's phone app. This phone sits in the middle, the phones and
+  computers on the same Wi-Fi appear around it, each in its own colour;
+  a line of light runs to the one being sent to and a ring around it
+  fills as the files go. It speaks the open LocalSend protocol (v2), so
+  it sends to and receives from other Medioras, LocalSend and Prism.
+  Every incoming transfer is asked first; files land in
+  Download/All in One with a free name, never overwriting. The computer
+  without an app still opens the address and code in its browser, as
+  before. "Send nearby" in a file's menu and in the selection bar.
+
 ### Fixed
 - Flash-drive copies bursting then freezing (764 MB "moved" in under a
   second, then stuck at 52% and 0 B/s): the writer raced into page cache
