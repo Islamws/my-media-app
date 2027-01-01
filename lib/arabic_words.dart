@@ -1178,6 +1178,21 @@ const Map<String, String> arabicWords = {
   'Send to': 'ابعت لـ',
   'Phone': 'الموبايل',
   'Send': 'ابعت',
+  'On': 'شغال',
+  'General': 'عام',
+  'The words in the app': 'لغة الكلام في البرنامج',
+  'Data & help': 'البيانات والمساعدة',
+  'List or grid, icon size, order': 'قايمة ولا شبكة، حجم الأيقونات، الترتيب',
+  'Look for new photos on the phone': 'دوّر على صور جديدة في الموبايل',
+  'Looking for new photos…': 'بدوّر على صور جديدة…',
+  'Look for new videos on the phone': 'دوّر على فيديوهات جديدة في الموبايل',
+  'Looking for new videos…': 'بدوّر على فيديوهات جديدة…',
+  'How folders and files are drawn': 'شكل الفولدرات والملفات',
+  'Report button': 'زرار الإبلاغ',
+  'A button in the top bar to send a problem report': 'زرار فوق تبعت بيه تقرير عن مشكلة',
+  'Playlists, favourites and settings to a file': 'قوايم التشغيل والمفضلة والإعدادات في ملف',
+  'From a backup file in Download': 'من ملف نسخة احتياطية في Download',
+  'Version, updates, thanks': 'الإصدار، التحديثات، الشكر',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the

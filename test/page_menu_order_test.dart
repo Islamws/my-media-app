@@ -13,8 +13,8 @@ void main() {
         m.group(1)!
     ];
     expect(labels, [
-      'Search', 'Sort', 'Collage', 'Appearance', 'View', 'Rescan', 'Bin',
-      'Show', 'Favorites', 'Private', 'Report', 'Backup', 'Restore', 'About',
+      'Search', 'Sort', 'Collage', 'Similar photos', 'Bin',
+      'Show', 'Favorites', 'Private', 'Report', 'Settings',
     ]);
   });
 
@@ -23,12 +23,12 @@ void main() {
     final start = src.indexOf("// The order and names the owner chose.");
     final body = src.substring(start, src.indexOf('          ],', start));
     final labels = [
-      for (final m in RegExp(r"title: (?:const )?Text\('([^']+)'\)").allMatches(body))
+      for (final m in RegExp(r"(?<!sub)title: (?:const )?Text\(tr\('([^']+)'\)\)").allMatches(body))
         m.group(1)!
     ];
     expect(labels, [
-      'Search', 'Sort', 'Appearance', 'View', 'New', 'Bin', 'Show',
-      'Favorites', 'Analyzer', 'Private', 'Report', 'Backup', 'Restore', 'About',
+      'Search', 'Test drive speed', 'Mediora Send', 'Sort', 'View', 'New', 'Bin', 'Show',
+      'Favorites', 'Analyzer', 'Private', 'Settings',
     ]);
   });
 }

@@ -1,11 +1,22 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
+import 'about_page.dart';
 import 'app_language.dart' show tr;
 import 'app_look.dart';
+import 'backup.dart';
 import 'diagnostics.dart';
+import 'file_manager_page.dart' show FmPrefs, showFilesLookPicker, filesLookStore;
+import 'glass_sheet.dart';
+import 'language_picker.dart';
 import 'library.dart';
+import 'media_view.dart';
 import 'music_page.dart' show showMusicViewSettings;
 import 'music_tabs.dart';
+import 'photos_model.dart';
+import 'photos_page.dart' show photoView;
+import 'video_page.dart' show videoView, videoLibrary;
 
 /// One line of Settings: a coloured sign, a name, what is inside, an arrow.
 class SettingsEntry {
@@ -13,13 +24,15 @@ class SettingsEntry {
   final Color color;
   final String title;
   final String detail;
-  final void Function(BuildContext) open;
+  final Future<void> Function(BuildContext) open;
 
-  /// Opens something on the same screen (a sheet) rather than a page, so no
-  /// arrow is drawn.
+  /// What it is set to now, shown at the end of the line ("On", "Arabic").
+  final String Function()? value;
+
+  /// Does its work on the spot rather than opening something, so no arrow.
   final bool action;
   const SettingsEntry(this.icon, this.color, this.title, this.detail, this.open,
-      {this.action = false});
+      {this.value, this.action = false});
 }
 
 class SettingsGroup {
@@ -28,22 +41,157 @@ class SettingsGroup {
   const SettingsGroup(this.title, this.entries);
 }
 
-/// The groups of Settings, in order. Each part of the app gets its own group.
+const _violet = Color(0xFF7B66F5);
+const _blue = Color(0xFF4C8DFF);
+const _teal = Color(0xFF22B8A7);
+const _amber = Color(0xFFF2A93B);
+const _red = Color(0xFFF0605D);
+const _pink = Color(0xFFE45BB5);
+const _green = Color(0xFF5DBB63);
+const _grey = Color(0xFF8E8E99);
+
+void _say(BuildContext context, String text) {
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(persist: false, content: Text(tr(text))));
+}
+
+Future<void> _now(void Function() job) async => job();
+
+Future<void> _backup(BuildContext context) async {
+  try {
+    final file = await exportBackup();
+    if (!context.mounted) return;
+    final name = file.path.substring(file.path.lastIndexOf('/') + 1);
+    final folder = file.parent.path.substring(file.parent.path.lastIndexOf('/') + 1);
+    _say(context, 'Backup saved to $folder/$name');
+  } catch (e) {
+    if (context.mounted) _say(context, "Couldn't write the backup: $e");
+  }
+}
+
+String _dateText(DateTime d) =>
+    '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+Future<void> _restore(BuildContext context) async {
+  List<BackupFile> backups;
+  try {
+    backups = await findBackups();
+  } catch (_) {
+    backups = const [];
+  }
+  if (!context.mounted) return;
+  if (backups.isEmpty) {
+    _say(context, 'No backup files found. Backups are saved in the Download folder.');
+    return;
+  }
+  final picked = await showGlassSheet<BackupFile>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) => SafeArea(
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(
+            title: Text(tr('Restore from a backup')),
+            subtitle: Text(tr('Playlists and favourites are merged with what is on the phone. '
+                'Everything else is replaced.')),
+          ),
+          for (final backup in backups.take(20))
+            ListTile(
+              leading: const Icon(Icons.settings_backup_restore),
+              title: Text(backup.name),
+              subtitle: Text(backup.error ??
+                  '${backup.playlists} playlists · ${backup.stars} favourites · ${_dateText(backup.modified)}'),
+              enabled: backup.error == null,
+              onTap: () => Navigator.of(sheet).pop(backup),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  final result = await importBackup(File(picked.path));
+  if (!context.mounted) return;
+  if (result.error != null) {
+    _say(context, result.error!);
+    return;
+  }
+  final parts = [
+    if (result.playlists > 0) '${result.playlists} new playlists',
+    if (result.stars > 0) '${result.stars} new favourites',
+  ];
+  _say(
+      context,
+      parts.isEmpty
+          ? 'Restored. Everything was already on the phone.'
+          : 'Restored ${parts.join(' and ')}. Reopen the app to see the restored look settings.');
+}
+
+/// The groups of Settings, in order: what is the same everywhere first, then
+/// each part of the app.
 List<SettingsGroup> settingsGroups() => [
+      SettingsGroup('General', [
+        SettingsEntry(Icons.palette_outlined, _pink, 'Appearance',
+            'Theme, colour, glass, background', (c) async => openAppearance(c)),
+        SettingsEntry(Icons.translate_rounded, _blue, 'Language', 'The words in the app',
+            (c) async => showLanguagePicker(c),
+            value: languageChoiceLabel),
+      ]),
       SettingsGroup('Music', [
-        SettingsEntry(Icons.tab_rounded, const Color(0xFF7B66F5), 'Tabs',
-            'Which tabs show, and their order', showMusicTabsSheet),
-        SettingsEntry(Icons.palette_outlined, const Color(0xFFE45BB5), 'Appearance',
-            'Theme, colour, glass, background', openAppearance),
-        SettingsEntry(Icons.tune_rounded, const Color(0xFF4C8DFF), 'View',
-            'Sort, list or grid, what each song shows', showMusicViewSettings),
-        SettingsEntry(Icons.refresh_rounded, const Color(0xFF22B8A7), 'Rescan',
-            'Look for new songs on the phone', (context) {
-          musicLibrary.scan();
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(persist: false, content: Text(tr('Looking for new songs…'))));
-        }, action: true),
+        SettingsEntry(Icons.tab_rounded, _violet, 'Tabs', 'Which tabs show, and their order',
+            (c) async => showMusicTabsSheet(c)),
+        SettingsEntry(Icons.tune_rounded, _blue, 'View', 'Sort, list or grid, what each song shows',
+            (c) async => showMusicViewSettings(c)),
+        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new songs on the phone',
+            (c) => _now(() {
+                  musicLibrary.scan();
+                  _say(c, 'Looking for new songs…');
+                }),
+            action: true),
+      ]),
+      SettingsGroup('Photos', [
+        SettingsEntry(Icons.tune_rounded, _amber, 'View', 'List or grid, icon size, order',
+            (c) async => showMediaViewSettings(c, photoView),
+            value: () =>
+                '${photoView.layout == MediaLayout.grid ? tr('Grid') : tr('List')} · ${(photoView.size * 100).round()}%'),
+        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new photos on the phone',
+            (c) => _now(() {
+                  photoLibrary.scan();
+                  _say(c, 'Looking for new photos…');
+                }),
+            action: true),
+      ]),
+      SettingsGroup('Video', [
+        SettingsEntry(Icons.tune_rounded, _red, 'View', 'List or grid, icon size, order',
+            (c) async => showMediaViewSettings(c, videoView),
+            value: () => videoView.layout == MediaLayout.grid ? tr('Grid') : tr('List')),
+        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new videos on the phone',
+            (c) => _now(() {
+                  videoLibrary.scan();
+                  _say(c, 'Looking for new videos…');
+                }),
+            action: true),
+      ]),
+      SettingsGroup('Files', [
+        SettingsEntry(Icons.dashboard_customize_outlined, _violet, 'Files look',
+            'How folders and files are drawn', showFilesLookPicker,
+            value: () => tr(filesLookStore.look.label)),
+        SettingsEntry(Icons.bug_report_outlined, _grey, 'Report button',
+            'A button in the top bar to send a problem report', (c) async {
+          FmPrefs.reportButton = !FmPrefs.reportButton;
+          FmPrefs.save();
+          await saveReportPref(FmPrefs.reportButton);
+        }, value: () => FmPrefs.reportButton ? tr('On') : tr('Off'), action: true),
+      ]),
+      SettingsGroup('Data & help', [
+        SettingsEntry(Icons.save_alt_rounded, _green, 'Backup',
+            'Playlists, favourites and settings to a file', _backup,
+            action: true),
+        SettingsEntry(Icons.settings_backup_restore_rounded, _amber, 'Restore',
+            'From a backup file in Download', _restore),
+        SettingsEntry(Icons.info_outline_rounded, _blue, 'About', 'Version, updates, thanks',
+            (c) async => openAbout(c)),
       ]),
     ];
 
@@ -107,7 +255,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   style: text.titleSmall
                       ?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700)),
             ),
-            _Card(entries: entries),
+            _Card(entries: entries, onChanged: () => setState(() {})),
           ],
           if (groups.isEmpty)
             Padding(
@@ -123,7 +271,8 @@ class _SettingsPageState extends State<SettingsPage> {
 
 class _Card extends StatelessWidget {
   final List<SettingsEntry> entries;
-  const _Card({required this.entries});
+  final VoidCallback onChanged;
+  const _Card({required this.entries, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -147,7 +296,10 @@ class _Card extends StatelessWidget {
                   endIndent: 16,
                   color: scheme.outlineVariant.withValues(alpha: 0.5)),
             InkWell(
-              onTap: () => entries[i].open(context),
+              onTap: () async {
+                await entries[i].open(context);
+                onChanged();
+              },
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Row(children: [
@@ -170,6 +322,12 @@ class _Card extends StatelessWidget {
                           style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                     ]),
                   ),
+                  if (entries[i].value != null)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 8),
+                      child: Text(entries[i].value!(),
+                          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                    ),
                   if (!entries[i].action)
                     Icon(Icons.chevron_right, color: scheme.onSurfaceVariant)
                   else

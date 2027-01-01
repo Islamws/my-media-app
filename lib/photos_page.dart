@@ -45,6 +45,7 @@ import 'backup.dart';
 import 'private_files.dart';
 import 'storage_analyzer_page.dart';
 import 'app_language.dart' show tr;
+import 'settings_page.dart';
 
 export 'photos_model.dart';
 
@@ -507,13 +508,7 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
             icon: Icons.auto_awesome_mosaic_outlined),
         const GlassMenuItem('similar', 'Similar photos',
             icon: Icons.burst_mode_outlined),
-        const GlassMenuItem('look', 'Appearance', icon: Icons.palette_outlined),
-        GlassMenuItem('view', 'View',
-            icon: Icons.tune,
-            detail:
-                '${photoView.layout == MediaLayout.grid ? 'Grid' : 'List'} · ${(photoView.size * 100).round()}%'),
         const GlassMenuItem.divider(),
-        const GlassMenuItem('rescan', 'Rescan', icon: Icons.refresh),
         const GlassMenuItem('bin', 'Bin', icon: Icons.delete_sweep_outlined),
         GlassMenuItem('hidden', 'Show',
             icon: Icons.visibility_outlined, checked: _showHidden),
@@ -521,11 +516,8 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         const GlassMenuItem('private', 'Private', icon: Icons.lock_outline),
         const GlassMenuItem.divider(),
         const GlassMenuItem('report', 'Report', icon: Icons.bug_report_outlined),
-        const GlassMenuItem('backup', 'Backup', icon: Icons.save_alt),
-        const GlassMenuItem('restore', 'Restore',
-            icon: Icons.settings_backup_restore),
         const GlassMenuItem.divider(),
-        const GlassMenuItem('about', 'About', icon: Icons.info_outline),
+        const GlassMenuItem('settings', 'Settings', icon: Icons.settings_outlined),
       ];
 
   Future<void> _pageMenuPicked(String pick) async {
@@ -534,8 +526,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         openGlobalSearch(context);
       case 'sort':
         _pickAlbumSort();
-      case 'view':
-        showMediaViewSettings(context, photoView, asMenu: true);
       case 'collage':
         _openCollage();
       case 'similar':
@@ -551,22 +541,14 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         if (mounted) setState(() {});
       case 'hidden':
         setState(() => _showHidden = !_showHidden);
-      case 'rescan':
-        photoLibrary.scan();
       case 'bin':
         _openTrash();
       case 'storage':
         await _openStorage();
-      case 'backup':
-        await _backup();
-      case 'restore':
-        await _restore();
       case 'report':
         showDiagnostics(context);
-      case 'look':
-        openAppearance(context);
-      case 'about':
-        openAbout(context);
+      case 'settings':
+        openSettings(context);
     }
   }
 
@@ -583,50 +565,6 @@ class _PhotosPageState extends State<PhotosPage> with WidgetsBindingObserver {
         initialRoot: roots.contains(internalRoot) ? internalRoot : roots.first,
       ),
     ));
-  }
-
-  Future<void> _backup() async {
-    try {
-      final file = await exportBackup();
-      if (mounted) _snack('Backed up to ${baseName(file.path)}');
-    } catch (e) {
-      if (mounted) _snack("Couldn't back up: $e");
-    }
-  }
-
-  Future<void> _restore() async {
-    List<BackupFile> backups;
-    try {
-      backups = await findBackups();
-    } catch (_) {
-      backups = const [];
-    }
-    if (!mounted) return;
-    if (backups.isEmpty) {
-      _snack(tr('No backups found. They are kept in the Download folder.'));
-      return;
-    }
-    final picked = await showGlassMenu<BackupFile>(
-      context: context,
-      title: tr('Restore'),
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final b in backups.take(12))
-            GlassMenuRow(
-              icon: Icons.settings_backup_restore,
-              label: b.name,
-              detail: b.error ?? '${b.playlists} playlists · ${b.stars} favourites',
-              onTap: b.error == null ? () => Navigator.pop(ctx, b) : null,
-            ),
-        ],
-      ),
-    );
-    if (picked == null || !mounted) return;
-    final result = await importBackup(File(picked.path));
-    if (!mounted) return;
-    _snack(result.error ??
-        'Restored. Reopen the app to see the restored look settings.');
   }
 
   // ------------------------------------------------------ album actions

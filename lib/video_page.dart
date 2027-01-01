@@ -31,6 +31,7 @@ import 'sort_order.dart';
 import 'sort_sheet.dart';
 import 'glass_sheet.dart';
 import 'app_language.dart' show tr;
+import 'settings_page.dart';
 
 const _videoExts = {
   '.mp4', '.mkv', '.avi', '.mov', '.webm', '.3gp',
@@ -860,12 +861,8 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   openVideoEditor(context);
                 case 'sort':
                   _pickSort();
-                case 'view':
-                  showMediaViewSettings(context, videoView);
-                case 'look':
-                  openAppearance(context);
-                case 'rescan':
-                  videoLibrary.scan();
+                case 'settings':
+                  openSettings(context);
                 case 'link':
                   _openLink();
               }
@@ -885,17 +882,9 @@ class _VideoPageState extends State<VideoPage> with WidgetsBindingObserver {
                   child: ListTile(
                       leading: Icon(Icons.movie_edit), title: Text(tr('Editor')))),
               PopupMenuItem(
-                  value: 'look',
+                  value: 'settings',
                   child: ListTile(
-                      leading: Icon(Icons.palette_outlined),
-                      title: Text(tr('Appearance')))),
-              PopupMenuItem(
-                  value: 'view',
-                  child: ListTile(leading: Icon(Icons.tune), title: Text(tr('View')))),
-              PopupMenuItem(
-                  value: 'rescan',
-                  child: ListTile(
-                      leading: Icon(Icons.refresh), title: Text(tr('Rescan')))),
+                      leading: Icon(Icons.settings_outlined), title: Text(tr('Settings')))),
               // The folder's own actions stay, at the end, and only inside one.
               if (inFolder)
                 PopupMenuItem(
