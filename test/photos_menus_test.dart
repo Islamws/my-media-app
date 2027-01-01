@@ -97,34 +97,33 @@ void main() {
       ]) {
         expect(photos, isNot(contains(gone)), reason: 'still there: $gone');
       }
-      for (final short in ["'Wallpaper'", "'PDF'", "'Favourite'", "'Note'", "'Swipe'", "'Open with'", "'Show'", "'View'", "'Sort'"]) {
+      for (final short in ["'Wallpaper'", "'PDF'", "'Favourite'", "'Note'", "'Swipe'", "'Open with'", "'View'", "'Sort'"]) {
         expect(photos, contains(short), reason: short);
       }
     });
 
     test('the page menu has the entries the owner chose', () {
-      for (final entry in [
-        "'Search'",
-        "'Sort'",
-        "'Collage'",
-        "'Bin'",
-        "'Show'",
-        "'Favorites'",
-        "'Private'",
-        "'Report'",
-        "'Settings'",
-      ]) {
-        expect(photos, contains(entry), reason: entry);
+      final start = photos.indexOf('List<GlassMenuItem<String>> _pageMenuItems()');
+      final menu = photos.substring(start, photos.indexOf('];', start));
+      for (final entry in ["'Search'", "'Collage'", "'Similar photos'", "'Settings'"]) {
+        expect(menu, contains(entry), reason: entry);
       }
+      for (final gone in ["'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'", "'Report'"]) {
+        expect(menu, isNot(contains(gone)), reason: 'moved to Settings: $gone');
+      }
+      final settings = File('lib/settings_page.dart').readAsStringSync();
+      for (final moved in ["'Sort'", "'Bin'", "'Show'", "'Favorites'", "'Private'"]) {
+        expect(settings, contains(moved), reason: moved);
+      }
+      expect(RegExp("'Rescan'").allMatches(settings).length, 1, reason: 'one Rescan, in General');
     });
 
     test('the shared entries do the Photos thing, not the Files one', () {
-      expect(photos, contains('openFavourites(context, kind: FavKind.photo)'),
+      final settings = File('lib/settings_page.dart').readAsStringSync();
+      expect(settings, contains('openFavourites(c, kind: FavKind.photo)'),
           reason: 'his photo favourites, not every kind');
-      expect(photos, contains('openPrivateFolder(context, photosOnly: true)'),
+      expect(settings, contains('openPrivateFolder(c, photosOnly: true)'),
           reason: 'the pictures in the private folder');
-      expect(photos, contains('showDiagnostics(context)'),
-          reason: 'the report sheet, not the Files switch');
     });
 
     test('a row that is a switch says what it is set to on its second line', () {

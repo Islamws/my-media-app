@@ -15,7 +15,12 @@ import 'media_view.dart';
 import 'music_page.dart' show showMusicViewSettings;
 import 'music_tabs.dart';
 import 'photos_model.dart';
-import 'photos_page.dart' show photoView;
+import 'photos_page.dart' show photoView, photosShowHidden, TrashPage;
+import 'favourites.dart' show FavKind;
+import 'favourites_page.dart' show openFavourites;
+import 'private_files.dart' show openPrivateFolder;
+import 'sort_order.dart';
+import 'sort_sheet.dart';
 import 'video_page.dart' show videoView, videoLibrary;
 
 /// One line of Settings: a coloured sign, a name, what is inside, an arrow.
@@ -137,41 +142,51 @@ List<SettingsGroup> settingsGroups() => [
         SettingsEntry(Icons.translate_rounded, _blue, 'Language', 'The words in the app',
             (c) async => showLanguagePicker(c),
             value: languageChoiceLabel),
+        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan',
+            'Look for new songs, photos and videos on the phone',
+            (c) => _now(() {
+                  musicLibrary.scan();
+                  photoLibrary.scan();
+                  videoLibrary.scan();
+                  _say(c, 'Looking for new songs, photos and videos…');
+                }),
+            action: true),
       ]),
       SettingsGroup('Music', [
         SettingsEntry(Icons.tab_rounded, _violet, 'Tabs', 'Which tabs show, and their order',
             (c) async => showMusicTabsSheet(c)),
         SettingsEntry(Icons.tune_rounded, _blue, 'View', 'Sort, list or grid, what each song shows',
             (c) async => showMusicViewSettings(c)),
-        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new songs on the phone',
-            (c) => _now(() {
-                  musicLibrary.scan();
-                  _say(c, 'Looking for new songs…');
-                }),
-            action: true),
       ]),
       SettingsGroup('Photos', [
         SettingsEntry(Icons.tune_rounded, _amber, 'View', 'List or grid, icon size, order',
             (c) async => showMediaViewSettings(c, photoView),
             value: () =>
                 '${photoView.layout == MediaLayout.grid ? tr('Grid') : tr('List')} · ${(photoView.size * 100).round()}%'),
-        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new photos on the phone',
-            (c) => _now(() {
-                  photoLibrary.scan();
-                  _say(c, 'Looking for new photos…');
-                }),
-            action: true),
+        SettingsEntry(Icons.sort_rounded, _blue, 'Sort', 'The order of the albums', (c) async {
+          final picked = await showSortSheet(c, current: SortPrefs.of('photosAlbums'), options: const [
+            SortOrder.nameNatural,
+            SortOrder.newest,
+            SortOrder.oldest,
+            SortOrder.largest,
+            SortOrder.smallest,
+          ]);
+          if (picked != null) await SortPrefs.set('photosAlbums', picked);
+        }, value: () => tr(sortLabel(SortPrefs.of('photosAlbums')))),
+        SettingsEntry(Icons.delete_sweep_outlined, _red, 'Bin', 'Deleted photos, kept for a while',
+            (c) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => const TrashPage()))),
+        SettingsEntry(Icons.visibility_outlined, _teal, 'Show', 'Hidden albums on the Photos page',
+            (c) => _now(() => photosShowHidden.value = !photosShowHidden.value),
+            value: () => photosShowHidden.value ? tr('On') : tr('Off'), action: true),
+        SettingsEntry(Icons.star_border_rounded, _amber, 'Favorites', 'The photos you starred',
+            (c) => openFavourites(c, kind: FavKind.photo)),
+        SettingsEntry(Icons.lock_outline_rounded, _violet, 'Private', 'Pictures behind your fingerprint',
+            (c) => openPrivateFolder(c, photosOnly: true)),
       ]),
       SettingsGroup('Video', [
         SettingsEntry(Icons.tune_rounded, _red, 'View', 'List or grid, icon size, order',
             (c) async => showMediaViewSettings(c, videoView),
             value: () => videoView.layout == MediaLayout.grid ? tr('Grid') : tr('List')),
-        SettingsEntry(Icons.refresh_rounded, _teal, 'Rescan', 'Look for new videos on the phone',
-            (c) => _now(() {
-                  videoLibrary.scan();
-                  _say(c, 'Looking for new videos…');
-                }),
-            action: true),
       ]),
       SettingsGroup('Files', [
         SettingsEntry(Icons.dashboard_customize_outlined, _violet, 'Files look',

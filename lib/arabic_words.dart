@@ -1193,6 +1193,13 @@ const Map<String, String> arabicWords = {
   'Playlists, favourites and settings to a file': 'قوايم التشغيل والمفضلة والإعدادات في ملف',
   'From a backup file in Download': 'من ملف نسخة احتياطية في Download',
   'Version, updates, thanks': 'الإصدار، التحديثات، الشكر',
+  'Look for new songs, photos and videos on the phone': 'دوّر على أغاني وصور وفيديوهات جديدة في الموبايل',
+  'Looking for new songs, photos and videos…': 'بدوّر على أغاني وصور وفيديوهات جديدة…',
+  'The order of the albums': 'ترتيب الألبومات',
+  'Deleted photos, kept for a while': 'الصور المحذوفة، محفوظة فترة',
+  'Hidden albums on the Photos page': 'الألبومات المخفية في صفحة الصور',
+  'The photos you starred': 'الصور اللي عليها نجمة',
+  'Pictures behind your fingerprint': 'الصور اللي ورا بصمتك',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the
