@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'app_language.dart' show tr;
+import 'diagnostics.dart';
+import 'glass_sheet.dart';
 import 'library.dart';
 import 'nearby_send.dart';
 import 'photos_model.dart';
@@ -149,7 +151,7 @@ class _SendPageState extends State<SendPage> {
   Future<bool> _ask(NearbyDevice from, List<String> names, int bytes) async {
     if (!mounted) return false;
     HapticFeedback.mediumImpact();
-    final yes = await showModalBottomSheet<bool>(
+    final yes = await showGlassSheet<bool>(
       context: context,
       isDismissible: false,
       showDragHandle: true,
@@ -269,6 +271,7 @@ class _SendPageState extends State<SendPage> {
               icon: const Icon(Icons.radar),
               onPressed: send.look,
             ),
+          const ReportAction(),
         ],
       ),
       body: _starting
@@ -885,6 +888,7 @@ class _SendPickerState extends State<SendPicker> {
       child: Scaffold(
         appBar: AppBar(
           title: Text('${tr('Send to')} ${widget.to}'),
+          actions: const [ReportAction()],
           bottom: PreferredSize(
             preferredSize: const Size.fromHeight(24),
             child: Padding(
