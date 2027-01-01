@@ -16,7 +16,6 @@ import 'app_look.dart';
 import 'package:flutter/services.dart';
 import 'selection_bar.dart';
 import 'share_sheet.dart';
-import 'about_page.dart';
 import 'package:path_provider/path_provider.dart';
 import 'apps_page.dart';
 import 'archive_page.dart';
@@ -47,7 +46,6 @@ import 'glass_sheet.dart';
 import 'photos_model.dart' show photoLibrary;
 import 'tab_request.dart';
 import 'drive_access.dart' show showDriveSpeedTest;
-import 'language_picker.dart';
 import 'video_page.dart' show videoLibrary;
 import 'app_language.dart' show tr;
 
@@ -193,7 +191,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
   File? _viewFile;
   bool get _grid => _gridFor[_dir] ?? widget.grid ?? false;
   bool _showHidden = false;
-  bool _showReport = false;
   SortOrder _sort = defaultSort;
   bool _searching = false;
   String _query = '';
@@ -244,7 +241,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       if (!mounted) return;
       setState(() {
         _showHidden = FmPrefs.showHidden;
-        _showReport = FmPrefs.reportButton;
       });
       _load(keepScroll: true);
     });
@@ -1179,7 +1175,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
               case 'settings':
                 openSettings(context).then((_) {
                   if (!mounted) return;
-                  setState(() => _showReport = FmPrefs.reportButton);
                   _load(keepScroll: true);
                 });
               case 'favourites':
@@ -1274,9 +1269,6 @@ class _FileManagerPageState extends State<FileManagerPage> with WidgetsBindingOb
       _say("Couldn't write the backup: $e");
     }
   }
-
-  String _dateText(DateTime d) =>
-      '${d.day}/${d.month}/${d.year} ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   void _say(String text) {
     if (!mounted) return;
