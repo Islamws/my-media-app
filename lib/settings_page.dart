@@ -250,12 +250,6 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
         SettingsEntry(Icons.dashboard_customize_outlined, _violet, 'Files look',
             'How folders and files are drawn', showFilesLookPicker,
             value: () => tr(filesLookStore.look.label)),
-        SettingsEntry(Icons.bug_report_outlined, _grey, 'Report button',
-            'A button in the top bar to send a problem report', (c) async {
-          FmPrefs.reportButton = !FmPrefs.reportButton;
-          FmPrefs.save();
-          await saveReportPref(FmPrefs.reportButton);
-        }, value: () => FmPrefs.reportButton ? tr('On') : tr('Off'), action: true),
       ]),
       SettingsGroup('Data & help', [
         SettingsEntry(Icons.save_alt_rounded, _green, 'Backup',
@@ -263,6 +257,12 @@ List<SettingsGroup> settingsGroups({FilesHere? files}) => [
             action: true),
         SettingsEntry(Icons.settings_backup_restore_rounded, _amber, 'Restore',
             'From a backup file in Download', _restore),
+        SettingsEntry(Icons.bug_report_outlined, _grey, 'Report button',
+            'A button in the top bar to send a problem report', (c) async {
+          FmPrefs.reportButton = !FmPrefs.reportButton;
+          FmPrefs.save();
+          await saveReportPref(FmPrefs.reportButton);
+        }, value: () => FmPrefs.reportButton ? tr('On') : tr('Off'), action: true),
         SettingsEntry(Icons.info_outline_rounded, _blue, 'About', 'Version, updates, thanks',
             (c) async => openAbout(c)),
       ]),
