@@ -17,6 +17,7 @@ import 'glass_sheet.dart';
 import 'delete_flow.dart' show binPaths;
 import 'app_language.dart' show tr;
 import 'video_extras.dart';
+import 'player_tools.dart';
 
 part 'video_looks.dart';
 
@@ -100,6 +101,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
   bool _subBackground = true;
   bool _subBold = false;
   double _subDelay = 0;
+  // The newer tools (player_tools.dart).
+  List<SubtitleCue> _cues = const []; // the lines of a subtitle file he loaded
+  int? _abA, _abB; // the part that repeats, ms
+  double _audioDelay = 0; // seconds, + means the sound comes later
+  int _boost = 100; // mpv's own volume, past the phone's
+  bool _autoLangDone = false; // the remembered language was tried for this video
+  bool _pickedSubThisVideo = false;
+  int? _classicDrag; // ms under his finger on the classic slider
   List<VideoPoint>? _chapters;
   VideoInfo? _info; // what the playing file is, for the labels and Video info
 
@@ -150,6 +159,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         _afterEnd();
       }
     }));
+    _subs.add(_vp.stream.tracks.listen(_rememberedSubtitle));
     _subs.add(_vp.stream.error.listen((e) {
       _log('  player error: $e');
       if (mounted) _fail('$e');
@@ -172,8 +182,16 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
         const Duration(milliseconds: 800), (_) => _readVolume());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      await Future.wait([ResumeStore.load(), videoWatch.load(), VideoPrefs.load()]);
+      await Future.wait([ResumeStore.load(), videoWatch.load(), VideoPrefs.load(), PlayerPrefs.load()]);
       if (!mounted) return;
+      setState(() {
+        _subSize = PlayerPrefs.subSize;
+        _primaryY = PlayerPrefs.subY;
+        _subColor = Color(PlayerPrefs.subColor);
+        _subBackground = PlayerPrefs.subBackground;
+        _subBold = PlayerPrefs.subBold;
+      });
+      _applySound();
       SmallWindow.supported().then((ok) {
         if (mounted) setState(() => _smallWindowOk = ok);
       });
@@ -220,6 +238,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     _chapters = null;
     _info = null;
     _secondary = 'no';
+    _cues = const [];
+    _autoLangDone = false;
+    _pickedSubThisVideo = false;
+    if (_abA != null || _abB != null) _clearAb();
+    if (_audioDelay != 0) {
+      _audioDelay = 0;
+      _mpv('audio-delay', '0');
+    }
     final saved = resumeAtMs ?? ResumeStore.get(widget.paths[i]) ?? 0;
     _posLogs = 0;
     _lastPos = saved;
@@ -640,18 +666,62 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     ).whenComplete(_scheduleHide);
   }
 
-  void _pickAudio() {
-    _openSheet(
-      'Audio track',
-      [
-        for (final t in _vp.state.tracks.audio)
-          _Opt(t.id, _label(t.id, t.title, t.language), () async {
-            await _vp.setAudioTrack(t);
-            Future.delayed(const Duration(milliseconds: 500), _loadInfo);
-          }),
-      ],
-      _vp.state.track.audio.id,
+  /// The sound: which track, the delay, the boost past 100% and night mode.
+  Future<void> _pickAudio() async {
+    _hideTimer?.cancel();
+    final generation = _openGen;
+    await showGlassSheet<void>(context: context, showDragHandle: true, isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, update) {
+        void apply(VoidCallback change) {
+          if (!mounted || generation != _openGen) return;
+          setState(change);
+          update(() {});
+        }
+        final current = _vp.state.track.audio.id;
+        return SafeArea(child: ListView(shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+            Text(tr('Audio'), style: Theme.of(ctx).textTheme.titleLarge),
+            for (final t in _vp.state.tracks.audio)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(tr(_label(t.id, t.title, t.language))),
+                trailing: t.id == current ? const Icon(Icons.check) : null,
+                onTap: () async {
+                  await _vp.setAudioTrack(t);
+                  Future.delayed(const Duration(milliseconds: 500), _loadInfo);
+                  if (ctx.mounted) update(() {});
+                },
+              ),
+            const SizedBox(height: 8),
+            Text(tr('Audio delay (${_audioDelay.toStringAsFixed(2)} s)')),
+            Text(tr('Move it right if the sound comes before the picture, left if after')),
+            Slider(min: -3, max: 3, divisions: 120, value: _audioDelay, onChanged: (x) {
+              apply(() => _audioDelay = x);
+              _mpv('audio-delay', x.toStringAsFixed(2));
+            }),
+            Text(tr('Volume boost')),
+            Wrap(spacing: 8, children: [
+              for (final b in boostSteps)
+                ChoiceChip(label: Text('$b%'), selected: _boost == b, onSelected: (_) {
+                  apply(() => _boost = b);
+                  _mpv('volume-max', '200');
+                  _mpv('volume', '$b');
+                }),
+            ]),
+            Text(tr('Past 100% the sound can crackle; it goes back to 100% next time')),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              title: Text(tr('Night mode')),
+              subtitle: Text(tr('Loud parts quieter and speech clearer, for late at night')),
+              value: PlayerPrefs.nightMode, onChanged: (x) {
+                apply(() => PlayerPrefs.nightMode = x);
+                PlayerPrefs.save();
+                _applySound();
+              }),
+          ],
+        ));
+      }),
     );
+    if (mounted) _scheduleHide();
   }
 
   Future<void> _pickSubtitle() async {
@@ -687,7 +757,13 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               onChanged: (id) async {
                 if (id == null || generation != _openGen) return;
                 if (id == _secondary || id == 'auto') await _setSecondary('no');
-                await _vp.setSubtitleTrack(available.firstWhere((t) => t.id == id));
+                final chosen = available.firstWhere((t) => t.id == id);
+                await _vp.setSubtitleTrack(chosen);
+                _pickedSubThisVideo = true;
+                if (id != 'auto' && id != 'no') {
+                  PlayerPrefs.langs.record(chosen.language ?? chosen.title);
+                  PlayerPrefs.save();
+                }
                 if (ctx.mounted) update(() {});
               },
             ),
@@ -728,12 +804,21 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               for (final (label,color) in [('White',Colors.white),('Yellow',Colors.yellowAccent),('Cyan',Colors.cyanAccent)])
                 ChoiceChip(label: Text(tr(label)), selected: _subColor == color, onSelected: (_) => apply(() => _subColor = color)),
             ]),
+            SwitchListTile(contentPadding: EdgeInsets.zero,
+              title: Text(tr('Start new videos in the language I pick most')),
+              subtitle: Text(_autoLangLine()),
+              value: PlayerPrefs.autoSubLang, onChanged: (x) {
+                apply(() => PlayerPrefs.autoSubLang = x);
+                PlayerPrefs.save();
+              }),
             const SizedBox(height: 8),
             Text(tr('These style controls apply to text subtitles. Image-based tracks may not display.')),
+            Text(tr('Tip: while the controls are up, drag a subtitle line to move it.')),
           ],
         ));
       }),
     );
+    _saveSubtitleLook();
     if (mounted) _scheduleHide();
   }
 
@@ -744,12 +829,14 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
     if (mounted) setState(() => _secondary = id);
   }
 
-  Widget _captions() => Positioned.fill(child: IgnorePointer(child: StreamBuilder<List<String>>(
+  /// The subtitles. While the controls are up, the first line can be
+  /// dragged up or down to where he wants it, and stays there.
+  Widget _captions() => Positioned.fill(child: LayoutBuilder(builder: (context, box) => StreamBuilder<List<String>>(
     stream: _vp.stream.subtitle, initialData: _vp.state.subtitle,
     builder: (context, snapshot) {
       final values = snapshot.data ?? const <String>[];
-      Widget line(int index, double fraction) => Align(alignment: Alignment(0, fraction * 2 - 1),
-        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 22), child: DecoratedBox(
+      final movable = _showControls && !_locked;
+      Widget text(int index) => DecoratedBox(
           decoration: BoxDecoration(color: _subBackground ? const Color(0xC8000000) : Colors.transparent,
             borderRadius: BorderRadius.circular(4)),
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3), child: Text(values[index].trim(),
@@ -757,7 +844,22 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
               fontWeight: _subBold ? FontWeight.bold : FontWeight.normal,
               shadows: const [Shadow(color: Colors.black, blurRadius: 4, offset: Offset(1, 1))]),
           )),
-        )));
+        );
+      Widget line(int index, double fraction) => Align(alignment: Alignment(0, fraction * 2 - 1),
+        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 22), child: index == 0 && movable
+          ? GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onVerticalDragStart: (_) => _hideTimer?.cancel(),
+              onVerticalDragUpdate: (d) {
+                if (box.maxHeight <= 0) return;
+                setState(() => _primaryY = (_primaryY + d.delta.dy / box.maxHeight).clamp(0.08, 0.91));
+              },
+              onVerticalDragEnd: (_) {
+                _saveSubtitleLook();
+                _scheduleHide();
+              },
+              child: text(index))
+          : IgnorePointer(child: text(index))));
       final separation = (fractionClamp(_subSize / 200, 0.10, 0.25));
       var secondary = _secondaryY;
       if ((secondary - _primaryY).abs() < separation) {
@@ -769,6 +871,89 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       ]);
     },
   )));
+
+  void _saveSubtitleLook() {
+    PlayerPrefs.subSize = _subSize;
+    PlayerPrefs.subY = _primaryY;
+    PlayerPrefs.subColor = _subColor.toARGB32();
+    PlayerPrefs.subBackground = _subBackground;
+    PlayerPrefs.subBold = _subBold;
+    PlayerPrefs.save();
+  }
+
+  // ---------------------------------------------------- the newer tools
+
+  void _mpv(String name, String value) {
+    final native = _vp.platform;
+    if (native is mk.NativePlayer) native.setProperty(name, value);
+  }
+
+  /// Night mode and the boost, as he left them.
+  void _applySound() {
+    _mpv('volume-max', '200');
+    _mpv('af', PlayerPrefs.nightMode ? nightFilter : '');
+  }
+
+  /// The language he picks most, when he asked for it and this video has it.
+  void _rememberedSubtitle(mk.Tracks tracks) {
+    if (!PlayerPrefs.autoSubLang || _autoLangDone || _pickedSubThisVideo) return;
+    final want = PlayerPrefs.langs.preferred();
+    if (want == null) return;
+    final real = tracks.subtitle.where((t) => t.id != 'auto' && t.id != 'no').toList();
+    if (real.isEmpty) return;
+    _autoLangDone = true;
+    final now = _vp.state.track.subtitle;
+    if (langCode(now.language ?? now.title) == want) return;
+    for (final t in real) {
+      if (langCode(t.language ?? t.title) == want) {
+        _vp.setSubtitleTrack(t);
+        _flash(tr('Subtitles in the language you pick most'), icon: Icons.subtitles);
+        return;
+      }
+    }
+  }
+
+  String _autoLangLine() {
+    final want = PlayerPrefs.langs.preferred();
+    return want == null
+        ? tr('Pick the same language a few times and it is remembered')
+        : tr('Remembered: ${want.toUpperCase()}');
+  }
+
+  /// The A-B button: the first press marks the start, the second the end
+  /// and the part repeats, the third lets it go.
+  void _abTap() {
+    final ms = _vp.state.position.inMilliseconds;
+    switch (abNext(_abA, _abB)) {
+      case AbStep.setA:
+        setState(() => _abA = ms);
+        _flash(tr('Start marked: ${_fmt(Duration(milliseconds: ms))}'), icon: Icons.repeat_one);
+      case AbStep.setB:
+        if (ms <= _abA! + 500) {
+          _flash(tr('The end must come after the start'));
+          return;
+        }
+        setState(() => _abB = ms);
+        _mpv('ab-loop-a', (_abA! / 1000).toStringAsFixed(3));
+        _mpv('ab-loop-b', (ms / 1000).toStringAsFixed(3));
+        _flash(tr('Repeating this part'), icon: Icons.repeat);
+      case AbStep.clear:
+        _clearAb();
+        _flash(tr('Stopped repeating the part'), icon: Icons.repeat);
+    }
+  }
+
+  void _clearAb() {
+    _mpv('ab-loop-a', 'no');
+    _mpv('ab-loop-b', 'no');
+    if (mounted) setState(() { _abA = null; _abB = null; }); else { _abA = null; _abB = null; }
+  }
+
+  String get _abLabel => switch (abNext(_abA, _abB)) {
+        AbStep.setA => 'Repeat a part: mark the start',
+        AbStep.setB => 'Repeat a part: mark the end',
+        AbStep.clear => 'Stop repeating the part',
+      };
 
   double fractionClamp(double n, double low, double high) => n.clamp(low, high);
 
@@ -950,6 +1135,10 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       await _vp.setSubtitleTrack(mk.SubtitleTrack.uri(picked,
           title: picked.substring(picked.lastIndexOf('/') + 1)));
       _flash(tr('Subtitles loaded'), icon: Icons.subtitles);
+      try {
+        final cues = parseSubtitles(await File(picked).readAsString(), picked);
+        if (mounted && generation == _openGen) setState(() => _cues = cues);
+      } catch (_) {/* Marks are a bonus: the subtitles play without them. */}
     } catch (e) {
       _log('  subtitle file failed: $e');
       _flash(tr("Couldn't read this subtitle file"));
@@ -1043,7 +1232,6 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                   ),
                 ),
               ),
-              _captions(),
               // Cover the video while it is being moved to the saved spot.
               if (!_ready && !_failed)
                 const Positioned.fill(
@@ -1199,6 +1387,9 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                     ),
                   ),
                 ),
+              // Above the finger surface, so a subtitle line can be dragged;
+              // everywhere else touches pass straight through.
+              _captions(),
                             if (_failed)
                 Positioned.fill(
                   child: PlaybackFailure(
@@ -1247,6 +1438,8 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             _pickSubtitle();
           case 'points':
             _showPoints();
+          case 'ab':
+            _abTap();
           case 'audio':
             _pickAudio();
           case 'speed':
@@ -1281,6 +1474,11 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
       // Only what is left now: the four that moved to the bar are
       // gone from here rather than duplicated.
       itemBuilder: (_) => [
+        PopupMenuItem(
+            value: 'ab',
+            child: ListTile(
+                leading: const Icon(Icons.repeat_one_rounded),
+                title: Text(tr(_abLabel)))),
         PopupMenuItem(
             value: 'info',
             child: ListTile(
@@ -1479,16 +1677,32 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
                           children: [
                             Text(_fmt(pos), style: const TextStyle(color: white)),
                             Expanded(
-                              child: Slider(
-                                value: value,
-                                max: maxMs,
-                                onChanged: dur.inMilliseconds > 0
-                                    ? (v) {
-                                        _scheduleHide();
-                                        _userSeek(Duration(milliseconds: v.round()));
-                                      }
-                                    : null,
-                              ),
+                              child: LayoutBuilder(builder: (context, box) {
+                                final said = _classicDrag == null ? null : cueAt(_cues, _classicDrag!);
+                                // The slider's own track starts and ends 24 in from its edges.
+                                const inset = 24.0;
+                                final track = (box.maxWidth - inset * 2).clamp(1.0, double.infinity);
+                                return Stack(clipBehavior: Clip.none, children: [
+                                  Positioned(left: inset, right: inset, top: 0, bottom: 0,
+                                    child: IgnorePointer(child: CustomPaint(painter: _ClassicMarks(SeekMarks(
+                                        total: dur.inMilliseconds, cues: _cues, abA: _abA, abB: _abB))))),
+                                  Slider(
+                                    value: value,
+                                    max: maxMs,
+                                    onChangeStart: (v) => setState(() => _classicDrag = v.round()),
+                                    onChangeEnd: (_) => setState(() => _classicDrag = null),
+                                    onChanged: dur.inMilliseconds > 0
+                                        ? (v) {
+                                            _scheduleHide();
+                                            if (_classicDrag != null) _classicDrag = v.round();
+                                            _userSeek(Duration(milliseconds: v.round()));
+                                          }
+                                        : null,
+                                  ),
+                                  if (said != null)
+                                    seekBubble(said.text, inset + track * (_classicDrag! / maxMs), box.maxWidth),
+                                ]);
+                              }),
                             ),
                             Text(_fmt(dur), style: const TextStyle(color: white)),
                           ],
@@ -1578,3 +1792,19 @@ enum PlayerDoubleTap { resetZoom, togglePlayback }
 
 PlayerDoubleTap playerDoubleTapAction({required bool zoomed}) =>
     zoomed ? PlayerDoubleTap.resetZoom : PlayerDoubleTap.togglePlayback;
+
+/// The classic look's slider keeps its own drawing; the marks go under it.
+class _ClassicMarks extends CustomPainter {
+  final SeekMarks marks;
+  _ClassicMarks(this.marks);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    marks.paintBand(canvas, size.width, y, 4, Colors.white);
+    marks.paintLines(canvas, size.width, y + 7);
+  }
+
+  @override
+  bool shouldRepaint(_ClassicMarks old) => !old.marks.same(marks);
+}

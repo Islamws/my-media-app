@@ -46,7 +46,12 @@ class _SeekLine extends StatefulWidget {
   final bool remaining; // the end shows the time left, "-29:44"
   final void Function(Duration) onSeek;
   final VoidCallback onTouch;
+  final List<SubtitleCue> cues; // a mark for every line; its words while dragging
+  final int? abA, abB; // the part that repeats, ms
   const _SeekLine({
+    this.cues = const [],
+    this.abA,
+    this.abB,
     required this.vp,
     required this.accent,
     required this.onSeek,
@@ -94,7 +99,9 @@ class _SeekLineState extends State<_SeekLine> {
                     if (to != null && total > 0) widget.onSeek(Duration(milliseconds: (total * to).round()));
                   }
 
-                  return GestureDetector(
+                  final said = _drag == null || total <= 0 ? null : cueAt(widget.cues, (total * _drag!).round());
+                  return Stack(clipBehavior: Clip.none, children: [
+                    GestureDetector(
                     behavior: HitTestBehavior.opaque,
                     onTapDown: (d) {
                       widget.onTouch();
@@ -119,10 +126,13 @@ class _SeekLineState extends State<_SeekLine> {
                               for (final c in widget.chapters)
                                 if (c > 0 && c < total) c / total
                           ],
+                          marks: SeekMarks(total: total, cues: widget.cues, abA: widget.abA, abB: widget.abB),
                         ),
                       ),
                     ),
-                  );
+                  ),
+                    if (said != null) seekBubble(said.text, (_drag ?? 0) * w, w),
+                  ]);
                 }),
               ),
               const SizedBox(width: 12),
@@ -139,7 +149,9 @@ class _SeekPainter extends CustomPainter {
   final double progress, thickness;
   final Color accent;
   final List<double> ticks;
-  _SeekPainter({required this.progress, required this.accent, required this.thickness, required this.ticks});
+  final SeekMarks marks;
+  _SeekPainter({required this.progress, required this.accent, required this.thickness, required this.ticks,
+      this.marks = const SeekMarks()});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -147,8 +159,10 @@ class _SeekPainter extends CustomPainter {
     final r = Radius.circular(thickness / 2);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, y - thickness / 2, size.width, thickness), r),
         Paint()..color = const Color(0x40FFFFFF));
+    marks.paintBand(canvas, size.width, y, thickness, accent);
     canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, y - thickness / 2, size.width * progress, thickness), r),
         Paint()..color = accent);
+    marks.paintLines(canvas, size.width, y + thickness / 2 + 3);
     for (final t in ticks) {
       canvas.drawRect(
           Rect.fromLTWH(size.width * t - 1.5, y - thickness / 2 - 1, 3, thickness + 2), Paint()..color = Colors.black);
@@ -158,7 +172,63 @@ class _SeekPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SeekPainter old) =>
-      old.progress != progress || old.thickness != thickness || old.ticks.length != ticks.length;
+      old.progress != progress || old.thickness != thickness || old.ticks.length != ticks.length ||
+      !old.marks.same(marks);
+}
+
+/// What the seek line shows besides the progress: a short tick under it for
+/// every subtitle line, and the part that repeats as a lighter band.
+class SeekMarks {
+  final int total;
+  final List<SubtitleCue> cues;
+  final int? abA, abB;
+  const SeekMarks({this.total = 0, this.cues = const [], this.abA, this.abB});
+
+  bool same(SeekMarks o) => o.total == total && identical(o.cues, cues) && o.abA == abA && o.abB == abB;
+
+  void paintBand(Canvas canvas, double width, double y, double thickness, Color accent) {
+    if (total <= 0 || abA == null) return;
+    final a = (abA! / total).clamp(0.0, 1.0) * width;
+    final b = abB == null ? a : (abB! / total).clamp(0.0, 1.0) * width;
+    canvas.drawRect(Rect.fromLTRB(a, y - thickness / 2 - 3, b < a + 3 ? a + 3 : b, y + thickness / 2 + 3),
+        Paint()..color = accent.withValues(alpha: 0.35));
+    final edge = Paint()..color = Colors.white;
+    canvas.drawRect(Rect.fromLTWH(a - 1, y - thickness / 2 - 5, 2, thickness + 10), edge);
+    if (abB != null) canvas.drawRect(Rect.fromLTWH(b - 1, y - thickness / 2 - 5, 2, thickness + 10), edge);
+  }
+
+  void paintLines(Canvas canvas, double width, double top) {
+    if (total <= 0 || cues.isEmpty) return;
+    final paint = Paint()..color = const Color(0x73FFFFFF);
+    var last = -10.0;
+    for (final c in cues) {
+      final x = (c.startMs / total).clamp(0.0, 1.0) * width;
+      if (x - last < 2) continue; // lines closer than a pixel or two share a mark
+      canvas.drawRect(Rect.fromLTWH(x, top, 1, 4), paint);
+      last = x;
+    }
+  }
+}
+
+/// The words said at the point his finger is on, just above the seek line.
+Widget seekBubble(String text, double x, double width) {
+  const half = 130.0;
+  final left = width <= half * 2 ? width / 2 : x.clamp(half, width - half);
+  return Positioned(
+    left: left - half,
+    width: half * 2,
+    bottom: 36,
+    child: IgnorePointer(
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(color: const Color(0xE6161620), borderRadius: BorderRadius.circular(8)),
+          child: Text(text, maxLines: 3, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 13)),
+        ),
+      ),
+    ),
+  );
 }
 
 extension _Looks on _VideoPlayerPageState {
@@ -274,6 +344,9 @@ extension _Looks on _VideoPlayerPageState {
         thickness: thickness,
         remaining: remaining,
         chapters: chapters ? [for (final c in _chapters ?? const <VideoPoint>[]) c.ms] : const [],
+        cues: _cues,
+        abA: _abA,
+        abB: _abB,
         onTouch: () => _hideTimer?.cancel(),
         onSeek: (t) {
           _scheduleHide();

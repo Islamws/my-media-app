@@ -6,6 +6,22 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Added
+
+- Video player, six ideas from VLC Redesigned (written anew):
+  - Repeat a part: ⋮ › Repeat a part marks the start, then the end, and
+    that stretch plays round until it is stopped. The part shows on the
+    seek line.
+  - A loaded subtitle file puts a small mark under the seek line for every
+    line, and dragging along it shows what is said there.
+  - The subtitle line can be dragged up or down while the controls are up,
+    and its size, place and colours are kept for the next video.
+  - Start new videos in the subtitle language picked most (off at first,
+    in the subtitle sheet): after three picks of one language.
+  - Audio: a delay slider for sound that runs ahead of or behind the
+    picture, a boost up to 200% (back to 100% next time), and night mode,
+    which brings loud parts down and speech up (off at first).
+
 ### Changed
 - Settings: Report button moves from Files to Data & help.
 - Settings: Bin, Favorites and Private were listed twice, under Photos and
