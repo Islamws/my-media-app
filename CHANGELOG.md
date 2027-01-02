@@ -30,6 +30,10 @@ release they first shipped in, newest first.
     picture, a boost up to 200% (back to 100% next time), and night mode,
     which brings loud parts down and speech up (off at first).
 
+### Fixed
+- Video player: the seek line works again in the Capsules, Calm, Cinema and
+  Side looks. It had shrunk to a dot that did not move; only Classic worked.
+
 ### Changed
 - Settings: Report button moves from Files to Data & help.
 - Settings: Bin, Favorites and Private were listed twice, under Photos and

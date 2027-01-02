@@ -90,50 +90,37 @@ class _SeekLineState extends State<_SeekLine> {
               Text(_fmt(shown), style: time),
               const SizedBox(width: 12),
               Expanded(
-                child: LayoutBuilder(builder: (context, box) {
-                  final w = box.maxWidth;
-                  double at(Offset o) => (o.dx / w).clamp(0.0, 1.0);
-                  void done() {
+                child: SeekArea(
+                  onDown: (v) {
+                    widget.onTouch();
+                    setState(() => _drag = v);
+                  },
+                  onMove: (v) => setState(() => _drag = v),
+                  onDone: () {
                     final to = _drag;
                     setState(() => _drag = null);
                     if (to != null && total > 0) widget.onSeek(Duration(milliseconds: (total * to).round()));
-                  }
-
-                  final said = _drag == null || total <= 0 ? null : cueAt(widget.cues, (total * _drag!).round());
-                  return Stack(clipBehavior: Clip.none, children: [
-                    GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTapDown: (d) {
-                      widget.onTouch();
-                      setState(() => _drag = at(d.localPosition));
-                    },
-                    onTapUp: (_) => done(),
-                    onHorizontalDragStart: (d) {
-                      widget.onTouch();
-                      setState(() => _drag = at(d.localPosition));
-                    },
-                    onHorizontalDragUpdate: (d) => setState(() => _drag = at(d.localPosition)),
-                    onHorizontalDragEnd: (_) => done(),
-                    child: SizedBox(
-                      height: 32,
-                      child: CustomPaint(
-                        painter: _SeekPainter(
-                          progress: p.toDouble(),
-                          accent: widget.accent,
-                          thickness: _drag == null ? widget.thickness : widget.thickness + 2,
-                          ticks: [
-                            if (total > 0)
-                              for (final c in widget.chapters)
-                                if (c > 0 && c < total) c / total
-                          ],
-                          marks: SeekMarks(total: total, cues: widget.cues, abA: widget.abA, abB: widget.abB),
-                        ),
-                      ),
-                    ),
+                  },
+                  onCancel: () {
+                    if (mounted) setState(() => _drag = null);
+                  },
+                  bubble: (w) {
+                    final at = _drag;
+                    final said = at == null || total <= 0 ? null : cueAt(widget.cues, (total * at).round());
+                    return said == null ? null : seekBubble(said.text, at! * w, w);
+                  },
+                  painter: _SeekPainter(
+                    progress: p.toDouble(),
+                    accent: widget.accent,
+                    thickness: _drag == null ? widget.thickness : widget.thickness + 2,
+                    ticks: [
+                      if (total > 0)
+                        for (final c in widget.chapters)
+                          if (c > 0 && c < total) c / total
+                    ],
+                    marks: SeekMarks(total: total, cues: widget.cues, abA: widget.abA, abB: widget.abB),
                   ),
-                    if (said != null) seekBubble(said.text, (_drag ?? 0) * w, w),
-                  ]);
-                }),
+                ),
               ),
               const SizedBox(width: 12),
               Text(end, style: time),
