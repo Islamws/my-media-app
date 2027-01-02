@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart';
+import 'seek_area.dart';
 import 'zoom_gesture.dart';
 import 'library.dart' show player, baseName, titleOf;
 import 'resume_store.dart';
