@@ -85,7 +85,11 @@ void main() {
       expect(src, contains(p), reason: p);
     }
     expect(boostSteps.last, 200);
-    expect(nightFilter, contains('dynaudnorm'));
+    // Only filters the app's mpv really has: anything else makes mpv refuse
+    // the whole chain and night mode would do nothing.
+    final used = RegExp(r'(?:\[|,)([a-z_]+)=').allMatches(nightFilter).map((m) => m[1]!).toSet();
+    expect(used, isNotEmpty);
+    expect(builtFilters.containsAll(used), isTrue, reason: '$used');
     // The boost is never kept: every video starts at 100%.
     expect(PlayerPrefs.toJson().containsKey('boost'), isFalse);
   });

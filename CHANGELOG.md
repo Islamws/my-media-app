@@ -6,6 +6,12 @@ release they first shipped in, newest first.
 
 ## Unreleased
 
+### Fixed
+
+- Video player night mode did nothing: it used a filter the app's mpv is
+  not built with. It is now made of equalizer bands (lower booms, clearer
+  voices), the one audio filter the build has.
+
 ### Added
 
 - Music, two more ideas from VLC Redesigned (written anew), both off at

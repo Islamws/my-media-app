@@ -148,8 +148,18 @@ class SubLangMemory {
 /// The volumes past 100% he can pick: mpv's own gain, on top of the phone's.
 const List<int> boostSteps = [100, 125, 150, 200];
 
-/// Night mode: loud parts brought down and quiet speech up, one filter in mpv.
-const String nightFilter = 'lavfi=[dynaudnorm=f=150:g=15:p=0.9]';
+/// Night mode: the booms of the low end turned down and the band where
+/// voices sit turned up, so speech carries at a low volume. The app's mpv
+/// is built with one audio filter from ffmpeg, the equalizer, so this is
+/// made of equalizer bands alone (no compressor or loudness filter there).
+const String nightFilter = 'lavfi=[equalizer=f=60:t=q:w=0.8:g=-9,'
+    'equalizer=f=150:t=q:w=1:g=-5,'
+    'equalizer=f=2200:t=q:w=1.2:g=4,'
+    'equalizer=f=9000:t=q:w=1:g=-2]';
+
+/// The ffmpeg filters the app's mpv build has (libmpv-android-video-build:
+/// --disable-filters, then only overlay and equalizer).
+const Set<String> builtFilters = {'equalizer', 'overlay'};
 
 /// What the A-B button does next, from what is set now.
 enum AbStep { setA, setB, clear }

@@ -1220,7 +1220,7 @@ const Map<String, String> arabicWords = {
   'Move it right if the sound comes before the picture, left if after': 'حرّكه يمين لو الصوت سابق الصورة، وشمال لو متأخر عنها',
   'Volume boost': 'تعلية الصوت',
   'Past 100% the sound can crackle; it goes back to 100% next time': 'فوق 100% الصوت ممكن يشوّش، وبيرجع 100% المرة الجاية',
-  'Loud parts quieter and speech clearer, for late at night': 'الأجزاء العالية أوطى والكلام أوضح، لآخر الليل',
+  'Softer booms and clearer voices, for late at night': 'الخبط والتقيل أهدى والكلام أوضح، لآخر الليل',
   'Start new videos in the language I pick most': 'ابدأ الفيديوهات الجديدة باللغة اللي بختارها أكتر',
   'Tip: while the controls are up, drag a subtitle line to move it.': 'نصيحة: والأزرار ظاهرة، اسحب سطر الترجمة عشان تحركه.',
   'Subtitles in the language you pick most': 'الترجمة باللغة اللي بتختارها أكتر',
