@@ -712,7 +712,7 @@ class _VideoPlayerPageState extends State<VideoPlayerPage> {
             Text(tr('Past 100% the sound can crackle; it goes back to 100% next time')),
             SwitchListTile(contentPadding: EdgeInsets.zero,
               title: Text(tr('Night mode')),
-              subtitle: Text(tr('Loud parts quieter and speech clearer, for late at night')),
+              subtitle: Text(tr('Softer booms and clearer voices, for late at night')),
               value: PlayerPrefs.nightMode, onChanged: (x) {
                 apply(() => PlayerPrefs.nightMode = x);
                 PlayerPrefs.save();
