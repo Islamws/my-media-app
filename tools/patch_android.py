@@ -1293,6 +1293,8 @@ __OPEN_WITH_MIMES__
                             call.argument<Number>("startMs")!!.toLong(), call.argument<Number>("endMs")!!.toLong())
                         true
                     }
+                    // The song's loudness every 50 ms, for the waveform and visualiser.
+                    "waveform" -> background(result) { AudioWave.envelope(call.argument<String>("path")!!) }
                     "canWriteSettings" -> result.success(
                         Build.VERSION.SDK_INT < 23 || Settings.System.canWrite(this))
                     "openWriteSettings" -> {
@@ -1762,6 +1764,9 @@ for f in glob.glob('android/app/src/main/**/MainActivity.kt', recursive=True):
     src = open(os.path.join(here, 'drive_access.kt'), encoding='utf-8').read()
     open(os.path.join(os.path.dirname(f), 'DriveAccess.kt'), 'w', encoding='utf-8').write(src)
     print('added DriveAccess.kt')
+    src = open(os.path.join(here, 'audio_wave.kt'), encoding='utf-8').read()
+    open(os.path.join(os.path.dirname(f), 'AudioWave.kt'), 'w', encoding='utf-8').write(src)
+    print('added AudioWave.kt')
 
 # 2a) Media3 Transformer for the video editor (from Google's Maven).
 _app = 'android/app/build.gradle.kts'

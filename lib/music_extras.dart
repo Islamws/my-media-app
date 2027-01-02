@@ -19,6 +19,10 @@ class MusicExtras extends ChangeNotifier {
   bool songDetails = true;
   bool shelves = true;
   bool haptics = false;
+  /// The seek bar drawn as the song's waveform. Off until he turns it on.
+  bool waveSeek = false;
+  /// Bars that move with the music above the seek bar. Off at first too.
+  bool visualiser = false;
   File? _file;
 
   Future<void> load() async {
@@ -30,22 +34,28 @@ class MusicExtras extends ChangeNotifier {
         songDetails = j['songDetails'] != false;
         shelves = j['shelves'] != false;
         haptics = j['haptics'] == true;
+        waveSeek = j['waveSeek'] == true;
+        visualiser = j['visualiser'] == true;
       }
     } catch (_) {}
     notifyListeners();
   }
 
-  void set({bool? showSpecs, bool? songDetails, bool? shelves, bool? haptics}) {
+  void set({bool? showSpecs, bool? songDetails, bool? shelves, bool? haptics, bool? waveSeek, bool? visualiser}) {
     this.showSpecs = showSpecs ?? this.showSpecs;
     this.songDetails = songDetails ?? this.songDetails;
     this.shelves = shelves ?? this.shelves;
     this.haptics = haptics ?? this.haptics;
+    this.waveSeek = waveSeek ?? this.waveSeek;
+    this.visualiser = visualiser ?? this.visualiser;
     notifyListeners();
     _file?.writeAsString(jsonEncode({
       'showSpecs': this.showSpecs,
       'songDetails': this.songDetails,
       'shelves': this.shelves,
       'haptics': this.haptics,
+      'waveSeek': this.waveSeek,
+      'visualiser': this.visualiser,
     }));
   }
 }

@@ -8,6 +8,14 @@ release they first shipped in, newest first.
 
 ### Added
 
+- Music, two more ideas from VLC Redesigned (written anew), both off at
+  first, in Now playing › Player style:
+  - Waveform seek bar: the bar is drawn as the song's loud and quiet parts.
+  - Moving bars: bars that move with the music above the seek bar, bass on
+    the left and treble on the right.
+  The song is read once by the phone's own decoder and kept, so the next
+  time it opens at once; no microphone permission. Streams keep the plain
+  bar.
 - Video player, six ideas from VLC Redesigned (written anew):
   - Repeat a part: ⋮ › Repeat a part marks the start, then the end, and
     that stretch plays round until it is stopped. The part shows on the

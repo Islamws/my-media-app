@@ -1231,6 +1231,10 @@ const Map<String, String> arabicWords = {
   'Repeat a part: mark the start': 'كرّر جزء: حدد البداية',
   'Repeat a part: mark the end': 'كرّر جزء: حدد النهاية',
   'Stop repeating the part': 'وقّف تكرار الجزء',
+  'Waveform seek bar': 'شريط التقديم بشكل موجة الصوت',
+  "The bar shows the song's loud and quiet parts": 'الشريط بيوريك الأجزاء العالية والواطية في الأغنية',
+  'Moving bars': 'أعمدة بتتحرك مع الموسيقى',
+  'Bars that move with the music, above the seek bar': 'أعمدة بتتحرك مع الموسيقى، فوق شريط التقديم',
 };
 
 /// Sentences with a number or a name inside: the English as a pattern, the

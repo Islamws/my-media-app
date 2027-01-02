@@ -4,6 +4,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'favourites.dart';
 import 'music_extras.dart';
+import 'music_wave.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
@@ -419,6 +420,20 @@ Future<void> _showStylePicker(BuildContext context) {
                 onChanged: (on) => musicExtras.set(showSpecs: on),
               ),
               SwitchListTile(
+                secondary: const Icon(Icons.waves_rounded),
+                title: Text(tr('Waveform seek bar')),
+                subtitle: Text(tr('The bar shows the song\'s loud and quiet parts')),
+                value: musicExtras.waveSeek,
+                onChanged: (on) => musicExtras.set(waveSeek: on),
+              ),
+              SwitchListTile(
+                secondary: const Icon(Icons.equalizer_rounded),
+                title: Text(tr('Moving bars')),
+                subtitle: Text(tr('Bars that move with the music, above the seek bar')),
+                value: musicExtras.visualiser,
+                onChanged: (on) => musicExtras.set(visualiser: on),
+              ),
+              SwitchListTile(
                 secondary: const Icon(Icons.vibration_rounded),
                 title: Text(tr('Vibrate on the controls')),
                 subtitle: Text(tr('A light tick when you press play, next and the rest')),
@@ -510,7 +525,18 @@ class _SeekBar extends StatelessWidget {
       builder: (context, seqSnap) {
         final tag = seqSnap.data?.currentSource?.tag;
         if (tag is MediaItem && isLiveItem(tag)) return const _LiveLine();
-        return StreamBuilder<Duration>(
+        final path = tag is MediaItem ? tag.id : '';
+        return ListenableBuilder(
+          listenable: musicExtras,
+          builder: (context, _) => (musicExtras.waveSeek || musicExtras.visualiser) && path.startsWith('/')
+              ? _WaveLoader(key: ValueKey(path), path: path, builder: (wave) => _bar(context, wave))
+              : _bar(context, null),
+        );
+      },
+    );
+  }
+
+  Widget _bar(BuildContext context, SongWave? wave) => StreamBuilder<Duration>(
           stream: player.positionStream,
           builder: (context, ps) {
             final total = player.duration ?? Duration.zero;
@@ -521,6 +547,21 @@ class _SeekBar extends StatelessWidget {
                 pos.inMilliseconds.toDouble().clamp(0.0, maxMs).toDouble();
             return Column(
               children: [
+                if (wave != null && musicExtras.visualiser)
+                  MusicVisualiser(
+                    wave: wave,
+                    position: () => player.position,
+                    playing: () => player.playing,
+                    color: color,
+                  ),
+                if (wave != null && musicExtras.waveSeek && known)
+                  WaveSeek(
+                    wave: wave,
+                    progress: value / maxMs,
+                    color: color,
+                    onSeek: (p) => player.seek(Duration(milliseconds: (p * maxMs).round())),
+                  )
+                else
                 SliderTheme(
                   data: SliderTheme.of(context).copyWith(
                     activeTrackColor: color,
@@ -555,9 +596,35 @@ class _SeekBar extends StatelessWidget {
             );
           },
         );
-      },
-    );
+}
+
+/// Loads the song's waveform once and draws the bar with it when it comes;
+/// until then, and when the file can not be read, the plain bar.
+class _WaveLoader extends StatefulWidget {
+  final String path;
+  final Widget Function(SongWave?) builder;
+  const _WaveLoader({super.key, required this.path, required this.builder});
+
+  @override
+  State<_WaveLoader> createState() => _WaveLoaderState();
+}
+
+class _WaveLoaderState extends State<_WaveLoader> {
+  SongWave? _wave;
+
+  @override
+  void initState() {
+    super.initState();
+    _wave = waveNow(widget.path);
+    if (_wave == null) {
+      waveOf(widget.path).then((w) {
+        if (mounted && w != null) setState(() => _wave = w);
+      });
+    }
   }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_wave);
 }
 
 /// Shuffle / previous / play-pause / next / repeat, shared by every look.
